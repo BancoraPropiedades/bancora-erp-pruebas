@@ -1,0 +1,35 @@
+{
+  "name": "bancora-erp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ERP/CRM Inmobiliario — Bancora Propiedades (monorepo)",
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:api": "turbo run dev --filter=@bancora/api",
+    "dev:web": "turbo run dev --filter=@bancora/web",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "clean": "turbo run clean && rimraf node_modules",
+    "docker:up": "docker compose --env-file docker/.env -f docker/docker-compose.yml up -d",
+    "docker:down": "docker compose --env-file docker/.env -f docker/docker-compose.yml down",
+    "docker:logs": "docker compose --env-file docker/.env -f docker/docker-compose.yml logs -f",
+    "db:migrate": "pnpm --filter @bancora/api db:migrate",
+    "db:generate": "pnpm --filter @bancora/api db:generate",
+    "db:studio": "pnpm --filter @bancora/api db:studio",
+    "db:seed": "pnpm --filter @bancora/api db:seed",
+    "format": "prettier --write \"**/*.{ts,tsx,md,json}\" --ignore-path .gitignore"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "rimraf": "^6.0.1",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2"
+  }
+}

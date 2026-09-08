@@ -1,0 +1,265 @@
+/**
+ * Formas de respuesta de la API del CRM (docs/02_DATABASE_DESIGN.md v1.2).
+ * Reflejan lo que cada service de `apps/api` incluye — no son un contrato
+ * generado, así que si un `include` cambia en el backend hay que
+ * actualizarlos acá a mano.
+ */
+
+export interface CatalogoValor {
+  id: string;
+  codigo: string;
+  etiqueta: string;
+  orden: number | null;
+  activo: boolean;
+}
+
+export interface Usuario {
+  id: string;
+  nombreCompleto: string;
+  email: string;
+  rolAcceso: string;
+}
+
+export interface AsignacionRol {
+  id: string;
+  contactoId: string;
+  contacto?: Contacto;
+  rol: CatalogoValor;
+  vigenteDesde: string;
+  vigenteHasta: string | null;
+}
+
+export interface Contacto {
+  id: string;
+  tipoPersona: 'FISICA' | 'JURIDICA';
+  tipoDocumento?: CatalogoValor;
+  numeroDocumento: string;
+  nombreCompleto: string;
+  email: string | null;
+  telefono: string | null;
+  direccionCalle: string | null;
+  direccionAltura: string | null;
+  direccionBarrio: string | null;
+  direccionZona: string | null;
+  notas: string | null;
+  asignacionesRol?: AsignacionRol[];
+  _count?: { leads: number; consultas: number; conversaciones: number };
+}
+
+export type OrigenDato = 'HUMAN_CONFIRMED' | 'IMPORTED' | 'AI_EXTRACTED' | 'AI_INFERRED' | 'PENDING';
+
+export interface ProvenienciaCampo {
+  origen: OrigenDato;
+  confirmadoPor: string | null;
+  confirmadoEn: string | null;
+}
+
+export type ProvenienciaCampos = Record<string, ProvenienciaCampo>;
+
+export interface Lead {
+  id: string;
+  contactoId: string;
+  contacto?: Contacto;
+  origen: CatalogoValor;
+  estado: CatalogoValor;
+  prioridad: CatalogoValor | null;
+  agenteAsignadoId: string | null;
+  motivoPerdida: CatalogoValor | null;
+  cerradoAt: string | null;
+  createdAt: string;
+  _count?: { consultas: number };
+}
+
+export interface ConsultaCaracteristica {
+  caracteristica: CatalogoValor;
+}
+
+export interface Consulta {
+  id: string;
+  contactoId: string;
+  contacto?: Contacto;
+  leadId: string | null;
+  lead?: (Lead & { estado: CatalogoValor }) | null;
+  ofertaId: string | null;
+  oferta?: Oferta | null;
+  fecha: string;
+  canalOrigen: CatalogoValor | null;
+  operacionBuscada: CatalogoValor | null;
+  presupuestoMonto: string | null;
+  presupuestoMoneda: CatalogoValor | null;
+  ubicacionBuscada: string | null;
+  ambientes: number | null;
+  dormitorios: number | null;
+  banos: number | null;
+  superficieM2: string | null;
+  cochera: boolean | null;
+  observaciones: string | null;
+  estado: CatalogoValor;
+  proximaAccion: string | null;
+  proximaAccionFecha: string | null;
+  provenienciaCampos: ProvenienciaCampos | null;
+  caracteristicas: ConsultaCaracteristica[];
+  createdAt: string;
+}
+
+export interface Conversacion {
+  id: string;
+  contactoId: string;
+  contacto?: Contacto;
+  canal: CatalogoValor;
+  referenciaExterna: string | null;
+  updatedAt: string;
+  _count?: { mensajes: number };
+}
+
+export interface Mensaje {
+  id: string;
+  conversacionId: string;
+  fechaHora: string;
+  direccion: 'ENTRANTE' | 'SALIENTE';
+  contenido: string | null;
+  remitenteUsuarioId: string | null;
+  tipoAdjunto: CatalogoValor | null;
+  identificadorExterno: string | null;
+}
+
+export interface Propiedad {
+  id: string;
+  tipoPropiedad: CatalogoValor;
+  direccionCalle: string;
+  direccionAltura: string;
+  direccionBarrio: string | null;
+  direccionZona: string | null;
+  m2Cubiertos: string | null;
+  m2Totales: string | null;
+  dormitorios: number | null;
+  banos: number | null;
+  ambientes: number | null;
+  cocheras: number | null;
+  descripcion: string | null;
+  ofertas?: Oferta[];
+  _count?: { ofertas: number };
+}
+
+export interface Titularidad {
+  id: string;
+  propiedadId: string;
+  contacto: Contacto;
+  porcentaje: string;
+  vigenteDesde: string;
+  vigenteHasta: string | null;
+}
+
+export interface ContratoParte {
+  id: string;
+  contactoId: string;
+  contacto: Contacto;
+  rolEnContrato: CatalogoValor;
+}
+
+export interface ContratoEvento {
+  id: string;
+  tipoEvento: CatalogoValor;
+  fecha: string;
+}
+
+export type EstadoContrato = 'vigente' | 'por_vencer' | 'finalizado' | 'rescindido';
+
+export interface AlquilerCondicionEconomica {
+  id: string;
+  monto: string;
+  moneda: CatalogoValor;
+  indiceActualizacion: CatalogoValor | null;
+  diaVencimiento: number;
+  vigenteDesde: string;
+  vigenteHasta: string | null;
+}
+
+export interface Alquiler {
+  id: string;
+  contratoId: string;
+  condicionesEconomicas: AlquilerCondicionEconomica[];
+}
+
+export interface Contrato {
+  id: string;
+  tipoContrato: 'VENTA' | 'LOCACION';
+  propiedadId: string;
+  propiedad?: Propiedad;
+  fechaFirma: string;
+  fechaInicio: string | null;
+  fechaFin: string | null;
+  depositoImporte: string | null;
+  depositoMoneda: CatalogoValor | null;
+  comisionPorcentaje: string | null;
+  partes: ContratoParte[];
+  eventos: ContratoEvento[];
+  alquiler: Alquiler | null;
+  estado: EstadoContrato;
+}
+
+export interface OfertaCaracteristica {
+  caracteristica: CatalogoValor;
+}
+
+export interface Oferta {
+  id: string;
+  propiedadId: string;
+  propiedad?: Propiedad;
+  operacion: CatalogoValor;
+  precio: string;
+  moneda: CatalogoValor;
+  estadoPublicacion: CatalogoValor;
+  codigoReferencia: string | null;
+  condicionesComerciales: string | null;
+  vigenteDesde: string;
+  vigenteHasta: string | null;
+  caracteristicas: OfertaCaracteristica[];
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Financiero — Slice 1 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md)
+// ---------------------------------------------------------------------------
+
+export type AmbitoCartera = 'EMPRESARIAL' | 'PERSONAL';
+export type EstadoCartera = 'ACTIVA' | 'INACTIVA';
+export type TipoMovimientoFinanciero = 'INGRESO' | 'EGRESO' | 'TRANSFERENCIA' | 'AJUSTE';
+
+export interface Cartera {
+  id: string;
+  ambito: AmbitoCartera;
+  contactoId: string | null;
+  contacto?: Contacto | null;
+  tipo: CatalogoValor;
+  moneda: CatalogoValor;
+  nombre: string;
+  estado: EstadoCartera;
+  createdAt: string;
+  /** Siempre calculado por la API — nunca un dato almacenado (invariante 17 del Domain Model). */
+  saldo: string;
+}
+
+export interface MovimientoFinanciero {
+  id: string;
+  tipo: TipoMovimientoFinanciero;
+  importe: string;
+  moneda: CatalogoValor;
+  fecha: string;
+  carteraOrigenId: string | null;
+  carteraOrigen: Cartera | null;
+  carteraDestinoId: string | null;
+  carteraDestino: Cartera | null;
+  categoria: CatalogoValor | null;
+  centroGasto: CatalogoValor | null;
+  contacto: Contacto | null;
+  propiedad: Propiedad | null;
+  contrato: Contrato | null;
+  concepto: string | null;
+  referenciaExterna: string | null;
+  ajustaMovimientoId: string | null;
+  ajustaMovimiento: MovimientoFinanciero | null;
+  correcciones: MovimientoFinanciero[];
+  responsableId: string;
+  createdAt: string;
+}

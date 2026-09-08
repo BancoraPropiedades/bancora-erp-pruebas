@@ -1,0 +1,300 @@
+'use client';
+
+import { useState } from 'react';
+import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
+import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { varianteEstado } from '@/shared/lib/estado-variant';
+import { CalendarIcon, CreditCardIcon, DollarSignIcon, FolderIcon, GridIcon, UsersIcon } from '@/shared/lib/icons';
+import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
+import { ActivarAlquilerButton } from './ActivarAlquilerButton';
+import { NuevaTitularidadButton } from './NuevaTitularidadButton';
+import { NuevoContratoButton } from './NuevoContratoButton';
+import styles from './propiedad-detail.module.css';
+
+const TABS = [
+  { key: 'resumen', label: 'Resumen' },
+  { key: 'galeria', label: 'Galería' },
+  { key: 'caracteristicas', label: 'Características' },
+  { key: 'ubicacion', label: 'Ubicación' },
+  { key: 'propietarios', label: 'Propietarios' },
+  { key: 'contratos', label: 'Contratos' },
+  { key: 'alquiler', label: 'Alquiler' },
+  { key: 'gastos', label: 'Gastos' },
+  { key: 'liquidaciones', label: 'Liquidaciones' },
+  { key: 'documentos', label: 'Documentos' },
+  { key: 'historial', label: 'Historial' },
+] as const;
+
+/**
+ * Tabs cuyo dominio de negocio todavía no existe en el backend (Etapa 3
+ * solo implementó Propiedad de solo lectura — ver README del dominio
+ * Operación Inmobiliaria). En vez de inventar datos, cada una muestra
+ * honestamente que ese dominio no está implementado todavía, siguiendo el
+ * mismo patrón que ya usan las páginas de Financiero/Reportes/Plataforma
+ * y el principio de docs/00_6_DATA_PHILOSOPHY.md §1.1 ("si un dato no
+ * representa algo real de la operación, no pertenece al sistema").
+ */
+const NO_IMPLEMENTADO: Record<string, { icon: typeof UsersIcon; title: string; description: string }> = {
+  galeria: {
+    icon: GridIcon,
+    title: 'Sin fotos cargadas',
+    description:
+      'La carga de imágenes de una Propiedad es parte del dominio Documentos/Archivos (docs/00_6_DATA_PHILOSOPHY.md §10), que todavía no está implementado.',
+  },
+  gastos: {
+    icon: DollarSignIcon,
+    title: 'Gastos no implementado',
+    description: 'El dominio Financiero todavía no tiene pantallas funcionales — se construirá junto con Liquidaciones.',
+  },
+  liquidaciones: {
+    icon: CreditCardIcon,
+    title: 'Liquidaciones no implementado',
+    description: 'El dominio Financiero todavía no tiene pantallas funcionales — se construirá junto con Gastos.',
+  },
+  documentos: {
+    icon: FolderIcon,
+    title: 'Documentos no implementado',
+    description: 'El dominio Documentos/Archivos todavía no está implementado (docs/00_6_DATA_PHILOSOPHY.md §9-10).',
+  },
+  historial: {
+    icon: CalendarIcon,
+    title: 'Historial no implementado',
+    description: 'El registro de auditoría de esta Propiedad (docs/00_6_DATA_PHILOSOPHY.md §13) todavía no está expuesto en el CRM.',
+  },
+};
+
+export function PropiedadDetail({
+  propiedad,
+  titularidades,
+  contratos,
+  tabInicial,
+}: {
+  propiedad: Propiedad;
+  titularidades: Titularidad[];
+  contratos: Contrato[];
+  tabInicial?: string;
+}) {
+  const [tab, setTab] = useState<string>(tabInicial ?? 'resumen');
+  const direccion = `${propiedad.direccionCalle} ${propiedad.direccionAltura}`;
+  const ofertas = propiedad.ofertas ?? [];
+  const noImplementado = NO_IMPLEMENTADO[tab];
+  const titularesVigentes = titularidades.filter((t) => !t.vigenteHasta);
+  const contratoConAlquiler = contratos.find((c) => c.alquiler);
+  const contratoActivable = contratos.find(
+    (c) => c.tipoContrato === 'LOCACION' && !c.alquiler && c.fechaInicio && new Date(c.fechaInicio) <= new Date(),
+  );
+
+  return (
+    <div>
+      <div className={styles.header}>
+        <div>
+          <h1>{direccion}</h1>
+          <p className={styles.subtitle}>
+            {propiedad.tipoPropiedad.etiqueta}
+            {propiedad.direccionBarrio ? ` · ${propiedad.direccionBarrio}` : ''}
+            {!propiedad.direccionBarrio && propiedad.direccionZona ? ` · ${propiedad.direccionZona}` : ''}
+          </p>
+        </div>
+      </div>
+
+      <Tabs tabs={[...TABS]} active={tab} onChange={setTab} />
+
+      {tab === 'resumen' && (
+        <div className={styles.grid}>
+          <Card title="Composición">
+            <dl className={styles.dl}>
+              <dt>Dormitorios</dt>
+              <dd>{propiedad.dormitorios ?? '—'}</dd>
+              <dt>Baños</dt>
+              <dd>{propiedad.banos ?? '—'}</dd>
+              <dt>Ambientes</dt>
+              <dd>{propiedad.ambientes ?? '—'}</dd>
+              <dt>Cocheras</dt>
+              <dd>{propiedad.cocheras ?? '—'}</dd>
+              <dt>m² cubiertos</dt>
+              <dd>{propiedad.m2Cubiertos ?? '—'}</dd>
+              <dt>m² totales</dt>
+              <dd>{propiedad.m2Totales ?? '—'}</dd>
+            </dl>
+          </Card>
+          <Card title={`Ofertas (${ofertas.length})`}>
+            <ul className={styles.list}>
+              {ofertas.map((oferta) => (
+                <li key={oferta.id} className={styles.row}>
+                  <span className={styles.rowTitle}>
+                    {oferta.operacion.etiqueta} — {formatMonto(oferta.precio, oferta.moneda.codigo)}
+                  </span>
+                  <Badge variant={oferta.vigenteHasta ? 'neutral' : varianteEstado(oferta.estadoPublicacion.codigo)}>
+                    {oferta.vigenteHasta ? 'Finalizada' : oferta.estadoPublicacion.etiqueta}
+                  </Badge>
+                </li>
+              ))}
+              {ofertas.length === 0 && <li className={styles.empty}>Sin Ofertas registradas sobre esta Propiedad.</li>}
+            </ul>
+          </Card>
+          {propiedad.descripcion && (
+            <Card title="Descripción" className={styles.full}>
+              <p className={styles.descripcion}>{propiedad.descripcion}</p>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {tab === 'caracteristicas' && (
+        <Card>
+          <p className={styles.empty}>
+            La composición física ya se ve en Resumen. Las características cualitativas (calefacción, orientación,
+            amenities) no tienen todavía un campo propio en el modelo de Propiedad — se agregarán cuando el negocio lo
+            requiera, en lugar de guardarse como texto libre (docs/00_6_DATA_PHILOSOPHY.md §16.1).
+          </p>
+        </Card>
+      )}
+
+      {tab === 'ubicacion' && (
+        <Card>
+          <p className={styles.direccionCompleta}>
+            <b>{direccion}</b>
+            {propiedad.direccionBarrio ? `, ${propiedad.direccionBarrio}` : ''} — San Carlos de Bariloche, Río Negro
+          </p>
+          <div className={styles.mapEmbed}>
+            <iframe
+              title={`Mapa de ${direccion}`}
+              src={`https://www.google.com/maps?q=${encodeURIComponent(
+                `${direccion}, ${propiedad.direccionBarrio ?? propiedad.direccionZona ?? ''}, San Carlos de Bariloche, Argentina`,
+              )}&output=embed`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </div>
+        </Card>
+      )}
+
+      {tab === 'propietarios' && (
+        <Card>
+          <div className={styles.sectionHeader}>
+            <span className={styles.rowTitle}>Titularidad vigente: {titularesVigentes.reduce((s, t) => s + Number(t.porcentaje), 0)}%</span>
+            <NuevaTitularidadButton propiedadId={propiedad.id} />
+          </div>
+          <ul className={styles.list}>
+            {titularidades.map((t) => (
+              <li key={t.id} className={styles.row}>
+                <span className={styles.rowTitle}>{t.contacto.nombreCompleto}</span>
+                <span className={styles.rowMeta}>
+                  <Badge variant={t.vigenteHasta ? 'neutral' : 'success'}>{t.porcentaje}%</Badge>
+                  <span>
+                    desde {formatFecha(t.vigenteDesde)}
+                    {t.vigenteHasta ? ` hasta ${formatFecha(t.vigenteHasta)}` : ' · vigente'}
+                  </span>
+                </span>
+              </li>
+            ))}
+            {titularidades.length === 0 && <li className={styles.empty}>Sin Titularidad registrada — agregá el primer titular.</li>}
+          </ul>
+        </Card>
+      )}
+
+      {tab === 'contratos' && (
+        <div>
+          <div className={styles.sectionHeader}>
+            <span />
+            <NuevoContratoButton propiedadId={propiedad.id} titularesVigentes={titularesVigentes} />
+          </div>
+          {contratos.map((c) => (
+            <Card key={c.id} className={styles.contratoCard}>
+              <div className={styles.contratoHead}>
+                <span className={styles.rowTitle}>
+                  {c.tipoContrato === 'LOCACION' ? 'Locación' : 'Venta'} — firmado {formatFecha(c.fechaFirma)}
+                </span>
+                <Badge variant={varianteEstado(c.estado)}>{c.estado.replace('_', ' ')}</Badge>
+              </div>
+              <div className={styles.contratoPartes}>
+                {c.partes.map((p) => (
+                  <span key={p.id} className={styles.parteChip}>
+                    {p.rolEnContrato.etiqueta}: {p.contacto.nombreCompleto}
+                  </span>
+                ))}
+              </div>
+              <dl className={styles.dl}>
+                <dt>Vigencia</dt>
+                <dd>
+                  {formatFecha(c.fechaInicio)} — {formatFecha(c.fechaFin)}
+                </dd>
+                {c.depositoImporte && (
+                  <>
+                    <dt>Depósito</dt>
+                    <dd>{formatMonto(c.depositoImporte, c.depositoMoneda?.codigo)}</dd>
+                  </>
+                )}
+                {c.comisionPorcentaje && (
+                  <>
+                    <dt>Comisión Báncora</dt>
+                    <dd>{c.comisionPorcentaje}%</dd>
+                  </>
+                )}
+              </dl>
+              {c.tipoContrato === 'LOCACION' && !c.alquiler && (
+                <p className={styles.aviso}>
+                  {c.fechaInicio && new Date(c.fechaInicio) <= new Date()
+                    ? 'Cumple las condiciones para activar el Alquiler — hacelo desde la pestaña Alquiler.'
+                    : `El Alquiler se podrá activar cuando llegue la fecha de inicio (${formatFecha(c.fechaInicio)}).`}
+                </p>
+              )}
+            </Card>
+          ))}
+          {contratos.length === 0 && (
+            <Card>
+              <p className={styles.empty}>Sin Contratos registrados sobre esta Propiedad.</p>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {tab === 'alquiler' && (
+        <Card>
+          {contratoConAlquiler?.alquiler ? (
+            <div>
+              <div className={styles.sectionHeader}>
+                <span className={styles.rowTitle}>Alquiler activo</span>
+                <Badge variant="success">Activo</Badge>
+              </div>
+              <p className={styles.rowMeta}>
+                Contrato firmado {formatFecha(contratoConAlquiler.fechaFirma)} —{' '}
+                {contratoConAlquiler.partes.map((p) => `${p.rolEnContrato.etiqueta}: ${p.contacto.nombreCompleto}`).join(' · ')}
+              </p>
+              {contratoConAlquiler.alquiler.condicionesEconomicas
+                .filter((ce) => !ce.vigenteHasta)
+                .map((ce) => (
+                  <dl key={ce.id} className={styles.dl}>
+                    <dt>Monto vigente</dt>
+                    <dd>{formatMonto(ce.monto, ce.moneda.codigo)}</dd>
+                    <dt>Índice de actualización</dt>
+                    <dd>{ce.indiceActualizacion?.etiqueta ?? 'Sin mecanismo pactado'}</dd>
+                    <dt>Día de vencimiento</dt>
+                    <dd>{ce.diaVencimiento}</dd>
+                    <dt>Vigente desde</dt>
+                    <dd>{formatFecha(ce.vigenteDesde)}</dd>
+                  </dl>
+                ))}
+            </div>
+          ) : contratoActivable ? (
+            <div>
+              <p className={styles.empty}>
+                El Contrato de locación firmado {formatFecha(contratoActivable.fechaFirma)} cumple las condiciones de
+                activación (Propietario, Inquilino y fecha de inicio alcanzados). Falta la primera condición económica.
+              </p>
+              <ActivarAlquilerButton contratoId={contratoActivable.id} />
+            </div>
+          ) : (
+            <p className={styles.empty}>
+              Todavía no hay un Contrato de locación en condiciones de activar un Alquiler sobre esta Propiedad.
+            </p>
+          )}
+        </Card>
+      )}
+
+      {noImplementado && (
+        <EmptyState icon={noImplementado.icon} title={noImplementado.title} description={noImplementado.description} />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,26 @@
+.content {
+  background: var(--bg-rail);
+  color: var(--text-inverse);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-xs);
+  box-shadow: var(--shadow-md);
+  animation: fadeIn var(--dur-fast) var(--ease);
+  z-index: 400;
+}
+
+.arrow {
+  fill: var(--bg-rail);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

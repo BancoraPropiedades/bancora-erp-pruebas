@@ -1,0 +1,205 @@
+.breadcrumb {
+  font-size: 0.82rem;
+  margin-bottom: 0.75rem;
+}
+.subtitle {
+  color: var(--text-dim);
+  font-size: 0.86rem;
+  margin: 0.3rem 0 0;
+}
+.aviso {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--info-soft);
+  color: var(--info);
+  font-size: 0.82rem;
+  display: inline-block;
+}
+.section {
+  margin-top: 1.75rem;
+}
+.section h2 {
+  font-size: 1rem;
+  margin-bottom: 0.75rem;
+}
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+.sectionHeader h2 {
+  margin-bottom: 0;
+}
+.leadsGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.leadCard {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+.leadCard:hover {
+  border-color: var(--border-strong);
+  text-decoration: none;
+}
+.consultasList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.consultaHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+.consultaBadges {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ofertaLink {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.fecha {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: 0.82rem;
+}
+.dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+.dlRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.dlRow dt {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.dlRow dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.vincular {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.vincularRow {
+  display: flex;
+  gap: 0.5rem;
+}
+.vincularRow select {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  padding: 0.35rem 0.5rem;
+}
+.observaciones {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hairline);
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  font-family: var(--font-accent);
+  font-style: italic;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.row:last-child {
+  border-bottom: none;
+}
+.rowTitle {
+  font-weight: 600;
+  color: var(--text);
+}
+.rowMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.empty {
+  padding: 0.5rem 0;
+  color: var(--text-faint);
+  font-style: italic;
+  font-size: 0.85rem;
+}
+.error {
+  color: var(--danger);
+  font-size: 0.82rem;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+}
+.form label,
+.vincular label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.form select,
+.form input,
+.form textarea,
+.vincular select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.55rem;
+  font-weight: 400;
+  color: var(--text);
+}

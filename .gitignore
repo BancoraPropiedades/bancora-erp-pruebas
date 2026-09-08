@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+.next/
+out/
+build/
+.turbo/
+
+# Env files (los .env.example sí se versionan)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Prisma
+apps/api/prisma/migrations/dev.db*
+
+# MinIO / Docker volumes locales
+docker/.data/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Datos reales de clientes — nunca al repo (chats de WhatsApp exportados)
+MODULO WHATSAPP/
+
+# Config local de Claude Code (no compartida)
+.claude/settings.local.json
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Testing
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts

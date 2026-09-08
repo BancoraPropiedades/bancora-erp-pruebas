@@ -1,0 +1,280 @@
+/* =========================================================
+   App shell: riel de íconos + header + main
+   El riel vive flotando (position:fixed) y se expande al hover,
+   como un dock — no un sidebar de admin panel clásico.
+   ========================================================= */
+.app-shell {
+  min-height: 100vh;
+  background: var(--bg-app);
+}
+
+/* ---------------- Riel (sidebar) ---------------- */
+.sidebar {
+  position: fixed;
+  top: 0; left: 0;
+  width: var(--rail-w);
+  height: 100vh;
+  background: var(--bg-rail);
+  color: var(--cream);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 40;
+  transition: width var(--dur-slow) var(--ease), box-shadow var(--dur-slow) var(--ease);
+}
+.sidebar:hover,
+.sidebar.is-pinned {
+  width: var(--rail-w-expanded);
+  box-shadow: var(--shadow-rail);
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.15rem 1.2rem;
+  min-height: var(--header-h);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  flex-shrink: 0;
+}
+.sidebar-brand .mark {
+  width: 34px; height: 34px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(145deg, var(--gold-deep), var(--gold));
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  color: var(--ink);
+  flex-shrink: 0;
+  font-size: 0.98rem;
+}
+.sidebar-brand .wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+}
+.sidebar:hover .sidebar-brand .wordmark,
+.sidebar.is-pinned .sidebar-brand .wordmark { opacity: 1; transition-delay: 90ms; }
+.sidebar-brand .wordmark b {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+  color: var(--cream);
+}
+.sidebar-brand .wordmark span {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-size: 0.76rem;
+  color: var(--gold-deep);
+}
+.rail-pin-btn {
+  width: 26px; height: 26px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-xs);
+  color: rgba(245,240,230,0.45);
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear, background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.rail-pin-btn svg { width: 14px; height: 14px; }
+.rail-pin-btn:hover { background: rgba(255,255,255,0.08); color: var(--cream); }
+.sidebar:hover .rail-pin-btn,
+.sidebar.is-pinned .rail-pin-btn { opacity: 1; transition-delay: 90ms; }
+.sidebar.is-pinned .rail-pin-btn { color: var(--accent-strong); }
+
+.sidebar-nav { padding: 0.9rem 0.62rem 1.2rem; flex: 1; overflow-y: auto; overflow-x: hidden; }
+.nav-group { margin-bottom: 0.35rem; padding-top: 0.55rem; }
+.nav-group:not(:first-child) { border-top: 1px solid rgba(255,255,255,0.07); }
+.nav-group-label {
+  font-family: var(--font-heading);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(245,240,230,0.38);
+  padding: 0 0.6rem 0.5rem;
+  white-space: nowrap;
+  opacity: 0;
+  height: 0;
+  overflow: hidden;
+  transition: opacity var(--dur-fast) linear;
+}
+.sidebar:hover .nav-group-label,
+.sidebar.is-pinned .nav-group-label { opacity: 1; height: auto; transition-delay: 90ms; }
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.6rem 0.68rem;
+  border-radius: var(--radius-sm);
+  color: rgba(255,250,245,0.72);
+  font-size: 0.87rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 0.1rem;
+  white-space: nowrap;
+  position: relative;
+}
+.nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+.nav-item:hover { background: rgba(255,255,255,0.055); color: var(--cream); }
+.nav-item.active {
+  background: var(--bg-rail-active);
+  color: var(--accent-strong);
+}
+.nav-item.active::before {
+  content: '';
+  position: absolute; left: -0.62rem; top: 50%; transform: translateY(-50%);
+  width: 3px; height: 16px; border-radius: 0 3px 3px 0;
+  background: var(--accent-strong);
+}
+.nav-item .label { opacity: 0; transition: opacity var(--dur-fast) linear; }
+.sidebar:hover .nav-item .label,
+.sidebar.is-pinned .nav-item .label { opacity: 1; transition-delay: 90ms; }
+
+.sidebar-foot {
+  padding: 0.85rem 1.15rem;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  font-size: 0.7rem;
+  color: rgba(245,240,230,0.36);
+  white-space: nowrap;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity var(--dur-fast) linear;
+}
+.sidebar:hover .sidebar-foot,
+.sidebar.is-pinned .sidebar-foot { opacity: 1; transition-delay: 90ms; }
+
+/* ---------------- Header ---------------- */
+.main-col { margin-left: var(--rail-w); min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+
+.topbar {
+  height: var(--header-h);
+  background: color-mix(in srgb, var(--bg-app) 82%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0 1.4rem;
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+.icon-btn {
+  width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+.icon-btn:active { transform: scale(.94); }
+.icon-btn svg { width: 18px; height: 18px; }
+.icon-btn.mobile-only { display: none; }
+
+/* Disparador de la paleta de comandos — no es un input, es un botón */
+.cmdk-trigger {
+  flex: 1;
+  max-width: 440px;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0 0.7rem 0 0.85rem;
+  height: 37px;
+  color: var(--text-faint);
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.cmdk-trigger:hover { border-color: var(--border-strong); }
+.cmdk-trigger:focus-visible { border-color: var(--accent-strong); box-shadow: 0 0 0 3px var(--focus-ring); }
+.cmdk-trigger svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--text-faint); }
+.cmdk-trigger-text { flex: 1; text-align: left; font-size: 0.83rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmdk-trigger kbd {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--text-faint);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  flex-shrink: 0;
+}
+
+.topbar-spacer { flex: 1; }
+.topbar-actions { display: flex; align-items: center; gap: 0.35rem; }
+
+.badge-dot {
+  position: absolute;
+  top: 6px; right: 6px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--terracotta);
+  border: 2px solid var(--bg-app);
+}
+.icon-btn { position: relative; }
+
+.profile-trigger {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.28rem 0.5rem 0.28rem 0.28rem;
+  border-radius: var(--radius-md);
+  transition: background var(--dur-fast) var(--ease);
+}
+.profile-trigger:hover { background: var(--bg-hover); }
+.avatar {
+  width: 30px; height: 30px; border-radius: var(--radius-sm);
+  background: linear-gradient(145deg, var(--gold-deep), var(--gold));
+  color: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 0.76rem; flex-shrink: 0;
+  font-family: var(--font-heading);
+}
+.profile-trigger .who { text-align: left; line-height: 1.2; }
+.profile-trigger .who b { display: block; font-size: 0.82rem; font-weight: 700; }
+.profile-trigger .who small { color: var(--text-dim); font-size: 0.71rem; }
+.profile-trigger svg { width: 14px; height: 14px; color: var(--text-faint); }
+@media (max-width: 860px) { .profile-trigger .who { display: none; } }
+
+/* ---------------- Main content ---------------- */
+.page-content {
+  padding: 1.7rem 2rem 3.5rem;
+  max-width: 1360px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.7rem;
+  flex-wrap: wrap;
+}
+.page-header h1 { font-size: 1.6rem; margin-bottom: 0.35rem; }
+.page-header .sub { color: var(--text-dim); font-size: 0.96rem; max-width: 60ch; }
+.breadcrumb { font-size: 0.72rem; letter-spacing: .04em; color: var(--text-faint); margin-bottom: 0.4rem; text-transform: uppercase; }
+.breadcrumb b { color: var(--text-dim); }
+
+@media (max-width: 780px) {
+  .icon-btn.mobile-only { display: flex; }
+  /* El disparador de la paleta de comandos se reduce a un botón de ícono
+     en mobile — el texto y el atajo de teclado no aportan en pantalla táctil
+     y sobraban ancho, empujando las acciones del topbar fuera del viewport. */
+  .cmdk-trigger { flex: 0 0 auto; max-width: none; padding: 0 0.65rem; }
+  .cmdk-trigger-text, .cmdk-trigger kbd { display: none; }
+  .sidebar { transform: translateX(-100%); width: var(--rail-w-expanded); transition: transform var(--dur-slow) var(--ease); }
+  .app-shell.is-mobile-open .sidebar { transform: translateX(0); box-shadow: var(--shadow-lg); }
+  .app-shell.is-mobile-open .sidebar .label,
+  .app-shell.is-mobile-open .sidebar .nav-group-label,
+  .app-shell.is-mobile-open .sidebar-brand .wordmark,
+  .app-shell.is-mobile-open .sidebar-foot { opacity: 1; height: auto; }
+  .main-col { margin-left: 0; }
+  .page-content { padding: 1.1rem 1rem 3rem; }
+}

@@ -1,0 +1,844 @@
+// Esquema de Prisma — Bancora ERP/CRM Inmobiliario
+//
+// Etapa 3 (implementación de código) del módulo CRM, autorizada sobre
+// docs/02_DATABASE_DESIGN.md v1.2, docs/01_5_DOMAIN_MODEL.md v1.4 y
+// docs/01_SYSTEM_ARCHITECTURE.md v1.4. Ampliado en el primer vertical
+// slice (autorizado sobre docs/02_DATABASE_DESIGN.md v1.3,
+// docs/01_5_DOMAIN_MODEL.md v1.5) con el flujo Contacto → Asignación de
+// Rol → Titularidad → Contrato → Alquiler.
+//
+// ALCANCE DE ESTA REVISIÓN (decisión de implementación reportada, no una
+// reapertura de decisiones conceptuales — ver informe de la Etapa 3):
+// el proyecto no tenía, hasta este momento, NINGÚN modelo de negocio
+// implementado (decisión previa "Persistencia mínima", ver comentarios en
+// PrismaService/AuditService/JwtStrategy). Para que el módulo CRM sea
+// real se implementa acá, además de las 9 tablas del CRM, el mínimo de
+// fundación que esas tablas requieren como referencia (Usuario, Catálogo,
+// Contacto, Propiedad) — con los campos que 02_DATABASE_DESIGN.md ya
+// define para ellas.
+//
+// Vertical slice (docs/02_DATABASE_DESIGN.md v1.3, sección 31): se
+// implementan AsignacionRol, Titularidad, Contrato (con depósito y
+// comisión), ContratoParte, ContratoEvento (tabla, sin flujo de UI de
+// renovación/rescisión todavía), Alquiler y AlquilerCondicionEconomica.
+//
+// Financiero — Slice 1 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md,
+// sobre docs/02_DATABASE_DESIGN.md v1.4 y docs/01_5_DOMAIN_MODEL.md v1.6):
+// se implementan Cartera y MovimientoFinanciero. Alcance de columnas
+// acotado a propósito (spec sección D): MovimientoFinanciero referencia
+// Contacto/Propiedad/Contrato/Alquiler (ya existen) y Catálogo
+// (tipo_cartera/categoria_movimiento_financiero/centro_gasto, valores
+// nuevos, sin tablas nuevas) pero NO referencia todavía Cobranza, Gasto,
+// ObligacionFinanciera, Liquidacion ni Reserva — esas tablas no existen
+// en este schema; las columnas de anotación hacia ellas (cobranza_id,
+// gasto_id, liquidacion_id, obligacion_id) se agregan por migración
+// aditiva en cada slice futuro que las implemente, nunca por anticipado.
+// `MovimientoFinanciero.estado` (registrado/corregido) de
+// docs/02_DATABASE_DESIGN.md §7 NO se persiste — se calcula en lectura
+// (Patrón H, mismo criterio que el estado de Contrato/Alquiler), decisión
+// explícita documentada en la spec técnica sección R.1.
+//
+// Explícitamente NO se implementan todavía (fuera de alcance de este
+// slice): Reserva, ObligacionFinanciera, Cobranza, Liquidacion, Gasto
+// (diseñada en docs/02_DATABASE_DESIGN.md §17-ter, hallazgo crítico de la
+// microfase — su implementación queda para Slice 3), EventoAgenda,
+// Documento, Parametro, Archivo. Por lo tanto `reservas.lead_id` (sección
+// 29.8 del diseño) tampoco se implementa todavía — no existe la tabla
+// `reservas`; `contratos.lead_id` tampoco se implementa — no fue pedido
+// por el slice de Contrato/Alquiler y no tiene un caso de uso real
+// todavía (los Contratos de ese slice no provienen de un Lead trazado).
+//
+// Convención: nombre de modelo PascalCase singular (Prisma) ↔ tabla
+// snake_case plural (@@map), campo camelCase (Prisma) ↔ columna
+// snake_case (@map) — docs/02_DATABASE_DESIGN.md §25.1.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =========================================================================
+// Dominio Plataforma
+// =========================================================================
+
+/// Usuario — identidad de acceso interno (docs/02_DATABASE_DESIGN.md §9).
+/// Implementación mínima: sin login todavía (eso sigue siendo del dominio
+/// Plataforma completo, no de esta etapa) — existe como tabla real para
+/// que Lead.agenteAsignadoId, Mensaje.remitenteUsuarioId, etc. puedan
+/// referenciar un Usuario de verdad en los seeds y en la UI.
+model Usuario {
+  id             String    @id @default(uuid()) @db.Uuid
+  nombreCompleto String    @map("nombre_completo")
+  email          String    @unique
+  /// Rol de acceso (docs/00_PROJECT_VISION.md §5.1). Se guarda como texto
+  /// simple (valores de AccessRole), no como Catálogo: el RBAC vigente
+  /// (RolesGuard) ya resuelve roles desde el claim del JWT, no desde esta
+  /// tabla — gobernar este campo como Catálogo se hace junto con el login
+  /// real, no por separado en esta etapa (ver informe, decisión D5).
+  rolAcceso      String    @map("rol_acceso")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("usuarios")
+}
+
+/// Catálogo — agrupador de tipos (docs/02_DATABASE_DESIGN.md §20, Patrón E).
+model CatalogoTipo {
+  id          String          @id @default(uuid()) @db.Uuid
+  codigo      String          @unique
+  descripcion String?
+  valores     CatalogoValor[]
+
+  @@map("catalogo_tipos")
+}
+
+/// Catálogo — valores gobernados de un tipo (docs/02_DATABASE_DESIGN.md §20).
+/// Las relaciones inversas de abajo están todas nombradas explícitamente
+/// (una por cada FK que distintos modelos tienen hacia CatalogoValor) para
+/// que Prisma no intente inventar un nombre de campo por defecto y choque
+/// con otra relación hacia el mismo modelo.
+model CatalogoValor {
+  id             String       @id @default(uuid()) @db.Uuid
+  catalogoTipoId String       @map("catalogo_tipo_id") @db.Uuid
+  catalogoTipo   CatalogoTipo @relation(fields: [catalogoTipoId], references: [id])
+  codigo         String
+  etiqueta       String
+  orden          Int?
+  activo         Boolean      @default(true)
+
+  contactosPorTipoDocumento        Contacto[]                   @relation("ContactoTipoDocumento")
+  leadsPorOrigen                   Lead[]                       @relation("LeadOrigen")
+  leadsPorEstado                   Lead[]                       @relation("LeadEstado")
+  leadsPorPrioridad                Lead[]                       @relation("LeadPrioridad")
+  leadsPorMotivoPerdida            Lead[]                       @relation("LeadMotivoPerdida")
+  consultasPorCanalOrigen          Consulta[]                   @relation("ConsultaCanalOrigen")
+  consultasPorOperacionBuscada     Consulta[]                   @relation("ConsultaOperacionBuscada")
+  consultasPorPresupuestoMoneda    Consulta[]                   @relation("ConsultaPresupuestoMoneda")
+  consultasPorEstado               Consulta[]                   @relation("ConsultaEstado")
+  consultaCaracteristicas          ConsultaCaracteristica[]     @relation("ConsultaCaracteristicaValor")
+  conversacionesPorCanal           Conversacion[]               @relation("ConversacionCanal")
+  mensajesPorTipoAdjunto           Mensaje[]                    @relation("MensajeTipoAdjunto")
+  propiedadesPorTipo               Propiedad[]                  @relation("PropiedadTipo")
+  ofertasPorOperacion              Oferta[]                     @relation("OfertaOperacion")
+  ofertasPorMoneda                 Oferta[]                     @relation("OfertaMoneda")
+  ofertasPorEstadoPublicacion      Oferta[]                     @relation("OfertaEstadoPublicacion")
+  ofertaCaracteristicas            OfertaCaracteristica[]       @relation("OfertaCaracteristicaValor")
+  importacionesPorTipoFuente       Importacion[]                @relation("ImportacionTipoFuente")
+  importacionItemsPorClasificacion ImportacionItem[]            @relation("ImportacionItemClasificacion")
+  asignacionesRolPorTipo           AsignacionRol[]              @relation("AsignacionRolTipo")
+  contratosPorMonedaDeposito       Contrato[]                   @relation("ContratoDepositoMoneda")
+  contratoPartesPorRol             ContratoParte[]              @relation("ContratoParteRol")
+  contratoEventosPorTipo           ContratoEvento[]             @relation("ContratoEventoTipo")
+  alquilerCondicionesPorMoneda     AlquilerCondicionEconomica[] @relation("AlquilerCondicionMoneda")
+  alquilerCondicionesPorIndice     AlquilerCondicionEconomica[] @relation("AlquilerCondicionIndice")
+  carterasPorTipo                  Cartera[]                    @relation("CarteraTipo")
+  carterasPorMoneda                Cartera[]                    @relation("CarteraMoneda")
+  movimientosPorMoneda             MovimientoFinanciero[]       @relation("MovimientoMoneda")
+  movimientosPorCategoria          MovimientoFinanciero[]       @relation("MovimientoCategoria")
+  movimientosPorCentroGasto        MovimientoFinanciero[]       @relation("MovimientoCentroGasto")
+
+  @@unique([catalogoTipoId, codigo])
+  @@map("catalogo_valores")
+}
+
+// =========================================================================
+// Dominio Comercial
+// =========================================================================
+
+enum TipoPersona {
+  FISICA
+  JURIDICA
+
+  @@map("tipo_persona")
+}
+
+/// Contacto — identidad única de personas/empresas (docs/02_DATABASE_DESIGN.md §5).
+/// AsignacionRol/Titularidad/ContratoParte implementadas desde el primer
+/// vertical slice (docs/02_DATABASE_DESIGN.md v1.3 §31) — Contacto sigue
+/// siendo la única identidad, sin una segunda entidad de persona/cliente.
+model Contacto {
+  id              String        @id @default(uuid()) @db.Uuid
+  tipoPersona     TipoPersona   @map("tipo_persona")
+  tipoDocumentoId String        @map("tipo_documento_id") @db.Uuid
+  tipoDocumento   CatalogoValor @relation("ContactoTipoDocumento", fields: [tipoDocumentoId], references: [id])
+  numeroDocumento String        @map("numero_documento")
+  nombreCompleto  String        @map("nombre_completo")
+  email           String?
+  telefono        String?
+  direccionCalle  String?       @map("direccion_calle")
+  direccionAltura String?       @map("direccion_altura")
+  direccionBarrio String?       @map("direccion_barrio")
+  direccionZona   String?       @map("direccion_zona")
+  notas           String?
+  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  leads           Lead[]
+  consultas       Consulta[]
+  conversaciones  Conversacion[]
+  asignacionesRol AsignacionRol[]
+  titularidades   Titularidad[]
+  contratoPartes  ContratoParte[]
+  carteras                Cartera[]
+  movimientosFinancieros  MovimientoFinanciero[]
+
+  @@unique([tipoDocumentoId, numeroDocumento])
+  @@index([nombreCompleto])
+  @@index([telefono])
+  @@map("contactos")
+}
+
+/// Asignación de Rol — el hecho, con vigencia, de que un Contacto tiene un
+/// rol de negocio (docs/01_5_DOMAIN_MODEL.md §2; docs/02_DATABASE_DESIGN.md
+/// §5). Distinta del Rol de acceso de `Usuario` — no se mezclan
+/// responsabilidades (ver nota de la sección 1 del Domain Model). Un
+/// Contacto puede tener varios roles simultáneos: no hay unicidad de `rol`
+/// por Contacto, solo se evita declarar dos filas idénticas con vigencias
+/// solapadas (validado en Aplicación en esta etapa — el `EXCLUDE` de
+/// Postgres queda como refuerzo diferido, docs/02_DATABASE_DESIGN.md §27.3).
+model AsignacionRol {
+  id           String        @id @default(uuid()) @db.Uuid
+  contactoId   String        @map("contacto_id") @db.Uuid
+  contacto     Contacto      @relation(fields: [contactoId], references: [id])
+  rolId        String        @map("rol_id") @db.Uuid
+  rol          CatalogoValor @relation("AsignacionRolTipo", fields: [rolId], references: [id])
+  vigenteDesde DateTime      @map("vigente_desde") @db.Date
+  /// Nulo = rol vigente. Nunca se borra una fila — dejar de tener un rol
+  /// cierra la vigencia (docs/01_5_DOMAIN_MODEL.md §6).
+  vigenteHasta DateTime?     @map("vigente_hasta") @db.Date
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?       @map("created_by") @db.Uuid
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy    String?       @map("updated_by") @db.Uuid
+
+  @@index([contactoId])
+  @@index([rolId])
+  @@map("asignaciones_rol")
+}
+
+/// Lead — oportunidad comercial (docs/01_5_DOMAIN_MODEL.md v1.4;
+/// docs/02_DATABASE_DESIGN.md §29.1).
+model Lead {
+  id               String         @id @default(uuid()) @db.Uuid
+  contactoId       String         @map("contacto_id") @db.Uuid
+  contacto         Contacto       @relation(fields: [contactoId], references: [id])
+  origenId         String         @map("origen_id") @db.Uuid
+  origen           CatalogoValor  @relation("LeadOrigen", fields: [origenId], references: [id])
+  estadoId         String         @map("estado_id") @db.Uuid
+  estado           CatalogoValor  @relation("LeadEstado", fields: [estadoId], references: [id])
+  prioridadId      String?        @map("prioridad_id") @db.Uuid
+  prioridad        CatalogoValor? @relation("LeadPrioridad", fields: [prioridadId], references: [id])
+  /// Sin relación formal a Usuario en esta etapa (Usuario todavía no tiene
+  /// login real) — ver informe, decisión D5. Sigue siendo, conceptualmente,
+  /// el id de un Usuario.
+  agenteAsignadoId String?        @map("agente_asignado_id") @db.Uuid
+  motivoPerdidaId  String?        @map("motivo_perdida_id") @db.Uuid
+  motivoPerdida    CatalogoValor? @relation("LeadMotivoPerdida", fields: [motivoPerdidaId], references: [id])
+  cerradoAt        DateTime?      @map("cerrado_at") @db.Timestamptz(6)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?        @map("created_by") @db.Uuid
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy        String?        @map("updated_by") @db.Uuid
+
+  consultas Consulta[]
+
+  @@index([contactoId])
+  @@index([agenteAsignadoId, estadoId])
+  @@map("leads")
+}
+
+/// Consulta — necesidad concreta de un Contacto (docs/01_5_DOMAIN_MODEL.md
+/// v1.4; docs/02_DATABASE_DESIGN.md §29.2).
+model Consulta {
+  id                  String         @id @default(uuid()) @db.Uuid
+  contactoId          String         @map("contacto_id") @db.Uuid
+  contacto            Contacto       @relation(fields: [contactoId], references: [id])
+  leadId              String?        @map("lead_id") @db.Uuid
+  lead                Lead?          @relation(fields: [leadId], references: [id])
+  mensajeOrigenId     String?        @map("mensaje_origen_id") @db.Uuid
+  mensajeOrigen       Mensaje?       @relation(fields: [mensajeOrigenId], references: [id])
+  ofertaId            String?        @map("oferta_id") @db.Uuid
+  oferta              Oferta?        @relation(fields: [ofertaId], references: [id])
+  fecha               DateTime       @db.Date
+  canalOrigenId       String?        @map("canal_origen_id") @db.Uuid
+  canalOrigen         CatalogoValor? @relation("ConsultaCanalOrigen", fields: [canalOrigenId], references: [id])
+  operacionBuscadaId  String?        @map("operacion_buscada_id") @db.Uuid
+  operacionBuscada    CatalogoValor? @relation("ConsultaOperacionBuscada", fields: [operacionBuscadaId], references: [id])
+  presupuestoMonto    Decimal?       @map("presupuesto_monto") @db.Decimal(14, 2)
+  presupuestoMonedaId String?        @map("presupuesto_moneda_id") @db.Uuid
+  presupuestoMoneda   CatalogoValor? @relation("ConsultaPresupuestoMoneda", fields: [presupuestoMonedaId], references: [id])
+  ubicacionBuscada    String?        @map("ubicacion_buscada")
+  ambientes           Int?
+  dormitorios         Int?
+  banos               Int?
+  superficieM2        Decimal?       @map("superficie_m2") @db.Decimal(8, 2)
+  cochera             Boolean?
+  observaciones       String?
+  estadoId            String         @map("estado_id") @db.Uuid
+  estado              CatalogoValor  @relation("ConsultaEstado", fields: [estadoId], references: [id])
+  proximaAccion       String?        @map("proxima_accion")
+  proximaAccionFecha  DateTime?      @map("proxima_accion_fecha") @db.Date
+  /// Proveniencia por campo lógico (docs/00_6_DATA_PHILOSOPHY.md §18.6;
+  /// docs/02_DATABASE_DESIGN.md §29.10) — decisión A (JSONB), no EAV.
+  provenienciaCampos  Json?          @map("proveniencia_campos")
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy           String?        @map("created_by") @db.Uuid
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy           String?        @map("updated_by") @db.Uuid
+
+  caracteristicas ConsultaCaracteristica[]
+
+  @@index([contactoId])
+  @@index([leadId])
+  @@index([operacionBuscadaId, presupuestoMonedaId])
+  @@map("consultas")
+}
+
+/// N:M Consulta↔características deseadas (Patrón D). Comparte el catálogo
+/// `caracteristica_propiedad` con OfertaCaracteristica, a propósito.
+model ConsultaCaracteristica {
+  consultaId       String        @map("consulta_id") @db.Uuid
+  consulta         Consulta      @relation(fields: [consultaId], references: [id])
+  caracteristicaId String        @map("caracteristica_id") @db.Uuid
+  caracteristica   CatalogoValor @relation("ConsultaCaracteristicaValor", fields: [caracteristicaId], references: [id])
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?       @map("created_by") @db.Uuid
+
+  @@id([consultaId, caracteristicaId])
+  @@map("consulta_caracteristicas")
+}
+
+/// Conversación — hilo de comunicación con un Contacto por un canal
+/// (docs/02_DATABASE_DESIGN.md §29.3). Sin ningún acoplamiento a WhatsApp.
+model Conversacion {
+  id                String        @id @default(uuid()) @db.Uuid
+  contactoId        String        @map("contacto_id") @db.Uuid
+  contacto          Contacto      @relation(fields: [contactoId], references: [id])
+  canalId           String        @map("canal_id") @db.Uuid
+  canal             CatalogoValor @relation("ConversacionCanal", fields: [canalId], references: [id])
+  referenciaExterna String?       @map("referencia_externa")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?       @map("created_by") @db.Uuid
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?       @map("updated_by") @db.Uuid
+
+  mensajes Mensaje[]
+
+  @@index([contactoId, canalId])
+  @@map("conversaciones")
+}
+
+enum DireccionMensaje {
+  ENTRANTE
+  SALIENTE
+
+  @@map("direccion_mensaje")
+}
+
+/// Mensaje — comunicación puntual, inmutable (docs/02_DATABASE_DESIGN.md
+/// §29.4; invariante 23 de docs/01_5_DOMAIN_MODEL.md v1.4). Sin
+/// `updatedAt`/`updatedBy`: append-only real, igual que ContratoEvento.
+model Mensaje {
+  id                   String           @id @default(uuid()) @db.Uuid
+  conversacionId       String           @map("conversacion_id") @db.Uuid
+  conversacion         Conversacion     @relation(fields: [conversacionId], references: [id])
+  fechaHora            DateTime         @map("fecha_hora") @db.Timestamptz(6)
+  direccion            DireccionMensaje
+  contenido            String?
+  /// Nullable, NUNCA inferido — ver docs/02_DATABASE_DESIGN.md §29.4 y
+  /// el CHECK agregado a mano en la migración (direccion=SALIENTE OR NULL).
+  remitenteUsuarioId   String?          @map("remitente_usuario_id") @db.Uuid
+  tipoAdjuntoId        String?          @map("tipo_adjunto_id") @db.Uuid
+  tipoAdjunto          CatalogoValor?   @relation("MensajeTipoAdjunto", fields: [tipoAdjuntoId], references: [id])
+  identificadorExterno String?          @map("identificador_externo")
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy            String?          @map("created_by") @db.Uuid
+
+  importacionItems ImportacionItem[]
+  /// Back-relation de Consulta.mensajeOrigen (trazabilidad opcional).
+  consultasOrigen  Consulta[]
+
+  @@index([conversacionId, fechaHora])
+  @@index([remitenteUsuarioId])
+  @@map("mensajes")
+}
+
+// =========================================================================
+// Dominio Operación Inmobiliaria
+// =========================================================================
+
+/// Propiedad — identidad física (docs/02_DATABASE_DESIGN.md §6, ampliada
+/// v1.2 con composición física). Implementación mínima: sin
+/// Titularidad/Reserva/Contrato/historial de estado todavía.
+model Propiedad {
+  id              String        @id @default(uuid()) @db.Uuid
+  tipoPropiedadId String        @map("tipo_propiedad_id") @db.Uuid
+  tipoPropiedad   CatalogoValor @relation("PropiedadTipo", fields: [tipoPropiedadId], references: [id])
+  direccionCalle  String        @map("direccion_calle")
+  direccionAltura String        @map("direccion_altura")
+  direccionBarrio String?       @map("direccion_barrio")
+  direccionZona   String?       @map("direccion_zona")
+  m2Cubiertos     Decimal?      @map("m2_cubiertos") @db.Decimal(8, 2)
+  m2Totales       Decimal?      @map("m2_totales") @db.Decimal(8, 2)
+  dormitorios     Int?
+  banos           Int?
+  ambientes       Int?
+  cocheras        Int?
+  descripcion     String?
+  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  ofertas       Oferta[]
+  titularidades Titularidad[]
+  contratos     Contrato[]
+  movimientosFinancieros MovimientoFinanciero[]
+
+  @@index([direccionBarrio, direccionZona])
+  @@map("propiedades")
+}
+
+/// Oferta — comercialización vigente de una Propiedad (docs/01_5_DOMAIN_MODEL.md
+/// v1.4; docs/02_DATABASE_DESIGN.md §29.6). Patrón B (vigencia).
+model Oferta {
+  id                     String        @id @default(uuid()) @db.Uuid
+  propiedadId            String        @map("propiedad_id") @db.Uuid
+  propiedad              Propiedad     @relation(fields: [propiedadId], references: [id])
+  operacionId            String        @map("operacion_id") @db.Uuid
+  operacion              CatalogoValor @relation("OfertaOperacion", fields: [operacionId], references: [id])
+  precio                 Decimal       @db.Decimal(14, 2)
+  monedaId               String        @map("moneda_id") @db.Uuid
+  moneda                 CatalogoValor @relation("OfertaMoneda", fields: [monedaId], references: [id])
+  estadoPublicacionId    String        @map("estado_publicacion_id") @db.Uuid
+  estadoPublicacion      CatalogoValor @relation("OfertaEstadoPublicacion", fields: [estadoPublicacionId], references: [id])
+  codigoReferencia       String?       @map("codigo_referencia")
+  condicionesComerciales String?       @map("condiciones_comerciales")
+  vigenteDesde           DateTime      @map("vigente_desde") @db.Date
+  vigenteHasta           DateTime?     @map("vigente_hasta") @db.Date
+  createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy              String?       @map("created_by") @db.Uuid
+  updatedAt              DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy              String?       @map("updated_by") @db.Uuid
+
+  caracteristicas      OfertaCaracteristica[]
+  consultasInteresadas Consulta[]
+
+  @@index([propiedadId])
+  @@index([operacionId, estadoPublicacionId])
+  @@map("ofertas")
+}
+
+/// N:M Oferta↔características comerciales (Patrón D). Mismo catálogo que
+/// ConsultaCaracteristica, a propósito (docs/02_DATABASE_DESIGN.md §29.6).
+model OfertaCaracteristica {
+  ofertaId         String        @map("oferta_id") @db.Uuid
+  oferta           Oferta        @relation(fields: [ofertaId], references: [id])
+  caracteristicaId String        @map("caracteristica_id") @db.Uuid
+  caracteristica   CatalogoValor @relation("OfertaCaracteristicaValor", fields: [caracteristicaId], references: [id])
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?       @map("created_by") @db.Uuid
+
+  @@id([ofertaId, caracteristicaId])
+  @@map("oferta_caracteristicas")
+}
+
+/// Titularidad — entidad explícita y distinta de la Asignación de Rol
+/// (docs/01_5_DOMAIN_MODEL.md §2, §16 de docs/02_DATABASE_DESIGN.md): el
+/// hecho, con vigencia y porcentaje, de que uno o más Contactos poseen
+/// derechos sobre una Propiedad concreta. No se guarda un "propietario
+/// actual" en `Propiedad` — se consulta siempre `WHERE vigenteHasta IS
+/// NULL` (posiblemente más de una fila, por co-titularidad). La suma de
+/// porcentajes vigentes y simultáneos por Propiedad ≤ 100% (invariante 14)
+/// se valida en Aplicación (`TitularidadesService`) — el `EXCLUDE`/trigger
+/// de base de datos queda como refuerzo diferido (docs/02_DATABASE_DESIGN.md
+/// §27.3), igual criterio que `AsignacionRol`.
+model Titularidad {
+  id           String    @id @default(uuid()) @db.Uuid
+  propiedadId  String    @map("propiedad_id") @db.Uuid
+  propiedad    Propiedad @relation(fields: [propiedadId], references: [id])
+  contactoId   String    @map("contacto_id") @db.Uuid
+  contacto     Contacto  @relation(fields: [contactoId], references: [id])
+  /// VO Porcentaje de titularidad (0-100%] — validado en Aplicación.
+  porcentaje   Decimal   @db.Decimal(5, 2)
+  vigenteDesde DateTime  @map("vigente_desde") @db.Date
+  /// Nulo = titularidad vigente. Un cambio de titularidad cierra esta fila
+  /// y abre una nueva — nunca se sobrescribe `contactoId` de una existente.
+  vigenteHasta DateTime? @map("vigente_hasta") @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?   @map("created_by") @db.Uuid
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy    String?   @map("updated_by") @db.Uuid
+
+  @@index([propiedadId])
+  @@index([contactoId])
+  @@map("titularidades")
+}
+
+enum TipoContrato {
+  VENTA
+  LOCACION
+
+  @@map("tipo_contrato")
+}
+
+/// Contrato — instrumento formal que fija en el tiempo los términos
+/// jurídicos y comerciales de una operación sobre una Propiedad
+/// (docs/01_5_DOMAIN_MODEL.md §1; docs/02_DATABASE_DESIGN.md §6, ampliado
+/// v1.3 con depósito y comisión — microfase de definición de negocio del
+/// vertical slice). El importe operativo del alquiler y su mecanismo de
+/// actualización NO viven acá — son responsabilidad exclusiva de
+/// `AlquilerCondicionEconomica`, para que Contrato y Alquiler no terminen
+/// representando lo mismo (decisión cerrada explícita). El contenido no se
+/// edita tras la firma — cambios posteriores son filas nuevas en
+/// `ContratoEvento`. Estado (vigente/finalizado/rescindido) no se persiste
+/// — se calcula en Aplicación a partir de fechas + `ContratoEvento`.
+model Contrato {
+  id                 String         @id @default(uuid()) @db.Uuid
+  tipoContrato       TipoContrato   @map("tipo_contrato")
+  propiedadId        String         @map("propiedad_id") @db.Uuid
+  propiedad          Propiedad      @relation(fields: [propiedadId], references: [id])
+  fechaFirma         DateTime       @map("fecha_firma") @db.Date
+  fechaInicio        DateTime?      @map("fecha_inicio") @db.Date
+  /// Nulo posible en venta; en locación, condición para activar el Alquiler.
+  fechaFin           DateTime?      @map("fecha_fin") @db.Date
+  /// Depósito en garantía — término jurídico fijo al firmar, distinto de la
+  /// condición económica operativa del Alquiler (no se indexa). Nulo si el
+  /// contrato no exige depósito.
+  depositoImporte    Decimal?       @map("deposito_importe") @db.Decimal(14, 2)
+  depositoMonedaId   String?        @map("deposito_moneda_id") @db.Uuid
+  depositoMoneda     CatalogoValor? @relation("ContratoDepositoMoneda", fields: [depositoMonedaId], references: [id])
+  /// Obligatorio si `tipoContrato = LOCACION` (validado en Aplicación); es
+  /// la fuente de `liquidaciones.comision_porcentaje_aplicada` cuando ese
+  /// dominio se implemente (fuera de alcance de este slice).
+  comisionPorcentaje Decimal?       @map("comision_porcentaje") @db.Decimal(7, 4)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy          String?        @map("created_by") @db.Uuid
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy          String?        @map("updated_by") @db.Uuid
+
+  partes   ContratoParte[]
+  eventos  ContratoEvento[]
+  alquiler Alquiler?
+  movimientosFinancieros MovimientoFinanciero[]
+
+  @@index([propiedadId])
+  @@index([tipoContrato, fechaInicio, fechaFin])
+  @@map("contratos")
+}
+
+/// Contrato ↔ Contacto (Patrón D) — las partes de un Contrato (Propietario,
+/// Inquilino, Garante, ...). No duplica datos de identidad del Contacto.
+model ContratoParte {
+  id              String        @id @default(uuid()) @db.Uuid
+  contratoId      String        @map("contrato_id") @db.Uuid
+  contrato        Contrato      @relation(fields: [contratoId], references: [id])
+  contactoId      String        @map("contacto_id") @db.Uuid
+  contacto        Contacto      @relation(fields: [contactoId], references: [id])
+  rolEnContratoId String        @map("rol_en_contrato_id") @db.Uuid
+  /// Catálogo `rol_en_contrato` (Propietario/Vendedor/Inquilino/Comprador/Garante) —
+  /// tipo de catálogo distinto de `rol_contacto` (docs/02_DATABASE_DESIGN.md §6).
+  rolEnContrato   CatalogoValor @relation("ContratoParteRol", fields: [rolEnContratoId], references: [id])
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String?       @map("created_by") @db.Uuid
+
+  @@unique([contratoId, contactoId, rolEnContratoId])
+  @@map("contrato_partes")
+}
+
+/// Eventos contractuales (renovación, modificación, rescisión) — append-only,
+/// nunca una edición de Contrato (docs/00_6_DATA_PHILOSOPHY.md §5.3). Tabla
+/// creada según el modelo aprobado; sin flujo de UI todavía en este slice.
+model ContratoEvento {
+  id           String        @id @default(uuid()) @db.Uuid
+  contratoId   String        @map("contrato_id") @db.Uuid
+  contrato     Contrato      @relation(fields: [contratoId], references: [id])
+  tipoEventoId String        @map("tipo_evento_id") @db.Uuid
+  tipoEvento   CatalogoValor @relation("ContratoEventoTipo", fields: [tipoEventoId], references: [id])
+  fecha        DateTime      @db.Date
+  detalle      Json?
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy    String?       @map("created_by") @db.Uuid
+
+  @@map("contrato_eventos")
+}
+
+/// Alquiler — la operación activa y continua de un Contrato de locación
+/// (1:1). Se activa mediante la creación de este registro cuando se cumplen
+/// las condiciones aprobadas (ver AlquileresService) — un único evento, sin
+/// estado "programado" intermedio. Estado de cumplimiento no se persiste —
+/// se deriva de Cobranza (fuera de alcance de este slice).
+model Alquiler {
+  id         String   @id @default(uuid()) @db.Uuid
+  contratoId String   @unique @map("contrato_id") @db.Uuid
+  contrato   Contrato @relation(fields: [contratoId], references: [id])
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy  String?  @map("created_by") @db.Uuid
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?  @map("updated_by") @db.Uuid
+
+  condicionesEconomicas AlquilerCondicionEconomica[]
+  movimientosFinancieros MovimientoFinanciero[]
+
+  @@map("alquileres")
+}
+
+/// Condición económica del Alquiler — VO versionado (docs/01_5_DOMAIN_MODEL.md
+/// §9): cada indexación o renegociación agrega una fila nueva, nunca
+/// sobrescribe. Solo una fila con `vigenteHasta IS NULL` por Alquiler
+/// (reforzado por índice único parcial en la migración).
+model AlquilerCondicionEconomica {
+  id                    String         @id @default(uuid()) @db.Uuid
+  alquilerId            String         @map("alquiler_id") @db.Uuid
+  alquiler              Alquiler       @relation(fields: [alquilerId], references: [id])
+  monto                 Decimal        @db.Decimal(14, 2)
+  monedaId              String         @map("moneda_id") @db.Uuid
+  moneda                CatalogoValor  @relation("AlquilerCondicionMoneda", fields: [monedaId], references: [id])
+  indiceActualizacionId String?        @map("indice_actualizacion_id") @db.Uuid
+  /// Catálogo `indice_actualizacion` (ICL/IPC/ninguno) — nulo si el
+  /// contrato no pactó mecanismo de actualización.
+  indiceActualizacion   CatalogoValor? @relation("AlquilerCondicionIndice", fields: [indiceActualizacionId], references: [id])
+  diaVencimiento        Int            @map("dia_vencimiento")
+  vigenteDesde          DateTime       @map("vigente_desde") @db.Date
+  vigenteHasta          DateTime?      @map("vigente_hasta") @db.Date
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy             String?        @map("created_by") @db.Uuid
+
+  @@index([alquilerId])
+  @@map("alquiler_condiciones_economicas")
+}
+
+// =========================================================================
+// Dominio Financiero — Slice 1 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md,
+// sobre docs/02_DATABASE_DESIGN.md v1.4 y docs/01_5_DOMAIN_MODEL.md v1.6)
+// =========================================================================
+
+enum AmbitoCartera {
+  EMPRESARIAL
+  PERSONAL
+
+  @@map("ambito_cartera")
+}
+
+enum EstadoCartera {
+  ACTIVA
+  INACTIVA
+
+  @@map("estado_cartera")
+}
+
+/// Cartera — ámbito financiero con identidad propia (docs/01_5_DOMAIN_MODEL.md
+/// §1; docs/02_DATABASE_DESIGN.md §7). Único mecanismo que distingue dinero
+/// empresarial (de Bancora) de dinero personal (de un Contacto) — no existe
+/// un segundo modelo financiero paralelo. NUNCA almacena un saldo propio
+/// (invariante 17 del Domain Model): se deriva siempre sumando
+/// MovimientoFinanciero (ver `CarterasService.calcularSaldo`). El `CHECK`
+/// de coherencia `ambito` ↔ `contactoId` no es expresable en el DSL de
+/// Prisma — se agrega a mano en la migración (spec técnica sección J).
+model Cartera {
+  id         String        @id @default(uuid()) @db.Uuid
+  ambito     AmbitoCartera
+  /// Obligatorio si `ambito = PERSONAL`, debe ser nulo si `EMPRESARIAL` — CHECK en migración.
+  contactoId String?       @map("contacto_id") @db.Uuid
+  contacto   Contacto?     @relation(fields: [contactoId], references: [id])
+  tipoId     String        @map("tipo_id") @db.Uuid
+  tipo       CatalogoValor @relation("CarteraTipo", fields: [tipoId], references: [id])
+  monedaId   String        @map("moneda_id") @db.Uuid
+  moneda     CatalogoValor @relation("CarteraMoneda", fields: [monedaId], references: [id])
+  nombre     String
+  estado     EstadoCartera @default(ACTIVA)
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy  String?       @map("created_by") @db.Uuid
+  updatedAt  DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy  String?       @map("updated_by") @db.Uuid
+
+  movimientosOrigen  MovimientoFinanciero[] @relation("MovimientoCarteraOrigen")
+  movimientosDestino MovimientoFinanciero[] @relation("MovimientoCarteraDestino")
+
+  @@index([ambito, contactoId])
+  @@index([estado])
+  @@index([tipoId])
+  @@map("carteras")
+}
+
+enum TipoMovimientoFinanciero {
+  INGRESO
+  EGRESO
+  TRANSFERENCIA
+  AJUSTE
+
+  @@map("tipo_movimiento_financiero")
+}
+
+/// Movimiento Financiero — el hecho de un ingreso/egreso/transferencia/ajuste
+/// EFECTIVAMENTE realizado (docs/01_5_DOMAIN_MODEL.md §2; docs/02_DATABASE_DESIGN.md
+/// §7, §17-bis). Hecho cerrado desde su creación — sin `updatedAt`/`updatedBy`,
+/// sin `deletedAt`, y deliberadamente SIN columna `estado` (a diferencia de
+/// docs/02_DATABASE_DESIGN.md §7): "¿fue corregido?" se calcula en lectura
+/// (`EXISTS` sobre `ajustaMovimientoId`), Patrón H, mismo criterio que el
+/// estado de Contrato/Alquiler — decisión R.1 de la spec técnica. No incluye
+/// todavía `cobranzaId`/`gastoId`/`liquidacionId`/`obligacionId`/`reservaId`
+/// (esas tablas no existen en este schema) — se agregan por migración
+/// aditiva en cada slice futuro que las implemente (spec técnica sección D).
+model MovimientoFinanciero {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  tipo               TipoMovimientoFinanciero
+  /// Siempre positivo — el signo lo da `tipo` + qué columna de cartera está poblada (CHECK en migración).
+  importe            Decimal                  @db.Decimal(14, 2)
+  monedaId           String                   @map("moneda_id") @db.Uuid
+  moneda             CatalogoValor            @relation("MovimientoMoneda", fields: [monedaId], references: [id])
+  fecha              DateTime                 @db.Date
+  /// Obligatoria/prohibida según `tipo` — CHECK en migración (docs/02_DATABASE_DESIGN.md §7).
+  carteraOrigenId    String?                  @map("cartera_origen_id") @db.Uuid
+  carteraOrigen      Cartera?                 @relation("MovimientoCarteraOrigen", fields: [carteraOrigenId], references: [id])
+  carteraDestinoId   String?                  @map("cartera_destino_id") @db.Uuid
+  carteraDestino     Cartera?                 @relation("MovimientoCarteraDestino", fields: [carteraDestinoId], references: [id])
+  categoriaId        String?                  @map("categoria_id") @db.Uuid
+  categoria          CatalogoValor?           @relation("MovimientoCategoria", fields: [categoriaId], references: [id])
+  centroGastoId      String?                  @map("centro_gasto_id") @db.Uuid
+  centroGasto        CatalogoValor?           @relation("MovimientoCentroGasto", fields: [centroGastoId], references: [id])
+  contactoId         String?                  @map("contacto_id") @db.Uuid
+  contacto           Contacto?                @relation(fields: [contactoId], references: [id])
+  propiedadId        String?                  @map("propiedad_id") @db.Uuid
+  propiedad          Propiedad?               @relation(fields: [propiedadId], references: [id])
+  contratoId         String?                  @map("contrato_id") @db.Uuid
+  contrato           Contrato?                @relation(fields: [contratoId], references: [id])
+  alquilerId         String?                  @map("alquiler_id") @db.Uuid
+  alquiler           Alquiler?                @relation(fields: [alquilerId], references: [id])
+  concepto           String?
+  referenciaExterna  String?                  @map("referencia_externa")
+  /// Solo si esta fila corrige a otra — nunca se actualiza tras crearse (spec técnica sección G).
+  ajustaMovimientoId String?                  @map("ajusta_movimiento_id") @db.Uuid
+  ajustaMovimiento   MovimientoFinanciero?    @relation("MovimientoCorrige", fields: [ajustaMovimientoId], references: [id])
+  correcciones       MovimientoFinanciero[]   @relation("MovimientoCorrige")
+  /// Idempotencia (spec técnica sección H) — NULL no colisiona con otro NULL en un UNIQUE de Postgres.
+  idempotencyKey     String?                  @unique @map("idempotency_key")
+  /// "Ninguna operación financiera sin responsable identificado" (docs/00_6_DATA_PHILOSOPHY.md §8.3).
+  responsableId      String                   @map("responsable_id") @db.Uuid
+  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy          String?                  @map("created_by") @db.Uuid
+
+  @@index([carteraOrigenId])
+  @@index([carteraDestinoId])
+  @@index([fecha])
+  @@index([categoriaId])
+  @@index([centroGastoId])
+  @@index([contactoId])
+  @@index([propiedadId])
+  @@index([ajustaMovimientoId])
+  @@map("movimientos_financieros")
+}
+
+// =========================================================================
+// Plataforma — Importaciones (infraestructura técnica del módulo, no una
+// entidad de negocio del Domain Model — docs/02_DATABASE_DESIGN.md §29.9)
+// =========================================================================
+
+enum EstadoImportacion {
+  PENDIENTE
+  PROCESANDO
+  COMPLETADA
+  COMPLETADA_CON_ERRORES
+  FALLIDA
+
+  @@map("estado_importacion")
+}
+
+model Importacion {
+  id             String            @id @default(uuid()) @db.Uuid
+  tipoFuenteId   String            @map("tipo_fuente_id") @db.Uuid
+  tipoFuente     CatalogoValor     @relation("ImportacionTipoFuente", fields: [tipoFuenteId], references: [id])
+  estado         EstadoImportacion @default(PENDIENTE)
+  iniciadoAt     DateTime          @default(now()) @map("iniciado_at") @db.Timestamptz(6)
+  finalizadoAt   DateTime?         @map("finalizado_at") @db.Timestamptz(6)
+  iniciadoPor    String            @map("iniciado_por") @db.Uuid
+  metadataFuente Json?             @map("metadata_fuente")
+  resumen        Json?
+
+  items ImportacionItem[]
+
+  @@index([tipoFuenteId, iniciadoAt])
+  @@map("importaciones")
+}
+
+enum TipoItemImportacion {
+  CONTACTO
+  CONVERSACION
+  MENSAJE
+  GRUPO
+
+  @@map("tipo_item_importacion")
+}
+
+enum ResultadoImportacionItem {
+  CREADO
+  ASOCIADO_EXISTENTE
+  OMITIDO
+  ERROR
+
+  @@map("resultado_importacion_item")
+}
+
+model ImportacionItem {
+  id              String                   @id @default(uuid()) @db.Uuid
+  importacionId   String                   @map("importacion_id") @db.Uuid
+  importacion     Importacion              @relation(fields: [importacionId], references: [id])
+  tipoItem        TipoItemImportacion      @map("tipo_item")
+  origenHash      String                   @map("origen_hash")
+  clasificacionId String?                  @map("clasificacion_id") @db.Uuid
+  clasificacion   CatalogoValor?           @relation("ImportacionItemClasificacion", fields: [clasificacionId], references: [id])
+  resultado       ResultadoImportacionItem
+  contactoId      String?                  @map("contacto_id") @db.Uuid
+  conversacionId  String?                  @map("conversacion_id") @db.Uuid
+  mensajeId       String?                  @map("mensaje_id") @db.Uuid
+  mensaje         Mensaje?                 @relation(fields: [mensajeId], references: [id])
+  errorDetalle    String?                  @map("error_detalle")
+  datosOrigen     Json?                    @map("datos_origen")
+  createdAt       DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String?                  @map("created_by") @db.Uuid
+  updatedAt       DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy       String?                  @map("updated_by") @db.Uuid
+
+  @@unique([importacionId, origenHash])
+  @@index([clasificacionId])
+  @@index([contactoId])
+  @@map("importacion_items")
+}
+
+// =========================================================================
+// Plataforma — Auditoría (Patrón G — docs/02_DATABASE_DESIGN.md §19,
+// ampliado v1.2 §29.5 con 'READ' acotado a Conversación/Mensaje)
+// =========================================================================
+
+enum AccionAuditoria {
+  CREATE
+  UPDATE
+  DELETE
+  READ
+
+  @@map("accion_auditoria")
+}
+
+model Auditoria {
+  id            String          @id @default(uuid()) @db.Uuid
+  entidadTipo   String          @map("entidad_tipo")
+  /// Sin FK real, a propósito (excepción ya documentada en
+  /// docs/02_DATABASE_DESIGN.md §19 punto 2): debe poder registrar
+  /// cambios sobre cualquier tabla sin acoplarse a una en particular.
+  entidadId     String          @map("entidad_id") @db.Uuid
+  dominio       String
+  accion        AccionAuditoria
+  valorAnterior Json?           @map("valor_anterior")
+  valorNuevo    Json?           @map("valor_nuevo")
+  usuarioId     String          @map("usuario_id") @db.Uuid
+  ocurridoEn    DateTime        @default(now()) @map("ocurrido_en") @db.Timestamptz(6)
+
+  @@index([entidadTipo, entidadId, ocurridoEn])
+  @@index([usuarioId, ocurridoEn])
+  @@map("auditoria")
+}

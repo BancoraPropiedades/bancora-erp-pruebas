@@ -1,0 +1,39 @@
+import { Module } from '@nestjs/common';
+import { ComercialModule } from '@domains/comercial/comercial.module';
+import { PlataformaModule } from '@domains/plataforma/plataforma.module';
+import { AuditModule } from '@infrastructure/audit/audit.module';
+import { AlquileresService } from './application/alquileres.service';
+import { ContratosService } from './application/contratos.service';
+import { OfertasService } from './application/ofertas.service';
+import { PropiedadesService } from './application/propiedades.service';
+import { TitularidadesService } from './application/titularidades.service';
+import { ContratosController } from './infrastructure/contratos.controller';
+import { OfertasController } from './infrastructure/ofertas.controller';
+import { PropiedadesController } from './infrastructure/propiedades.controller';
+import { TitularidadesController } from './infrastructure/titularidades.controller';
+
+/**
+ * Dominio Operación Inmobiliaria (docs/01_SYSTEM_ARCHITECTURE.md §5).
+ *
+ * Módulos: Propiedades, Contratos, Alquileres — ciclo de vida comercial,
+ * jurídico y operativo de los inmuebles administrados y de las relaciones
+ * contractuales sobre ellos.
+ *
+ * Etapa 3 (CRM): implementación mínima de Propiedad (solo lectura) y
+ * Oferta (docs/01_5_DOMAIN_MODEL.md v1.4).
+ *
+ * Vertical slice (docs/02_DATABASE_DESIGN.md v1.3 §31): se implementan
+ * Titularidad, Contrato y Alquiler. Importa `ComercialModule` porque
+ * `TitularidadesService` resuelve/crea la Asignación de Rol Propietario de
+ * un Contacto (`AsignacionesRolService`) — misma dirección de dependencia
+ * ya aprobada (Operación Inmobiliaria depende de Comercial, nunca al
+ * revés, docs/01_SYSTEM_ARCHITECTURE.md §7). Reserva sigue sin implementar
+ * (fuera de alcance de este slice, ver README.md de esta carpeta).
+ */
+@Module({
+  imports: [PlataformaModule, ComercialModule, AuditModule],
+  providers: [PropiedadesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
+  controllers: [PropiedadesController, OfertasController, TitularidadesController, ContratosController],
+  exports: [PropiedadesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
+})
+export class OperacionInmobiliariaModule {}

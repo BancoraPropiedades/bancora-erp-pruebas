@@ -1,0 +1,26 @@
+{
+  "name": "Bancora Propiedades — Sistema de Gestión",
+  "short_name": "Bancora ERP",
+  "description": "ERP/CRM Inmobiliario — Bancora Propiedades",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fbf6ec",
+  "theme_color": "#fbf6ec",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

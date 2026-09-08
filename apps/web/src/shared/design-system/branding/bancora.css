@@ -1,0 +1,108 @@
+/* =========================================================
+   Branding — Bancora Propiedades
+   =========================================================
+   Única capa que conoce los colores y tipografías reales de la
+   marca. Se carga DESPUÉS de shared/design-system/tokens/system.css
+   y sobrescribe sus mismos nombres de variable — ningún token nuevo
+   se inventa acá. Si el día de mañana cambia la marca, este es el
+   único archivo que se reemplaza; ningún componente del Design
+   System debería tocarse.
+
+   Identidad "Paper + Ink" ya validada en el prototipo
+   (prototype/css/variables.css) — ver docs/00_5_PRODUCT_PHILOSOPHY.md.
+   ========================================================= */
+:root {
+  /* ---- Paleta cruda de marca ---- */
+  --bancora-cream: #fffaf5;
+  --bancora-cream-deep: #f5eee2;
+  --bancora-paper: #fbf6ec;
+  --bancora-stone: #b8b4a9;
+  --bancora-anthracite: #2e2e2e;
+  --bancora-ink: #1a1a1a;
+  --bancora-gold: #dca13b;
+  --bancora-gold-deep: #e0a01f;
+  --bancora-gold-ink: #8a6420;
+  --bancora-gold-soft: #fbf1de;
+  --bancora-sage: #5b7a5d;
+  --bancora-sage-soft: #e9efe9;
+  --bancora-terracotta: #b5533c;
+  --bancora-terracotta-soft: #f6e6e1;
+  --bancora-duststeel: #55707d;
+  --bancora-duststeel-soft: #e5ecee;
+
+  /* ---- Mapeo a los tokens semánticos del Design System ---- */
+  --bg-app: var(--bancora-paper);
+  --bg-surface: #ffffff;
+  --bg-sunken: var(--bancora-cream-deep);
+  --bg-rail: var(--bancora-ink);
+  --bg-rail-active: rgba(220, 161, 59, 0.14);
+  --bg-hover: rgba(46, 46, 46, 0.045);
+
+  --border: rgba(46, 46, 46, 0.1);
+  --border-strong: rgba(46, 46, 46, 0.18);
+  --hairline: rgba(46, 46, 46, 0.09);
+
+  --text: var(--bancora-anthracite);
+  --text-dim: #726d60;
+  --text-faint: #9b9686;
+  --text-inverse: var(--bancora-cream);
+
+  --accent: var(--bancora-gold);
+  --accent-strong: var(--bancora-gold-deep);
+  --accent-text: var(--bancora-gold-ink);
+  --accent-contrast: var(--bancora-ink);
+  --focus-ring: rgba(220, 161, 59, 0.42);
+
+  --success: var(--bancora-sage);
+  --success-soft: var(--bancora-sage-soft);
+  --warning: var(--bancora-gold);
+  --warning-soft: var(--bancora-gold-soft);
+  --danger: var(--bancora-terracotta);
+  --danger-soft: var(--bancora-terracotta-soft);
+  --info: var(--bancora-duststeel);
+  --info-soft: var(--bancora-duststeel-soft);
+  --neutral-soft: var(--bancora-cream-deep);
+
+  --shadow-sm: 0 1px 2px rgba(26, 26, 26, 0.05);
+  --shadow-md: 0 10px 28px rgba(26, 26, 26, 0.09);
+  --shadow-lg: 0 26px 64px rgba(26, 26, 26, 0.2);
+  --shadow-rail: 10px 0 32px rgba(0, 0, 0, 0.14);
+
+  --font-heading: 'Raleway', 'Trebuchet MS', sans-serif;
+  --font-body: 'Source Sans Pro', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --font-accent: 'Playfair Display', Georgia, serif;
+}
+
+:root[data-theme='dark'] {
+  --bg-app: #171613;
+  --bg-surface: #201f1b;
+  --bg-sunken: #1b1a17;
+  --bg-rail: #0e0d0c;
+  --bg-rail-active: rgba(220, 161, 59, 0.16);
+  --bg-hover: rgba(255, 250, 245, 0.05);
+
+  --border: rgba(255, 250, 245, 0.09);
+  --border-strong: rgba(255, 250, 245, 0.16);
+  --hairline: rgba(255, 250, 245, 0.1);
+
+  --text: #f3eee4;
+  --text-dim: #b4ae9f;
+  --text-faint: #7c7768;
+  --text-inverse: var(--bancora-anthracite);
+
+  --accent-strong: #f0c878;
+  --accent-text: #f0c878;
+  --focus-ring: rgba(240, 200, 120, 0.42);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 26px 64px rgba(0, 0, 0, 0.6);
+  --shadow-rail: none;
+
+  --success-soft: rgba(91, 122, 93, 0.16);
+  --warning-soft: rgba(220, 161, 59, 0.14);
+  --danger-soft: rgba(181, 83, 60, 0.16);
+  --info-soft: rgba(85, 112, 125, 0.18);
+  --neutral-soft: rgba(255, 250, 245, 0.06);
+}

@@ -1,0 +1,107 @@
+/* Dashboard hero — editorial, no "panel de administración": una foto
+   panorámica de Bariloche como identidad de marca, con el saludo del
+   día encima. Sangra hasta el borde de `.pageContent` (que trae padding
+   propio) usando márgenes negativos, igual que en el prototipo. */
+.hero {
+  position: relative;
+  height: 280px;
+  margin: -1.7rem -2rem 1.5rem;
+  overflow: hidden;
+}
+.heroImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.heroOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(20, 18, 14, 0.15) 0%, rgba(20, 18, 14, 0.72) 100%);
+}
+.heroCopy {
+  position: absolute;
+  left: 2rem;
+  right: 2rem;
+  bottom: 1.6rem;
+  color: var(--bancora-cream, #f3eee4);
+}
+.eyebrow {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: rgba(255, 250, 245, 0.75);
+  margin-bottom: 0.3rem;
+}
+.heroCopy h1 {
+  margin: 0;
+  font-size: 1.9rem;
+  color: #fff;
+}
+.tagline {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-size: 1.05rem;
+  margin: 0.25rem 0 0;
+  color: rgba(255, 250, 245, 0.88);
+}
+
+@media (max-width: 780px) {
+  .hero {
+    height: 220px;
+    margin: -1.1rem -1rem 1.25rem;
+  }
+  .heroCopy {
+    left: 1.1rem;
+    right: 1.1rem;
+  }
+  .heroCopy h1 {
+    font-size: 1.5rem;
+  }
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.row:last-child {
+  border-bottom: none;
+}
+.rowTitle {
+  font-weight: 600;
+  color: var(--text);
+}
+.rowMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.empty {
+  padding: 0.75rem 0;
+  color: var(--text-faint);
+  font-style: italic;
+  font-size: 0.85rem;
+}
+.verTodos {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}

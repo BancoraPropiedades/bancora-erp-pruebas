@@ -1,0 +1,8 @@
+{
+  "name": "@bancora/types",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Tipos TypeScript compartidos entre apps/api y apps/web. Vacío hasta que exista el modelo de datos del dominio Plataforma.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts"
+}

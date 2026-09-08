@@ -1,0 +1,7 @@
+{
+  "name": "@bancora/config",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Configuración compartida del monorepo: tsconfig base y prettier.",
+  "files": ["typescript", "prettier.config.js"]
+}

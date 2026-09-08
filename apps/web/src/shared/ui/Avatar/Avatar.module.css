@@ -1,0 +1,22 @@
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(145deg, var(--accent-strong), var(--accent));
+  color: var(--accent-contrast);
+  font-family: var(--font-heading);
+  font-weight: 800;
+}
+
+.sm {
+  width: 28px;
+  height: 28px;
+  font-size: 0.68rem;
+}
+.md {
+  width: 34px;
+  height: 34px;
+  font-size: 0.8rem;
+}

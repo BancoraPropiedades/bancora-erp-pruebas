@@ -1,0 +1,16 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.confirmar {
+  font-size: 0.7rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-sm);
+  color: var(--accent-text);
+  background: transparent;
+  border: 1px solid transparent;
+}
+.confirmar:hover {
+  text-decoration: underline;
+}

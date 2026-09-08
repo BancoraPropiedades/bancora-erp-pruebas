@@ -1,0 +1,67 @@
+import Link from 'next/link';
+import { apiGet } from '@/shared/lib/api/client';
+import type { Lead } from '@/shared/lib/api/types';
+import { varianteEstado } from '@/shared/lib/estado-variant';
+import { formatFecha } from '@/shared/lib/format';
+import { Badge, Card } from '@/shared/ui';
+import { NuevoLeadButton } from './NuevoLeadButton';
+import styles from './leads.module.css';
+
+export default async function LeadsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ estadoCodigo?: string }>;
+}) {
+  const { estadoCodigo } = await searchParams;
+  const leads = await apiGet<Lead[]>(`/leads${estadoCodigo ? `?estadoCodigo=${estadoCodigo}` : ''}`);
+
+  return (
+    <div>
+      <div className={styles.header}>
+        <div>
+          <h1>Leads</h1>
+          <p className={styles.subtitle}>Oportunidades comerciales — un Contacto puede tener varios Leads a la vez.</p>
+        </div>
+        <NuevoLeadButton />
+      </div>
+
+      <Card>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>Contacto</th>
+              <th>Origen</th>
+              <th>Estado</th>
+              <th>Prioridad</th>
+              <th>Creado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {leads.map((lead) => (
+              <tr key={lead.id}>
+                <td>
+                  <Link href={`/comercial/leads/${lead.id}`}>{lead.contacto?.nombreCompleto ?? '—'}</Link>
+                </td>
+                <td>{lead.origen.etiqueta}</td>
+                <td>
+                  <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
+                </td>
+                <td>{lead.prioridad?.etiqueta ?? '—'}</td>
+                <td>{formatFecha(lead.createdAt)}</td>
+              </tr>
+            ))}
+            {leads.length === 0 && (
+              <tr>
+                <td colSpan={5} className={styles.empty}>
+                  Sin Leads para este filtro.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+export const dynamic = 'force-dynamic';

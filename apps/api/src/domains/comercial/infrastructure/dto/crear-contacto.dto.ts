@@ -1,0 +1,45 @@
+import { TipoPersona } from '@prisma/client';
+import { IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
+
+/** Alta de Contacto (docs/02_DATABASE_DESIGN.md §5) — la identidad única de personas/empresas. `tipoDocumentoCodigo` se resuelve contra el catálogo `tipo_documento`, igual criterio que el resto de los DTO de alta (ej. CrearOfertaDto). */
+export class CrearContactoDto {
+  @IsEnum(TipoPersona)
+  tipoPersona!: TipoPersona;
+
+  @IsString()
+  tipoDocumentoCodigo!: string;
+
+  @IsString()
+  numeroDocumento!: string;
+
+  @IsString()
+  nombreCompleto!: string;
+
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  telefono?: string;
+
+  @IsOptional()
+  @IsString()
+  direccionCalle?: string;
+
+  @IsOptional()
+  @IsString()
+  direccionAltura?: string;
+
+  @IsOptional()
+  @IsString()
+  direccionBarrio?: string;
+
+  @IsOptional()
+  @IsString()
+  direccionZona?: string;
+
+  @IsOptional()
+  @IsString()
+  notas?: string;
+}

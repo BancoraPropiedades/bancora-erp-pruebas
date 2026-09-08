@@ -1,0 +1,50 @@
+.subtitle {
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  margin: 0.35rem 0 1.5rem;
+  max-width: 70ch;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+.tituloPropiedad {
+  color: var(--text);
+}
+.tituloPropiedad:hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+.zona {
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  margin-bottom: 0.4rem;
+}
+.composicion {
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.ofertas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.ofertaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text);
+}
+.empty {
+  color: var(--text-faint);
+  font-style: italic;
+  font-size: 0.85rem;
+}

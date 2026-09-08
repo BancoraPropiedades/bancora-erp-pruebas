@@ -1,0 +1,67 @@
+.topbar {
+  height: var(--header-h);
+  background: color-mix(in srgb, var(--bg-app) 82%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0 1.4rem;
+  position: sticky;
+  top: 0;
+  z-index: 15;
+}
+
+.mobileOnly {
+  display: none;
+}
+@media (max-width: 780px) {
+  .mobileOnly {
+    display: flex;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.profileTrigger {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.28rem 0.5rem 0.28rem 0.28rem;
+  border-radius: var(--radius-md);
+  transition: background var(--dur-fast) var(--ease);
+}
+.profileTrigger:hover {
+  background: var(--bg-hover);
+}
+.who {
+  text-align: left;
+  line-height: 1.2;
+}
+.who b {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.who small {
+  color: var(--text-dim);
+  font-size: 0.71rem;
+}
+.profileTrigger svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-faint);
+}
+@media (max-width: 860px) {
+  .who {
+    display: none;
+  }
+}

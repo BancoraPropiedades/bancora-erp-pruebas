@@ -1,0 +1,90 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ApiError, apiGet } from '@/shared/lib/api/client';
+import type { Consulta, Lead, Usuario } from '@/shared/lib/api/types';
+import { varianteEstado } from '@/shared/lib/estado-variant';
+import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { Badge, Card } from '@/shared/ui';
+import { LeadActions } from './LeadActions';
+import styles from './lead-detail.module.css';
+
+export default async function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+
+  let lead: Lead;
+  try {
+    lead = await apiGet<Lead>(`/leads/${id}`);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound();
+    throw error;
+  }
+  const [consultas, usuarios] = await Promise.all([
+    apiGet<Consulta[]>(`/consultas?leadId=${id}`),
+    apiGet<Usuario[]>('/usuarios'),
+  ]);
+  const agente = usuarios.find((u) => u.id === lead.agenteAsignadoId);
+
+  return (
+    <div>
+      <p className={styles.breadcrumb}>
+        <Link href="/comercial/leads">← Leads</Link>
+      </p>
+      <div className={styles.header}>
+        <div>
+          <h1>{lead.contacto?.nombreCompleto ?? 'Lead'}</h1>
+          <p className={styles.subtitle}>
+            <Link href={`/comercial/contactos/${lead.contactoId}`}>Ver Contacto</Link> · Origen: {lead.origen.etiqueta}
+          </p>
+        </div>
+        <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
+      </div>
+
+      <div className={styles.grid}>
+        <Card title="Datos del Lead">
+          <dl className={styles.dl}>
+            <dt>Prioridad</dt>
+            <dd>{lead.prioridad?.etiqueta ?? '—'}</dd>
+            <dt>Agente asignado</dt>
+            <dd>{agente?.nombreCompleto ?? 'Sin asignar'}</dd>
+            <dt>Creado</dt>
+            <dd>{formatFecha(lead.createdAt)}</dd>
+            {lead.motivoPerdida && (
+              <>
+                <dt>Motivo de pérdida</dt>
+                <dd>{lead.motivoPerdida.etiqueta}</dd>
+              </>
+            )}
+            {lead.cerradoAt && (
+              <>
+                <dt>Cerrado</dt>
+                <dd>{formatFecha(lead.cerradoAt)}</dd>
+              </>
+            )}
+          </dl>
+        </Card>
+
+        <LeadActions lead={lead} usuarios={usuarios} />
+      </div>
+
+      <Card title={`Consultas de este Lead (${consultas.length})`} className={styles.consultas}>
+        <ul className={styles.list}>
+          {consultas.map((consulta) => (
+            <li key={consulta.id} className={styles.row}>
+              <Link href={`/comercial/contactos/${consulta.contactoId}`} className={styles.rowTitle}>
+                {consulta.operacionBuscada?.etiqueta ?? 'Consulta'} — {consulta.ubicacionBuscada ?? 'sin ubicación'}
+              </Link>
+              <span className={styles.rowMeta}>
+                <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
+                <span>{formatMonto(consulta.presupuestoMonto, consulta.presupuestoMoneda?.codigo)}</span>
+                <span>{formatFecha(consulta.fecha)}</span>
+              </span>
+            </li>
+          ))}
+          {consultas.length === 0 && <li className={styles.empty}>Sin Consultas asociadas todavía.</li>}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+export const dynamic = 'force-dynamic';
