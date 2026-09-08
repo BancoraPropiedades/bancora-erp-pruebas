@@ -25,6 +25,7 @@ const INCLUDE_MOVIMIENTO = {
   ajustaMovimiento: true,
   correcciones: true,
   cobranza: true,
+  gasto: true,
 } as const;
 
 /** Forma común que necesita `registrar()` — independiente de cuál DTO público la originó. */
@@ -62,6 +63,7 @@ interface MovimientoResuelto {
   contratoId?: string;
   alquilerId?: string;
   cobranzaId?: string;
+  gastoId?: string;
   concepto?: string;
   referenciaExterna?: string;
   ajustaMovimientoId?: string;
