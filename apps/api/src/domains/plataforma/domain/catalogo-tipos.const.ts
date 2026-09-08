@@ -36,6 +36,10 @@ export const CATALOGO_TIPOS = {
   CATEGORIA_MOVIMIENTO_FINANCIERO: 'categoria_movimiento_financiero',
   /** Centro de Gasto de un Movimiento Financiero (docs/02_DATABASE_DESIGN.md §7, §23.5). */
   CENTRO_GASTO: 'centro_gasto',
+  /** Concepto de Cobranza (docs/02_DATABASE_DESIGN.md §7 "cobranzas"; docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_2.md). */
+  CONCEPTO_COBRANZA: 'concepto_cobranza',
+  /** Método de pago de una Cobranza (docs/02_DATABASE_DESIGN.md §7 "cobranzas"). */
+  METODO_PAGO: 'metodo_pago',
 } as const;
 
 /** Códigos de `rol_contacto` que este vertical slice necesita (docs/02_DATABASE_DESIGN.md v1.3 §31). */
