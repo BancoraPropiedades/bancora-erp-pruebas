@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { AsignacionRol, CatalogoValor } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -11,7 +10,6 @@ import styles from '../contacto-detail.module.css';
 /** Asignación de Rol (docs/01_5_DOMAIN_MODEL.md §2) — distinta del Rol de acceso de Usuario, no se mezclan responsabilidades. */
 export function AsignarRolButton({ contactoId }: { contactoId: string }) {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [roles, setRoles] = useState<CatalogoValor[]>([]);
   const [rolCodigo, setRolCodigo] = useState('');
@@ -24,11 +22,11 @@ export function AsignarRolButton({ contactoId }: { contactoId: string }) {
   }, [abierto]);
 
   async function asignar() {
-    if (!actorId || !rolCodigo) return;
+    if (!rolCodigo) return;
     setEnviando(true);
     setError(null);
     try {
-      await apiPost<AsignacionRol>('/asignaciones-rol', { contactoId, rolCodigo }, actorId);
+      await apiPost<AsignacionRol>('/asignaciones-rol', { contactoId, rolCodigo });
       setAbierto(false);
       setRolCodigo('');
       router.refresh();

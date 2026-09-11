@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { ActorId } from '@infrastructure/auth/actor.decorator';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { ConsultasService } from '../application/consultas.service';
 import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
@@ -8,18 +8,23 @@ import { CrearConsultaDto } from './dto/crear-consulta.dto';
 import { VincularLeadConsultaDto } from './dto/vincular-lead-consulta.dto';
 import { VincularOfertaConsultaDto } from './dto/vincular-oferta-consulta.dto';
 
-/** Público en esta etapa (temporal, sin login real todavía). */
+/**
+ * Requiere sesión real (feat/auth-mvp) salvo las lecturas, marcadas
+ * `@Public()` explícitamente método por método — sin `@Roles(...)`
+ * todavía: no hay una política de negocio definida para este dominio más
+ * allá de "estar autenticado" (ver matriz de endpoints del informe).
+ */
 @Controller('consultas')
-@Public()
 export class ConsultasController {
   constructor(private readonly consultas: ConsultasService) {}
 
   @Post()
-  crear(@Body() dto: CrearConsultaDto, @ActorId() actorId: string) {
+  crear(@Body() dto: CrearConsultaDto, @CurrentUserId() actorId: string) {
     return this.consultas.crear(dto, actorId);
   }
 
   @Get()
+  @Public()
   listar(
     @Query('contactoId') contactoId?: string,
     @Query('leadId') leadId?: string,
@@ -30,27 +35,28 @@ export class ConsultasController {
   }
 
   @Get(':id')
+  @Public()
   obtener(@Param('id') id: string) {
     return this.consultas.obtener(id);
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarConsultaDto, @ActorId() actorId: string) {
+  actualizar(@Param('id') id: string, @Body() dto: ActualizarConsultaDto, @CurrentUserId() actorId: string) {
     return this.consultas.actualizar(id, dto, actorId);
   }
 
   @Patch(':id/proveniencia')
-  confirmarCampo(@Param('id') id: string, @Body() dto: ConfirmarCampoConsultaDto, @ActorId() actorId: string) {
+  confirmarCampo(@Param('id') id: string, @Body() dto: ConfirmarCampoConsultaDto, @CurrentUserId() actorId: string) {
     return this.consultas.confirmarCampo(id, dto.campo, actorId);
   }
 
   @Patch(':id/lead')
-  vincularLead(@Param('id') id: string, @Body() dto: VincularLeadConsultaDto, @ActorId() actorId: string) {
+  vincularLead(@Param('id') id: string, @Body() dto: VincularLeadConsultaDto, @CurrentUserId() actorId: string) {
     return this.consultas.vincularLead(id, dto.leadId, actorId);
   }
 
   @Patch(':id/oferta')
-  vincularOferta(@Param('id') id: string, @Body() dto: VincularOfertaConsultaDto, @ActorId() actorId: string) {
+  vincularOferta(@Param('id') id: string, @Body() dto: VincularOfertaConsultaDto, @CurrentUserId() actorId: string) {
     return this.consultas.vincularOferta(id, dto.ofertaId, actorId);
   }
 }

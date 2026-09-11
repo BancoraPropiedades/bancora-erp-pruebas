@@ -1,22 +1,27 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { ActorId } from '@infrastructure/auth/actor.decorator';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { OfertasService } from '../application/ofertas.service';
 import { ActualizarOfertaDto } from './dto/actualizar-oferta.dto';
 import { CrearOfertaDto } from './dto/crear-oferta.dto';
 
-/** Público en esta etapa (temporal, sin login real todavía). */
+/**
+ * Requiere sesión real (feat/auth-mvp) salvo las lecturas, marcadas
+ * `@Public()` explícitamente método por método — sin `@Roles(...)`
+ * todavía: no hay una política de negocio definida para este dominio más
+ * allá de "estar autenticado" (ver matriz de endpoints del informe).
+ */
 @Controller('ofertas')
-@Public()
 export class OfertasController {
   constructor(private readonly ofertas: OfertasService) {}
 
   @Post()
-  crear(@Body() dto: CrearOfertaDto, @ActorId() actorId: string) {
+  crear(@Body() dto: CrearOfertaDto, @CurrentUserId() actorId: string) {
     return this.ofertas.crear(dto, actorId);
   }
 
   @Get()
+  @Public()
   listar(
     @Query('propiedadId') propiedadId?: string,
     @Query('operacionCodigo') operacionCodigo?: string,
@@ -26,17 +31,18 @@ export class OfertasController {
   }
 
   @Get(':id')
+  @Public()
   obtener(@Param('id') id: string) {
     return this.ofertas.obtener(id);
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarOfertaDto, @ActorId() actorId: string) {
+  actualizar(@Param('id') id: string, @Body() dto: ActualizarOfertaDto, @CurrentUserId() actorId: string) {
     return this.ofertas.actualizar(id, dto, actorId);
   }
 
   @Patch(':id/finalizar')
-  finalizarVigencia(@Param('id') id: string, @ActorId() actorId: string) {
+  finalizarVigencia(@Param('id') id: string, @CurrentUserId() actorId: string) {
     return this.ofertas.finalizarVigencia(id, actorId);
   }
 }

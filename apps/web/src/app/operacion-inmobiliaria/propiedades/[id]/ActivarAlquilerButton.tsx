@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { Alquiler, CatalogoValor } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -17,7 +16,6 @@ import styles from './propiedad-detail.module.css';
  */
 export function ActivarAlquilerButton({ contratoId }: { contratoId: string }) {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [monedas, setMonedas] = useState<CatalogoValor[]>([]);
   const [indices, setIndices] = useState<CatalogoValor[]>([]);
@@ -35,7 +33,7 @@ export function ActivarAlquilerButton({ contratoId }: { contratoId: string }) {
   }, [abierto]);
 
   async function activar() {
-    if (!actorId || !monto || !monedaCodigo || !diaVencimiento) return;
+    if (!monto || !monedaCodigo || !diaVencimiento) return;
     setEnviando(true);
     setError(null);
     try {
@@ -47,7 +45,6 @@ export function ActivarAlquilerButton({ contratoId }: { contratoId: string }) {
           indiceActualizacionCodigo: indiceActualizacionCodigo || undefined,
           diaVencimiento: Number(diaVencimiento),
         },
-        actorId,
       );
       setAbierto(false);
       router.refresh();

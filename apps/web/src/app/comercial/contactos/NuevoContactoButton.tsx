@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -11,7 +10,6 @@ import styles from './contactos.module.css';
 /** Alta de Contacto (docs/02_DATABASE_DESIGN.md §5) — vertical slice Contacto → Asignación de Rol → Titularidad → Contrato → Alquiler (docs/02_DATABASE_DESIGN.md v1.3 §31). */
 export function NuevoContactoButton() {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [tiposDocumento, setTiposDocumento] = useState<CatalogoValor[]>([]);
   const [tipoPersona, setTipoPersona] = useState<'FISICA' | 'JURIDICA'>('FISICA');
@@ -29,14 +27,13 @@ export function NuevoContactoButton() {
   }, [abierto]);
 
   async function crear() {
-    if (!actorId || !tipoDocumentoCodigo || !numeroDocumento || !nombreCompleto) return;
+    if (!tipoDocumentoCodigo || !numeroDocumento || !nombreCompleto) return;
     setEnviando(true);
     setError(null);
     try {
       const contacto = await apiPost<Contacto>(
         '/contactos',
         { tipoPersona, tipoDocumentoCodigo, numeroDocumento, nombreCompleto, email: email || undefined, telefono: telefono || undefined },
-        actorId,
       );
       setAbierto(false);
       router.push(`/comercial/contactos/${contacto.id}`);

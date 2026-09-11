@@ -1,27 +1,32 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { ActorId } from '@infrastructure/auth/actor.decorator';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { TitularidadesService } from '../application/titularidades.service';
 import { CrearTitularidadDto } from './dto/crear-titularidad.dto';
 
-/** Público en esta etapa (temporal, sin login real todavía). */
+/**
+ * Requiere sesión real (feat/auth-mvp) salvo la lectura, marcada
+ * `@Public()` explícitamente — sin `@Roles(...)` todavía: no hay una
+ * política de negocio definida para este dominio más allá de "estar
+ * autenticado" (ver matriz de endpoints del informe).
+ */
 @Controller('titularidades')
-@Public()
 export class TitularidadesController {
   constructor(private readonly titularidades: TitularidadesService) {}
 
   @Get()
+  @Public()
   listarPorPropiedad(@Query('propiedadId') propiedadId: string, @Query('vigentes') vigentes?: string) {
     return this.titularidades.listarPorPropiedad(propiedadId, { soloVigentes: vigentes === 'true' });
   }
 
   @Post()
-  crear(@Body() dto: CrearTitularidadDto, @ActorId() actorId: string) {
+  crear(@Body() dto: CrearTitularidadDto, @CurrentUserId() actorId: string) {
     return this.titularidades.crear(dto, actorId);
   }
 
   @Post(':id/cerrar')
-  cerrar(@Param('id') id: string, @ActorId() actorId: string) {
+  cerrar(@Param('id') id: string, @CurrentUserId() actorId: string) {
     return this.titularidades.cerrar(id, actorId);
   }
 }

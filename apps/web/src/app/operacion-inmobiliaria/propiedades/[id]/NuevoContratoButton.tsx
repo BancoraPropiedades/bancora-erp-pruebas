@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Contacto, Contrato, Titularidad } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -19,7 +18,6 @@ import styles from './propiedad-detail.module.css';
  */
 export function NuevoContratoButton({ propiedadId, titularesVigentes }: { propiedadId: string; titularesVigentes: Titularidad[] }) {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [contactos, setContactos] = useState<Contacto[]>([]);
   const [tipoContrato, setTipoContrato] = useState<'LOCACION' | 'VENTA'>('LOCACION');
@@ -57,7 +55,7 @@ export function NuevoContratoButton({ propiedadId, titularesVigentes }: { propie
   const rolParteB = tipoContrato === 'LOCACION' ? 'inquilino' : 'comprador';
 
   async function crear() {
-    if (!actorId || propietariosSeleccionados.size === 0 || !contraparteId || !fechaFirma) return;
+    if (propietariosSeleccionados.size === 0 || !contraparteId || !fechaFirma) return;
     if (tipoContrato === 'LOCACION' && !comisionPorcentaje) return;
     setEnviando(true);
     setError(null);
@@ -80,7 +78,6 @@ export function NuevoContratoButton({ propiedadId, titularesVigentes }: { propie
           comisionPorcentaje: tipoContrato === 'LOCACION' ? Number(comisionPorcentaje) : undefined,
           partes,
         },
-        actorId,
       );
       setAbierto(false);
       router.push(`/operacion-inmobiliaria/propiedades/${propiedadId}?tab=contratos&contrato=${contrato.id}`);

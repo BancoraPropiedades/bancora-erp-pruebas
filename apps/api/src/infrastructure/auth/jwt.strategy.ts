@@ -1,34 +1,52 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import type { Request } from 'express';
+import { Strategy } from 'passport-jwt';
+import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import type { EnvConfig } from '../config/env.schema';
+import { ACCESS_TOKEN_COOKIE } from './cookies.const';
 import type { AuthenticatedUser, JwtPayload } from './types';
 
 /**
- * Estrategia JWT sin consulta a base de datos (stateless).
- *
- * Sin una tabla de Usuario todavía (decisión de arquitectura vigente:
- * "persistencia mínima"), la validación se limita a lo que Passport ya
- * garantiza por diseño — firma válida y token no expirado — y el payload
- * decodificado se usa tal cual como usuario autenticado.
- *
- * Cuando exista el dominio Plataforma, este método `validate` es el único
- * lugar que debería cambiar (para resolver el Usuario real, verificar que
- * siga activo, etc.) — el resto del sistema ya consume `AuthenticatedUser`
- * a través de `@CurrentUser()` y no debería tocarse.
+ * Extrae el access token de la cookie HttpOnly (feat/auth-mvp, hardening).
+ * Reemplaza al extractor anterior (`ExtractJwt.fromAuthHeaderAsBearerToken`):
+ * ya no hay ningún header `Authorization` — el token nunca es accesible
+ * desde JavaScript del cliente, ni siquiera para adjuntarlo a un request.
+ */
+function extraerDesdeCookie(req: Request): string | null {
+  // `req.cookies` viene tipado `any` por `@types/cookie-parser` — se
+  // acota acá a la forma real que ese middleware produce (un objeto de
+  // strings) en vez de propagar `any` hacia afuera de esta función.
+  const cookies = req.cookies as Record<string, string | undefined> | undefined;
+  return cookies?.[ACCESS_TOKEN_COOKIE] ?? null;
+}
+
+/**
+ * Estrategia JWT (feat/auth-mvp). Resuelve el Usuario real detrás de cada
+ * token en cada request — no confía ciegamente en el claim `roles` del JWT
+ * (que pudo firmarse minutos u horas antes): si el rol de acceso cambió o
+ * el Usuario fue desactivado desde el login, esto lo refleja de inmediato
+ * en vez de esperar a que el access token expire por su cuenta.
  */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor(config: ConfigService<EnvConfig, true>) {
+  constructor(
+    config: ConfigService<EnvConfig, true>,
+    private readonly prisma: PrismaService,
+  ) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: extraerDesdeCookie,
       ignoreExpiration: false,
       secretOrKey: config.get('JWT_ACCESS_SECRET', { infer: true }),
     });
   }
 
-  validate(payload: JwtPayload): AuthenticatedUser {
-    return payload;
+  async validate(payload: JwtPayload): Promise<AuthenticatedUser> {
+    const usuario = await this.prisma.usuario.findUnique({ where: { id: payload.sub } });
+    if (!usuario || usuario.deletedAt) {
+      throw new UnauthorizedException('El Usuario ya no está activo.');
+    }
+    return { sub: usuario.id, email: usuario.email, roles: [usuario.rolAcceso], nombreCompleto: usuario.nombreCompleto };
   }
 }

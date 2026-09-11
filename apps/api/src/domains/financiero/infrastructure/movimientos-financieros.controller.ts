@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common';
 import type { TipoMovimientoFinanciero } from '@prisma/client';
-import { ActorId } from '@infrastructure/auth/actor.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { AccessRole } from '@infrastructure/permissions/access-role.enum';
 import { Roles } from '@infrastructure/permissions/roles.decorator';
 import { MovimientosFinancierosService } from '../application/movimientos-financieros.service';
@@ -12,8 +11,9 @@ import { RegistrarIngresoDto } from './dto/registrar-ingreso.dto';
 import { RegistrarTransferenciaDto } from './dto/registrar-transferencia.dto';
 
 /**
- * Público en esta etapa (mismo mecanismo temporal que el resto del CRM —
- * ver docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md sección A/S.1).
+ * Financiero es el primer dominio con control de acceso real (feat/auth-mvp
+ * — docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md sección I/S.1, ahora
+ * cerrado): sin `@Public()`, `@Roles(...)` tiene efecto de verdad.
  *
  * Deliberadamente sin `PATCH`/`PUT`/`DELETE`: un Movimiento Financiero es
  * un hecho cerrado desde su creación (sección G de la spec) — la única
@@ -21,7 +21,6 @@ import { RegistrarTransferenciaDto } from './dto/registrar-transferencia.dto';
  * nuevo y nunca toca al original.
  */
 @Controller('financiero/movimientos')
-@Public()
 export class MovimientosFinancierosController {
   constructor(private readonly movimientos: MovimientosFinancierosService) {}
 
@@ -47,7 +46,7 @@ export class MovimientosFinancierosController {
   @Roles(AccessRole.ADMINISTRADOR, AccessRole.ADMINISTRACION_CONTABLE)
   registrarIngreso(
     @Body() dto: RegistrarIngresoDto,
-    @ActorId() actorId: string,
+    @CurrentUserId() actorId: string,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.movimientos.registrarIngreso(dto, actorId, idempotencyKey);
@@ -57,7 +56,7 @@ export class MovimientosFinancierosController {
   @Roles(AccessRole.ADMINISTRADOR, AccessRole.ADMINISTRACION_CONTABLE)
   registrarEgreso(
     @Body() dto: RegistrarEgresoDto,
-    @ActorId() actorId: string,
+    @CurrentUserId() actorId: string,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.movimientos.registrarEgreso(dto, actorId, idempotencyKey);
@@ -67,7 +66,7 @@ export class MovimientosFinancierosController {
   @Roles(AccessRole.ADMINISTRADOR, AccessRole.ADMINISTRACION_CONTABLE)
   registrarTransferencia(
     @Body() dto: RegistrarTransferenciaDto,
-    @ActorId() actorId: string,
+    @CurrentUserId() actorId: string,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.movimientos.registrarTransferencia(dto, actorId, idempotencyKey);
@@ -77,7 +76,7 @@ export class MovimientosFinancierosController {
   @Roles(AccessRole.ADMINISTRADOR, AccessRole.ADMINISTRACION_CONTABLE)
   registrarAjuste(
     @Body() dto: RegistrarAjusteDto,
-    @ActorId() actorId: string,
+    @CurrentUserId() actorId: string,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.movimientos.registrarAjuste(dto, actorId, idempotencyKey);
@@ -88,7 +87,7 @@ export class MovimientosFinancierosController {
   corregir(
     @Param('id') id: string,
     @Body() dto: CorregirMovimientoDto,
-    @ActorId() actorId: string,
+    @CurrentUserId() actorId: string,
     @Headers('idempotency-key') idempotencyKey?: string,
   ) {
     return this.movimientos.corregir(id, dto, actorId, idempotencyKey);

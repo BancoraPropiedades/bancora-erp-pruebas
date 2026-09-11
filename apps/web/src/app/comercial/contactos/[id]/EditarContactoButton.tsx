@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiPatch } from '@/shared/lib/api/client';
 import type { Contacto } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -11,7 +10,6 @@ import styles from '../contacto-detail.module.css';
 /** Edición básica de Contacto — deliberadamente no toca tipo/documento (identidad, docs/01_5_DOMAIN_MODEL.md invariante 1). */
 export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [nombreCompleto, setNombreCompleto] = useState(contacto.nombreCompleto);
   const [email, setEmail] = useState(contacto.email ?? '');
@@ -20,14 +18,13 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
   const [error, setError] = useState<string | null>(null);
 
   async function guardar() {
-    if (!actorId || !nombreCompleto) return;
+    if (!nombreCompleto) return;
     setEnviando(true);
     setError(null);
     try {
       await apiPatch<Contacto>(
         `/contactos/${contacto.id}`,
         { nombreCompleto, email: email || undefined, telefono: telefono || undefined },
-        actorId,
       );
       setAbierto(false);
       router.refresh();

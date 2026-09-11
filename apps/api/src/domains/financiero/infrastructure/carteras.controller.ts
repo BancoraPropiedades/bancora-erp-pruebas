@@ -1,21 +1,17 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import type { AmbitoCartera, EstadoCartera } from '@prisma/client';
-import { ActorId } from '@infrastructure/auth/actor.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { AccessRole } from '@infrastructure/permissions/access-role.enum';
 import { Roles } from '@infrastructure/permissions/roles.decorator';
 import { CarterasService } from '../application/carteras.service';
 import { CrearCarteraDto } from './dto/crear-cartera.dto';
 
 /**
- * Público en esta etapa (temporal, sin login real todavía — mismo
- * mecanismo que el resto del CRM, ver docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md
- * sección A/S.1). `@Roles(...)` queda declarado igual, listo para cuando
- * el login real exista, aunque hoy no tenga efecto mientras el controller
- * siga `@Public()`.
+ * Financiero es el primer dominio con control de acceso real (feat/auth-mvp
+ * — docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md sección I/S.1, ahora
+ * cerrado): sin `@Public()`, `@Roles(...)` tiene efecto de verdad.
  */
 @Controller('financiero/carteras')
-@Public()
 export class CarterasController {
   constructor(private readonly carteras: CarterasService) {}
 
@@ -37,13 +33,13 @@ export class CarterasController {
 
   @Post()
   @Roles(AccessRole.ADMINISTRADOR)
-  crear(@Body() dto: CrearCarteraDto, @ActorId() actorId: string) {
+  crear(@Body() dto: CrearCarteraDto, @CurrentUserId() actorId: string) {
     return this.carteras.crear(dto, actorId);
   }
 
   @Post(':id/desactivar')
   @Roles(AccessRole.ADMINISTRADOR)
-  desactivar(@Param('id') id: string, @ActorId() actorId: string) {
+  desactivar(@Param('id') id: string, @CurrentUserId() actorId: string) {
     return this.carteras.desactivar(id, actorId);
   }
 }

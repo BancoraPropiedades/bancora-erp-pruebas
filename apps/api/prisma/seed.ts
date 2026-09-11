@@ -13,9 +13,18 @@
  * guardado detrás de un chequeo: si ya existe algún Lead, se asume que el
  * seed ya corrió y no se vuelve a insertar.
  */
+import * as argon2 from 'argon2';
 import { DireccionMensaje, PrismaClient, TipoPersona } from '@prisma/client';
 
 const prisma = new PrismaClient();
+
+/**
+ * Contraseña de desarrollo compartida por los 3 Usuarios sembrados
+ * (feat/auth-mvp). Exclusiva del entorno local — nunca se usa fuera de
+ * `pnpm db:seed`; se documenta en el informe de la tarea, no en ningún
+ * archivo versionado más allá de este comentario.
+ */
+const PASSWORD_DEV = 'bancora-dev-2026';
 
 const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> = {
   tipo_documento: [
@@ -199,16 +208,17 @@ async function sembrarUsuarios() {
     { nombreCompleto: 'Diego Fernández', email: 'diego.fernandez@bancorapropiedades.com.ar', rolAcceso: 'agente' },
     { nombreCompleto: 'Valentina Rossi', email: 'valentina.rossi@bancorapropiedades.com.ar', rolAcceso: 'administrador' },
   ];
+  const passwordHash = await argon2.hash(PASSWORD_DEV);
   const usuarios = new Map<string, string>();
   for (const dato of datos) {
     const usuario = await prisma.usuario.upsert({
       where: { email: dato.email },
-      update: { nombreCompleto: dato.nombreCompleto, rolAcceso: dato.rolAcceso },
-      create: dato,
+      update: { nombreCompleto: dato.nombreCompleto, rolAcceso: dato.rolAcceso, passwordHash },
+      create: { ...dato, passwordHash },
     });
     usuarios.set(dato.email, usuario.id);
   }
-  console.log(`[seed] Usuarios: ${usuarios.size}.`);
+  console.log(`[seed] Usuarios: ${usuarios.size} (contraseña de desarrollo: "${PASSWORD_DEV}").`);
   return usuarios;
 }
 

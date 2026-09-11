@@ -1,5 +1,6 @@
 import { CommandPaletteProvider } from '@/features/command-palette/CommandPaletteContext';
 import { ThemeProvider } from '@/features/theme-toggle/ThemeProvider';
+import { SessionProvider } from '@/shared/lib/api/session';
 import { NavigationShell } from '@/widgets/navigation-shell/NavigationShell';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
@@ -34,9 +35,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="es" suppressHydrationWarning>
       <body>
         <ThemeProvider>
-          <CommandPaletteProvider>
-            <NavigationShell>{children}</NavigationShell>
-          </CommandPaletteProvider>
+          <SessionProvider>
+            <CommandPaletteProvider>
+              <NavigationShell>{children}</NavigationShell>
+            </CommandPaletteProvider>
+          </SessionProvider>
         </ThemeProvider>
       </body>
     </html>

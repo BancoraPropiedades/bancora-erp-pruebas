@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Contacto, Lead } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -11,7 +10,6 @@ import styles from './leads.module.css';
 /** Alta manual de Lead — el resto de las altas (importación) es un pipeline fuera de alcance de esta etapa. */
 export function NuevoLeadButton() {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [contactos, setContactos] = useState<Contacto[]>([]);
   const [origenes, setOrigenes] = useState<CatalogoValor[]>([]);
@@ -30,14 +28,13 @@ export function NuevoLeadButton() {
   }, [abierto]);
 
   async function crear() {
-    if (!actorId || !contactoId || !origenCodigo) return;
+    if (!contactoId || !origenCodigo) return;
     setEnviando(true);
     setError(null);
     try {
       const lead = await apiPost<Lead>(
         '/leads',
         { contactoId, origenCodigo, prioridadCodigo: prioridadCodigo || undefined },
-        actorId,
       );
       setAbierto(false);
       router.push(`/comercial/leads/${lead.id}`);

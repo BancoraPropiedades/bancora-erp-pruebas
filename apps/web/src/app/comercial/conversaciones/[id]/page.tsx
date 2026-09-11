@@ -1,10 +1,9 @@
-import clsx from 'clsx';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiError, apiGet } from '@/shared/lib/api/client';
-import type { Conversacion, Mensaje, Usuario } from '@/shared/lib/api/types';
-import { formatFechaHora } from '@/shared/lib/format';
+import type { Conversacion, Mensaje } from '@/shared/lib/api/types';
 import { Card } from '@/shared/ui';
+import { MensajesThread } from './MensajesThread';
 import styles from './conversacion-detail.module.css';
 
 export default async function ConversacionDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -17,10 +16,11 @@ export default async function ConversacionDetailPage({ params }: { params: Promi
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-  const [mensajes, usuarios] = await Promise.all([
-    apiGet<Mensaje[]>(`/conversaciones/${id}/mensajes`),
-    apiGet<Usuario[]>('/usuarios'),
-  ]);
+  // `usuarios` ya no se resuelve acá (Server Component): `GET /usuarios`
+  // dejó de ser público (feat/auth-mvp, Fase 10) y la cookie `HttpOnly` de
+  // sesión solo la adjunta el navegador — `MensajesThread` resuelve el
+  // remitente de cada Mensaje del lado del cliente (`useUsuarios()`).
+  const mensajes = await apiGet<Mensaje[]>(`/conversaciones/${id}/mensajes`);
 
   return (
     <div>
@@ -36,24 +36,7 @@ export default async function ConversacionDetailPage({ params }: { params: Promi
       </p>
 
       <Card>
-        <div className={styles.thread}>
-          {mensajes.map((mensaje) => {
-            const remitente = usuarios.find((u) => u.id === mensaje.remitenteUsuarioId);
-            const saliente = mensaje.direccion === 'SALIENTE';
-            return (
-              <div key={mensaje.id} className={clsx(styles.bubbleRow, saliente && styles.bubbleRowSaliente)}>
-                <div className={clsx(styles.bubble, saliente ? styles.saliente : styles.entrante)}>
-                  <p>{mensaje.contenido ?? <em>(sin contenido de texto)</em>}</p>
-                  <div className={styles.meta}>
-                    {saliente && <span>{remitente?.nombreCompleto ?? 'Agente no identificado'}</span>}
-                    <span>{formatFechaHora(mensaje.fechaHora)}</span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-          {mensajes.length === 0 && <p className={styles.empty}>Sin mensajes en esta Conversación.</p>}
-        </div>
+        <MensajesThread mensajes={mensajes} />
       </Card>
     </div>
   );

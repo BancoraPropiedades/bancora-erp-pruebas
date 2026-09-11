@@ -1,10 +1,14 @@
 import { Controller, Get } from '@nestjs/common';
-import { Public } from '@infrastructure/auth/public.decorator';
 import { UsuariosService } from '../application/usuarios.service';
 
-/** Público en esta etapa (temporal) — ver nota en CatalogosController. */
+/**
+ * Requiere sesión real (feat/auth-mvp, Fase 10 — docs/00_PROJECT_VISION.md
+ * §5.1): ningún endpoint enumera el staff de Bancora sin autenticación.
+ * Sin `@Roles(...)` todavía — no hay una política de negocio definida
+ * sobre quién puede listar Usuarios más allá de "estar autenticado"; ver
+ * la matriz de endpoints del informe de auth-mvp.
+ */
 @Controller('usuarios')
-@Public()
 export class UsuariosController {
   constructor(private readonly usuarios: UsuariosService) {}
 

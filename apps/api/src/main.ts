@@ -2,6 +2,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
@@ -16,6 +17,14 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService<EnvConfig, true>);
 
   app.use(helmet());
+  // Requerido para leer las cookies HttpOnly de sesión (feat/auth-mvp,
+  // hardening — docs/01_SYSTEM_ARCHITECTURE.md §15): `JwtStrategy` y
+  // `POST /auth/refresh`/`logout` las leen vía `req.cookies`, no desde un
+  // header `Authorization`.
+  app.use(cookieParser());
+  // `credentials: true` + `origin` explícito (nunca `*`) es lo único no
+  // trivial que hace falta para que el navegador acepte una cookie
+  // cross-origin en un fetch con `credentials: 'include'`.
   app.enableCors({ origin: config.get('CORS_ORIGIN', { infer: true }), credentials: true });
 
   // Toda la API es el único punto de entrada a la lógica de negocio

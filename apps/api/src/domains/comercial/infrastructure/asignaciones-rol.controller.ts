@@ -1,27 +1,32 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { ActorId } from '@infrastructure/auth/actor.decorator';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { AsignacionesRolService } from '../application/asignaciones-rol.service';
 import { CrearAsignacionRolDto } from './dto/crear-asignacion-rol.dto';
 
-/** Público en esta etapa (temporal, sin login real todavía). */
+/**
+ * Requiere sesión real (feat/auth-mvp) salvo la lectura, marcada
+ * `@Public()` explícitamente método por método — sin `@Roles(...)`
+ * todavía: no hay una política de negocio definida para este endpoint
+ * más allá de "estar autenticado" (ver matriz de endpoints del informe).
+ */
 @Controller('asignaciones-rol')
-@Public()
 export class AsignacionesRolController {
   constructor(private readonly asignaciones: AsignacionesRolService) {}
 
   @Get()
+  @Public()
   listar(@Query('contactoId') contactoId?: string, @Query('vigentes') vigentes?: string) {
     return this.asignaciones.listar({ contactoId, soloVigentes: vigentes === 'true' });
   }
 
   @Post()
-  crear(@Body() dto: CrearAsignacionRolDto, @ActorId() actorId: string) {
+  crear(@Body() dto: CrearAsignacionRolDto, @CurrentUserId() actorId: string) {
     return this.asignaciones.crear(dto, actorId);
   }
 
   @Post(':id/cerrar')
-  cerrar(@Param('id') id: string, @ActorId() actorId: string) {
+  cerrar(@Param('id') id: string, @CurrentUserId() actorId: string) {
     return this.asignaciones.cerrar(id, actorId);
   }
 }

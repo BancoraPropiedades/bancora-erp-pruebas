@@ -12,9 +12,9 @@ import { AuditService } from '@infrastructure/audit/audit.service';
  * `obtener()` y `listarMensajes()` registran auditoría de lectura
  * (docs/02_DATABASE_DESIGN.md §29.5, `auditoria.accion = 'READ'` acotado a
  * Conversación/Mensaje) — pero solo cuando se conoce el actor (ver
- * `ActorId`); sin login real no hay forma honesta de atribuir una lectura
- * anónima a un Usuario, así que en ese caso se omite el registro en vez de
- * inventar uno.
+ * `OptionalCurrentUserId`); mientras el endpoint siga `@Public()` no hay
+ * forma honesta de atribuir una lectura anónima a un Usuario, así que en
+ * ese caso se omite el registro en vez de inventar uno.
  */
 @Injectable()
 export class ConversacionesService {

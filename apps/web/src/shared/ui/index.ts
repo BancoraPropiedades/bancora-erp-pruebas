@@ -1,4 +1,3 @@
-export * from './ActorBar/ActorBar';
 export * from './Avatar/Avatar';
 export * from './Badge/Badge';
 export * from './Button/Button';

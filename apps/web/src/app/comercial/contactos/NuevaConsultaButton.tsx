@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Lead } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -13,7 +12,6 @@ const HOY = () => new Date().toISOString().slice(0, 10);
 /** Alta manual de Consulta (docs/01_5_DOMAIN_MODEL.md v1.4: puede o no tener Lead). */
 export function NuevaConsultaButton({ contactoId, leadsDelContacto }: { contactoId: string; leadsDelContacto: Lead[] }) {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [canales, setCanales] = useState<CatalogoValor[]>([]);
   const [operaciones, setOperaciones] = useState<CatalogoValor[]>([]);
@@ -35,7 +33,6 @@ export function NuevaConsultaButton({ contactoId, leadsDelContacto }: { contacto
   }, [abierto]);
 
   async function crear() {
-    if (!actorId) return;
     setEnviando(true);
     setError(null);
     try {
@@ -51,7 +48,6 @@ export function NuevaConsultaButton({ contactoId, leadsDelContacto }: { contacto
           presupuestoMonto: presupuestoMonto ? Number(presupuestoMonto) : undefined,
           presupuestoMonedaCodigo: presupuestoMonedaCodigo || undefined,
         },
-        actorId,
       );
       setAbierto(false);
       router.refresh();
