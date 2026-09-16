@@ -111,9 +111,7 @@
 
 .navItem {
   display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0.6rem 0.68rem;
+  align-items: stretch;
   border-radius: var(--radius-sm);
   color: rgba(255, 255, 255, 0.72);
   font-size: 0.87rem;
@@ -145,6 +143,67 @@
   height: 16px;
   border-radius: 0 3px 3px 0;
   background: var(--accent-strong);
+}
+.navItemLink {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.6rem 0.68rem;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+}
+.expandBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  flex-shrink: 0;
+  color: inherit;
+  opacity: 0.6;
+}
+.expandBtn:hover {
+  opacity: 1;
+}
+.expandBtn svg {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--dur-fast) var(--ease);
+}
+.expandBtnOpen svg {
+  transform: rotate(180deg);
+}
+/* El botón de expandir solo tiene sentido con el riel abierto — icon-only lo esconde para no sumar un segundo blanco de click minúsculo. El drawer mobile cuenta como "abierto" aunque no tenga :hover/.pinned. */
+.rail:not(:hover):not(.pinned):not(.mobileOpen) .expandBtn {
+  display: none;
+}
+
+.subNav {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0.2rem;
+  padding-left: 1.85rem;
+}
+/* Igual que el resto del contenido expandido (wordmark/navLabel/foot): sin sentido en el riel icon-only, donde no hay lugar para mostrarlo. */
+.rail:not(:hover):not(.pinned):not(.mobileOpen) .subNav {
+  display: none;
+}
+.subNavItem {
+  padding: 0.42rem 0.68rem;
+  border-radius: var(--radius-sm);
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
+  position: relative;
+}
+.subNavItem:hover {
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--text-inverse);
+}
+.subNavItem.active {
+  color: var(--accent-strong);
+  font-weight: 700;
 }
 .navLabel {
   opacity: 0;

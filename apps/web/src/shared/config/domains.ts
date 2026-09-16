@@ -15,15 +15,38 @@ import type { ComponentType, SVGProps } from 'react';
  * Workspaces y pantallas funcionales todavía no existen (ver README de
  * cada dominio en apps/api/src/domains).
  */
+export interface DomainNavChild {
+  slug: string;
+  label: string;
+  route: string;
+}
+
 export interface DomainNavItem {
   slug: string;
   label: string;
   route: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
+  /**
+   * Vistas propias del dominio que no tienen todavía su propio ítem de
+   * primer nivel (docs — decisión: el riel queda fijo en 5 dominios +
+   * Reportes, así que una vista nueva dentro de un dominio se suma acá
+   * como desplegable en vez de sobrecargar el riel). Agregar una entrada
+   * cuando se agregue una vista nueva y funcional a un dominio existente.
+   */
+  children?: DomainNavChild[];
 }
 
 export const DOMAIN_NAV_ITEMS: DomainNavItem[] = [
-  { slug: 'comercial', label: 'Comercial', route: '/comercial', icon: UserCheckIcon },
+  {
+    slug: 'comercial',
+    label: 'Comercial',
+    route: '/comercial',
+    icon: UserCheckIcon,
+    children: [
+      { slug: 'contactos', label: 'Contactos', route: '/comercial/contactos' },
+      { slug: 'leads', label: 'Leads', route: '/comercial/leads' },
+    ],
+  },
   {
     slug: 'operacion-inmobiliaria',
     label: 'Operación Inmobiliaria',

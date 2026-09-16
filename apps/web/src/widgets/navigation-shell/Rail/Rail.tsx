@@ -1,8 +1,9 @@
 'use client';
 
+import { useMemo, useState } from 'react';
 import { useRailPin } from '@/features/rail-pin/useRailPin';
 import { DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM } from '@/shared/config/domains';
-import { ChevronLeftIcon, ChevronRightIcon } from '@/shared/lib/icons';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@/shared/lib/icons';
 import clsx from 'clsx';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -23,6 +24,25 @@ export function Rail({ mobileOpen }: RailProps) {
   const { pinned, toggle } = useRailPin();
   const pathname = usePathname();
   const allItems = [...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM];
+
+  // Un ítem con hijos arranca expandido si la ruta actual ya está adentro
+  // — así "Comercial" se ve abierto al entrar directo a /comercial/leads/x,
+  // por ejemplo, en vez de esconder dónde estás parado.
+  const grupoActivoInicial = useMemo(
+    () => allItems.find((item) => item.children?.some((child) => pathname.startsWith(child.route)))?.slug,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [expandido, setExpandido] = useState<Set<string>>(() => new Set(grupoActivoInicial ? [grupoActivoInicial] : []));
+
+  function toggleGrupo(slug: string) {
+    setExpandido((prev) => {
+      const next = new Set(prev);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
+      return next;
+    });
+  }
 
   return (
     <aside
@@ -48,16 +68,44 @@ export function Rail({ mobileOpen }: RailProps) {
       <nav className={styles.nav}>
         {allItems.map((item) => {
           const Icon = item.icon;
-          const active = pathname.startsWith(item.route);
+          const active = pathname.startsWith(item.route) && !item.children?.some((c) => pathname.startsWith(c.route));
+          const abierto = expandido.has(item.slug);
           return (
-            <Link
-              key={item.slug}
-              href={item.route}
-              className={clsx(styles.navItem, active && styles.active)}
-            >
-              <Icon />
-              <span className={styles.navLabel}>{item.label}</span>
-            </Link>
+            <div key={item.slug}>
+              <div className={clsx(styles.navItem, active && styles.active)}>
+                <Link href={item.route} className={styles.navItemLink}>
+                  <Icon />
+                  <span className={styles.navLabel}>{item.label}</span>
+                </Link>
+                {item.children && (
+                  <button
+                    type="button"
+                    className={clsx(styles.expandBtn, abierto && styles.expandBtnOpen)}
+                    onClick={() => toggleGrupo(item.slug)}
+                    aria-expanded={abierto}
+                    aria-label={abierto ? `Contraer ${item.label}` : `Expandir ${item.label}`}
+                  >
+                    <ChevronDownIcon />
+                  </button>
+                )}
+              </div>
+              {item.children && abierto && (
+                <div className={styles.subNav}>
+                  {item.children.map((child) => {
+                    const childActive = pathname.startsWith(child.route);
+                    return (
+                      <Link
+                        key={child.slug}
+                        href={child.route}
+                        className={clsx(styles.subNavItem, childActive && styles.active)}
+                      >
+                        <span className={styles.navLabel}>{child.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>
