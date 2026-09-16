@@ -68,4 +68,4 @@ pnpm dev
 
 ## Estado del proyecto
 
-Auth (cookies HttpOnly + JWT), Inicio, Comercial (Contactos/Leads/Consultas/Conversaciones) y Financiero Slice 1 (Cartera + Movimiento Financiero) están implementados y funcionando con datos reales. Financiero Slice 2 (Cobranza) y Slice 3 (Gasto) están implementados en ramas separadas, pendientes de integrar. Operación Inmobiliaria tiene fichas de Propiedad/Oferta pero todavía no páginas de listado; Productividad y Plataforma son placeholders. Sin deploy todavía — el proyecto corre solo en local.
+Auth (cookies HttpOnly + JWT), Inicio, Comercial (Contactos/Leads/Consultas/Conversaciones) y Financiero Slices 1-3 (Cartera/Movimiento, Cobranza, Gasto) están implementados y funcionando con datos reales. Operación Inmobiliaria tiene fichas de Propiedad/Oferta pero todavía no páginas de listado; Productividad y Plataforma son placeholders. Sin deploy todavía — el proyecto corre solo en local.

@@ -265,3 +265,53 @@ export interface MovimientoFinanciero {
   responsableId: string;
   createdAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// Financiero — Slice 2 (Cobranza) y Slice 3 (Gasto)
+// (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_{2,3}.md)
+// ---------------------------------------------------------------------------
+
+/**
+ * `alquiler`/`contrato` viajan con include plano (ver INCLUDE_COBRANZA en
+ * cobranzas.service.ts) — solo escalares propios, sin `propiedad` anidada.
+ * No asumir más que `.id` de cualquiera de los dos acá.
+ */
+export interface Cobranza {
+  id: string;
+  alquilerId: string | null;
+  alquiler: { id: string } | null;
+  contratoId: string | null;
+  contrato: { id: string } | null;
+  importe: string;
+  moneda: CatalogoValor;
+  fechaCobro: string;
+  periodoDevengado: string;
+  concepto: CatalogoValor;
+  metodoPago: CatalogoValor;
+  ajustaCobranzaId: string | null;
+  ajustaCobranza: Cobranza | null;
+  correcciones: Cobranza[];
+  responsableId: string;
+  createdAt: string;
+}
+
+export type PagadorGasto = 'BANCORA' | 'INQUILINO' | 'PROPIETARIO';
+
+export interface Gasto {
+  id: string;
+  propiedadId: string;
+  propiedad: Propiedad;
+  contratoId: string | null;
+  contrato: { id: string } | null;
+  fecha: string;
+  categoria: CatalogoValor | null;
+  importe: string;
+  moneda: CatalogoValor;
+  porcentajeResponsablePropietario: string;
+  pagador: PagadorGasto;
+  ajustaGastoId: string | null;
+  ajustaGasto: Gasto | null;
+  correcciones: Gasto[];
+  responsableId: string;
+  createdAt: string;
+}
