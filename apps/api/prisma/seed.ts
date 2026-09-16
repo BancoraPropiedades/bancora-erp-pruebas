@@ -31,6 +31,11 @@ const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> = {
     { codigo: 'DNI', etiqueta: 'DNI' },
     { codigo: 'CUIT', etiqueta: 'CUIT' },
     { codigo: 'PASAPORTE', etiqueta: 'Pasaporte' },
+    // Contactos captados por WhatsApp u otro canal informal, identificados
+    // solo por teléfono hasta que haya un Contrato real que exija DNI/CUIT
+    // (docs/01_5_DOMAIN_MODEL.md invariante 1 — sigue exigiendo unicidad,
+    // solo que la clave es el teléfono en vez de un documento formal).
+    { codigo: 'SIN_DOC', etiqueta: 'Sin documentar' },
   ],
   tipo_propiedad: [
     { codigo: 'casa', etiqueta: 'Casa' },
