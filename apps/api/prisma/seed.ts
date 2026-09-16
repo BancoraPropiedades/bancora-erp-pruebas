@@ -182,6 +182,18 @@ const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> = {
     { codigo: 'mantenimiento_propiedades', etiqueta: 'Mantenimiento de propiedades' },
     { codigo: 'oficina', etiqueta: 'Oficina' },
   ],
+  // Financiero — Slice 2 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_2.md).
+  concepto_cobranza: [
+    { codigo: 'canon', etiqueta: 'Canon de alquiler' },
+    { codigo: 'expensas', etiqueta: 'Expensas' },
+    { codigo: 'otro', etiqueta: 'Otro' },
+  ],
+  metodo_pago: [
+    { codigo: 'efectivo', etiqueta: 'Efectivo' },
+    { codigo: 'transferencia', etiqueta: 'Transferencia bancaria' },
+    { codigo: 'deposito', etiqueta: 'Depósito bancario' },
+    { codigo: 'otro', etiqueta: 'Otro' },
+  ],
 };
 
 async function sembrarCatalogos(): Promise<Map<string, Map<string, string>>> {

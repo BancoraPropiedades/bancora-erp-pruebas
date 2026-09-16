@@ -147,6 +147,11 @@ model CatalogoValor {
   movimientosPorMoneda             MovimientoFinanciero[]       @relation("MovimientoMoneda")
   movimientosPorCategoria          MovimientoFinanciero[]       @relation("MovimientoCategoria")
   movimientosPorCentroGasto        MovimientoFinanciero[]       @relation("MovimientoCentroGasto")
+  cobranzasPorMoneda                Cobranza[]                   @relation("CobranzaMoneda")
+  cobranzasPorConcepto              Cobranza[]                   @relation("CobranzaConcepto")
+  cobranzasPorMetodoPago            Cobranza[]                   @relation("CobranzaMetodoPago")
+  gastosPorCategoria                Gasto[]                      @relation("GastoCategoria")
+  gastosPorMoneda                   Gasto[]                      @relation("GastoMoneda")
 
   @@unique([catalogoTipoId, codigo])
   @@map("catalogo_valores")
@@ -405,6 +410,7 @@ model Propiedad {
   titularidades Titularidad[]
   contratos     Contrato[]
   movimientosFinancieros MovimientoFinanciero[]
+  gastos Gasto[]
 
   @@index([direccionBarrio, direccionZona])
   @@map("propiedades")
@@ -532,6 +538,8 @@ model Contrato {
   eventos  ContratoEvento[]
   alquiler Alquiler?
   movimientosFinancieros MovimientoFinanciero[]
+  cobranzas Cobranza[]
+  gastos Gasto[]
 
   @@index([propiedadId])
   @@index([tipoContrato, fechaInicio, fechaFin])
@@ -590,6 +598,7 @@ model Alquiler {
 
   condicionesEconomicas AlquilerCondicionEconomica[]
   movimientosFinancieros MovimientoFinanciero[]
+  cobranzas Cobranza[]
 
   @@map("alquileres")
 }
@@ -722,6 +731,12 @@ model MovimientoFinanciero {
   ajustaMovimientoId String?                  @map("ajusta_movimiento_id") @db.Uuid
   ajustaMovimiento   MovimientoFinanciero?    @relation("MovimientoCorrige", fields: [ajustaMovimientoId], references: [id])
   correcciones       MovimientoFinanciero[]   @relation("MovimientoCorrige")
+  /// Slice 2 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_2.md) — se completa cuando este Movimiento ES el ingreso real de una Cobranza (invariante 30 del Domain Model: vínculo obligatorio, no diferible). Columna aditiva sobre la tabla ya existente.
+  cobranzaId         String?                  @map("cobranza_id") @db.Uuid
+  cobranza           Cobranza?                @relation(fields: [cobranzaId], references: [id])
+  /// Slice 3 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_3.md) — se completa cuando este Movimiento ES el egreso real de un Gasto pagado por Bancora. Única FK del vínculo Gasto↔Movimiento (docs/02_DATABASE_DESIGN.md v1.5 corrige la duplicación que tenía v1.3).
+  gastoId            String?                  @map("gasto_id") @db.Uuid
+  gasto              Gasto?                   @relation(fields: [gastoId], references: [id])
   /// Idempotencia (spec técnica sección H) — NULL no colisiona con otro NULL en un UNIQUE de Postgres.
   idempotencyKey     String?                  @unique @map("idempotency_key")
   /// "Ninguna operación financiera sin responsable identificado" (docs/00_6_DATA_PHILOSOPHY.md §8.3).
@@ -737,7 +752,107 @@ model MovimientoFinanciero {
   @@index([contactoId])
   @@index([propiedadId])
   @@index([ajustaMovimientoId])
+  @@index([cobranzaId])
+  @@index([gastoId])
   @@map("movimientos_financieros")
+}
+
+/// Cobranza — Slice 2 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_2.md, sobre
+/// docs/02_DATABASE_DESIGN.md §7 y docs/01_5_DOMAIN_MODEL.md §2). El
+/// registro de un cobro efectivo — nace obligatoriamente atada a un
+/// MovimientoFinanciero real (invariante 30 del Domain Model): ambas filas
+/// se crean en la misma transacción, nunca una sin la otra. Hecho cerrado
+/// desde su creación — sin `updatedAt`/`updatedBy`, sin `estado` (Patrón H,
+/// mismo criterio que MovimientoFinanciero: "¿fue corregida?" se calcula
+/// por `EXISTS` sobre `correcciones`, nunca se persiste). Sin
+/// `comprobanteDocumentoId` todavía — Documentos no está implementado, se
+/// agrega por migración aditiva cuando exista esa tabla (mismo criterio ya
+/// usado en Slice 1 para las columnas que Slice 1 no incluyó).
+model Cobranza {
+  id         String    @id @default(uuid()) @db.Uuid
+  /// XOR con contratoId — CHECK en migración (invariante 4 del Domain Model).
+  alquilerId String?   @map("alquiler_id") @db.Uuid
+  alquiler   Alquiler? @relation(fields: [alquilerId], references: [id])
+  contratoId String?   @map("contrato_id") @db.Uuid
+  contrato   Contrato? @relation(fields: [contratoId], references: [id])
+  importe    Decimal   @db.Decimal(14, 2)
+  monedaId   String    @map("moneda_id") @db.Uuid
+  moneda     CatalogoValor @relation("CobranzaMoneda", fields: [monedaId], references: [id])
+  fechaCobro DateTime  @map("fecha_cobro") @db.Date
+  /// Mes al que corresponde económicamente el cobro — distinto de `fechaCobro` (cierre v1.4 de docs/02_DATABASE_DESIGN.md, sección H de docs/01_6_FINANCIERO_DOMAIN_VALIDATION.md).
+  periodoDevengado DateTime @map("periodo_devengado") @db.Date
+  conceptoId String    @map("concepto_id") @db.Uuid
+  concepto   CatalogoValor @relation("CobranzaConcepto", fields: [conceptoId], references: [id])
+  metodoPagoId String  @map("metodo_pago_id") @db.Uuid
+  metodoPago CatalogoValor @relation("CobranzaMetodoPago", fields: [metodoPagoId], references: [id])
+  /// Solo si esta fila corrige a otra — nunca se actualiza tras crearse.
+  ajustaCobranzaId String? @map("ajusta_cobranza_id") @db.Uuid
+  ajustaCobranza   Cobranza? @relation("CobranzaCorrige", fields: [ajustaCobranzaId], references: [id])
+  correcciones     Cobranza[] @relation("CobranzaCorrige")
+  /// Idempotencia — mismo mecanismo que MovimientoFinanciero (spec técnica Slice 1, sección H).
+  idempotencyKey String? @unique @map("idempotency_key")
+  responsableId  String  @map("responsable_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      String?  @map("created_by") @db.Uuid
+
+  movimientos MovimientoFinanciero[]
+
+  @@index([alquilerId, periodoDevengado])
+  @@index([contratoId])
+  @@index([fechaCobro])
+  @@map("cobranzas")
+}
+
+enum PagadorGasto {
+  BANCORA
+  INQUILINO
+  PROPIETARIO
+
+  @@map("pagador_gasto")
+}
+
+/// Gasto — Slice 3 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_3.md, sobre
+/// docs/02_DATABASE_DESIGN.md §7/§17-ter v1.5 y docs/01_5_DOMAIN_MODEL.md
+/// §2 v1.6). Un costo real sobre una Propiedad cuyo responsable económico
+/// (`porcentajeResponsablePropietario`) y cuyo pagador real pueden ser
+/// personas distintas (invariante 27, generalizada en v1.6). A diferencia
+/// de Cobranza, el Movimiento Financiero es OPCIONAL — solo existe cuando
+/// `pagador = BANCORA` (el dinero pasó por una Cartera real); si el
+/// Inquilino o el Propietario pagaron directo, el Gasto queda sin ningún
+/// Movimiento, y aun así es válido y trazable. Hecho cerrado desde su
+/// creación — sin `updatedAt`/`updatedBy`, sin `estado` persistido (Patrón
+/// H, mismo criterio que MovimientoFinanciero/Cobranza).
+model Gasto {
+  id          String    @id @default(uuid()) @db.Uuid
+  propiedadId String    @map("propiedad_id") @db.Uuid
+  propiedad   Propiedad @relation(fields: [propiedadId], references: [id])
+  contratoId  String?   @map("contrato_id") @db.Uuid
+  contrato    Contrato? @relation(fields: [contratoId], references: [id])
+  /// Fecha del gasto, no necesariamente la del pago.
+  fecha       DateTime  @db.Date
+  categoriaId String?   @map("categoria_id") @db.Uuid
+  categoria   CatalogoValor? @relation("GastoCategoria", fields: [categoriaId], references: [id])
+  importe     Decimal   @db.Decimal(14, 2)
+  monedaId    String    @map("moneda_id") @db.Uuid
+  moneda      CatalogoValor @relation("GastoMoneda", fields: [monedaId], references: [id])
+  /// 0-100; en este slice acotado a {0,100} por CHECK adicional (docs/02_DATABASE_DESIGN.md §7) — reparto compartido diseñado pero no habilitado todavía.
+  porcentajeResponsablePropietario Decimal @map("porcentaje_responsable_propietario") @db.Decimal(5, 2)
+  pagador     PagadorGasto
+  /// Solo si esta fila corrige a otra — nunca se actualiza tras crearse.
+  ajustaGastoId String? @map("ajusta_gasto_id") @db.Uuid
+  ajustaGasto   Gasto?  @relation("GastoCorrige", fields: [ajustaGastoId], references: [id])
+  correcciones  Gasto[] @relation("GastoCorrige")
+  idempotencyKey String? @unique @map("idempotency_key")
+  responsableId String   @map("responsable_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy     String?  @map("created_by") @db.Uuid
+
+  movimientos MovimientoFinanciero[]
+
+  @@index([propiedadId, fecha])
+  @@index([contratoId])
+  @@index([porcentajeResponsablePropietario])
+  @@map("gastos")
 }
 
 // =========================================================================

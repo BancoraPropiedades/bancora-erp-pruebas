@@ -24,6 +24,8 @@ const INCLUDE_MOVIMIENTO = {
   alquiler: true,
   ajustaMovimiento: true,
   correcciones: true,
+  cobranza: true,
+  gasto: true,
 } as const;
 
 /** Forma común que necesita `registrar()` — independiente de cuál DTO público la originó. */
@@ -39,6 +41,33 @@ interface DatosDelHecho {
   alquilerId?: string;
   concepto?: string;
   referenciaExterna?: string;
+}
+
+/**
+ * Datos ya resueltos (ids de catálogo, no códigos) que necesita el núcleo
+ * transaccional — lo que un caller externo con su propia `tx` (ej.
+ * `CobranzasService`, Slice 2) debe proveer directamente, sin pasar por
+ * `CatalogosService` dos veces.
+ */
+interface MovimientoResuelto {
+  tipo: TipoMovimientoFinanciero;
+  importe: number;
+  monedaId: string;
+  fecha: Date;
+  carteraOrigenId?: string;
+  carteraDestinoId?: string;
+  categoriaId?: string;
+  centroGastoId?: string;
+  contactoId?: string;
+  propiedadId?: string;
+  contratoId?: string;
+  alquilerId?: string;
+  cobranzaId?: string;
+  gastoId?: string;
+  concepto?: string;
+  referenciaExterna?: string;
+  ajustaMovimientoId?: string;
+  responsableId: string;
 }
 
 /**
@@ -200,59 +229,26 @@ export class MovimientosFinancierosService {
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.CENTRO_GASTO, hecho.centroGastoCodigo)
       : undefined;
 
-    // Orden de lock determinístico (sección F) — evita deadlock entre dos
-    // operaciones concurrentes que involucren las mismas dos Carteras.
-    const idsALockear = [carteraOrigenId, carteraDestinoId].filter((id): id is string => Boolean(id)).sort();
-
     const movimiento = await this.prisma.$transaction(async (tx) => {
-      if (idsALockear.length > 0) {
-        // Capa 1 de la protección de saldo: lockea la fila de Cartera (no
-        // un dato derivado) para serializar cualquier otra transacción que
-        // también intente afectar el saldo de la misma Cartera.
-        await tx.$queryRaw`SELECT id FROM carteras WHERE id = ANY(${idsALockear}::uuid[]) FOR UPDATE`;
-      }
-
-      for (const carteraId of idsALockear) {
-        const cartera = await tx.cartera.findUnique({ where: { id: carteraId } });
-        if (!cartera) throw new NotFoundException(`Cartera ${carteraId} no existe.`);
-        if (cartera.estado !== EstadoCartera.ACTIVA) {
-          throw new BadRequestException(`La Cartera ${carteraId} está inactiva — no puede recibir Movimientos nuevos.`);
-        }
-      }
-
-      if (carteraOrigenId) {
-        const saldoOrigen = await this.calcularSaldoEnTx(tx, carteraOrigenId);
-        if (saldoOrigen.minus(hecho.importe).isNegative()) {
-          throw new UnprocessableEntityException(
-            `Saldo insuficiente en la Cartera ${carteraOrigenId}: disponible ${saldoOrigen.toFixed(2)}, se intentó afectar ${hecho.importe.toFixed(2)} (invariante 28 del Domain Model — una Cartera nunca queda en saldo negativo).`,
-          );
-        }
-      }
-
       try {
-        return await tx.movimientoFinanciero.create({
-          data: {
-            tipo,
-            importe: hecho.importe,
-            monedaId,
-            fecha: new Date(hecho.fecha),
-            carteraOrigenId,
-            carteraDestinoId,
-            categoriaId,
-            centroGastoId,
-            contactoId: hecho.contactoId,
-            propiedadId: hecho.propiedadId,
-            contratoId: hecho.contratoId,
-            alquilerId: hecho.alquilerId,
-            concepto: hecho.concepto,
-            referenciaExterna: hecho.referenciaExterna,
-            ajustaMovimientoId,
-            idempotencyKey,
-            responsableId: actorId,
-            createdBy: actorId,
-          },
-          include: INCLUDE_MOVIMIENTO,
-        });
+        return await this.crearMovimientoEnTx(tx, {
+          tipo,
+          importe: hecho.importe,
+          monedaId,
+          fecha: new Date(hecho.fecha),
+          carteraOrigenId,
+          carteraDestinoId,
+          categoriaId,
+          centroGastoId,
+          contactoId: hecho.contactoId,
+          propiedadId: hecho.propiedadId,
+          contratoId: hecho.contratoId,
+          alquilerId: hecho.alquilerId,
+          concepto: hecho.concepto,
+          referenciaExterna: hecho.referenciaExterna,
+          ajustaMovimientoId,
+          responsableId: actorId,
+        }, { idempotencyKey, createdBy: actorId });
       } catch (error) {
         // Carrera de idempotencia: dos requests con la misma clave
         // llegaron en simultáneo y Postgres rechazó el segundo INSERT
@@ -278,6 +274,58 @@ export class MovimientosFinancierosService {
     });
 
     return movimiento;
+  }
+
+  /**
+   * Núcleo transaccional puro: lock determinístico + Cartera activa +
+   * saldo-nunca-negativo (capa de Aplicación) + `INSERT`. Reusable dentro
+   * de una `tx` ya abierta por otro caller — `CobranzasService` (Slice 2)
+   * lo usa para crear, en la misma transacción que su propia Cobranza, el
+   * Movimiento Financiero que la invariante 30 del Domain Model exige
+   * (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_2.md). No hace el chequeo de
+   * idempotencia (eso vive en `registrar()`, específico de los cuatro
+   * altas públicas) ni dispara auditoría (eso queda a cargo del caller,
+   * fuera de la transacción — mismo criterio que el resto del sistema).
+   */
+  async crearMovimientoEnTx(
+    tx: Prisma.TransactionClient,
+    datos: MovimientoResuelto,
+    opciones: { idempotencyKey?: string; createdBy: string },
+  ) {
+    const { carteraOrigenId, carteraDestinoId, importe } = datos;
+
+    // Orden de lock determinístico (sección F) — evita deadlock entre dos
+    // operaciones concurrentes que involucren las mismas dos Carteras.
+    const idsALockear = [carteraOrigenId, carteraDestinoId].filter((id): id is string => Boolean(id)).sort();
+
+    if (idsALockear.length > 0) {
+      // Capa 1 de la protección de saldo: lockea la fila de Cartera (no un
+      // dato derivado) para serializar cualquier otra transacción que
+      // también intente afectar el saldo de la misma Cartera.
+      await tx.$queryRaw`SELECT id FROM carteras WHERE id = ANY(${idsALockear}::uuid[]) FOR UPDATE`;
+    }
+
+    for (const carteraId of idsALockear) {
+      const cartera = await tx.cartera.findUnique({ where: { id: carteraId } });
+      if (!cartera) throw new NotFoundException(`Cartera ${carteraId} no existe.`);
+      if (cartera.estado !== EstadoCartera.ACTIVA) {
+        throw new BadRequestException(`La Cartera ${carteraId} está inactiva — no puede recibir Movimientos nuevos.`);
+      }
+    }
+
+    if (carteraOrigenId) {
+      const saldoOrigen = await this.calcularSaldoEnTx(tx, carteraOrigenId);
+      if (saldoOrigen.minus(importe).isNegative()) {
+        throw new UnprocessableEntityException(
+          `Saldo insuficiente en la Cartera ${carteraOrigenId}: disponible ${saldoOrigen.toFixed(2)}, se intentó afectar ${importe.toFixed(2)} (invariante 28 del Domain Model — una Cartera nunca queda en saldo negativo).`,
+        );
+      }
+    }
+
+    return tx.movimientoFinanciero.create({
+      data: { ...datos, idempotencyKey: opciones.idempotencyKey, createdBy: opciones.createdBy },
+      include: INCLUDE_MOVIMIENTO,
+    });
   }
 
   private async validarReferenciasOpcionales(hecho: DatosDelHecho): Promise<void> {
