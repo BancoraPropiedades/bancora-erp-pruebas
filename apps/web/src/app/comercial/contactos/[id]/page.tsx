@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiError, apiGet } from '@/shared/lib/api/client';
-import type { AsignacionRol, Consulta, Contacto, Conversacion, Lead } from '@/shared/lib/api/types';
+import type { AsignacionRol, Consulta, Contacto, Conversacion, Lead, Oferta } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatFecha, formatFechaHora } from '@/shared/lib/format';
-import { Badge, Card } from '@/shared/ui';
+import { formatFecha, formatFechaHora, formatMonto } from '@/shared/lib/format';
+import { Badge } from '@/shared/ui';
 import { ConsultaCard } from '../ConsultaCard';
 import { NuevaConsultaButton } from '../NuevaConsultaButton';
+import { NuevoLeadButton } from '../../leads/NuevoLeadButton';
 import { AsignarRolButton } from './AsignarRolButton';
 import { EditarContactoButton } from './EditarContactoButton';
 import styles from '../contacto-detail.module.css';
@@ -28,6 +29,17 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
     apiGet<AsignacionRol[]>(`/asignaciones-rol?contactoId=${id}`),
   ]);
 
+  // Bancora no modela "Ofertas de un Contacto" directo — la única relación
+  // real hoy es vía Consulta.oferta ("interés explícito" en una Oferta
+  // puntual, ver ConsultaCard). Se deriva acá, sin pedir nada nuevo a la
+  // API: ya viene incluida en cada Consulta.
+  const ofertasRelacionadas = Array.from(
+    new Map(consultas.filter((c): c is Consulta & { oferta: Oferta } => !!c.oferta).map((c) => [c.oferta.id, c.oferta])).values(),
+  );
+
+  const direccion = [contacto.direccionCalle, contacto.direccionAltura].filter(Boolean).join(' ') || null;
+  const direccionCompleta = [direccion, contacto.direccionBarrio, contacto.direccionZona].filter(Boolean).join(', ') || null;
+
   return (
     <div>
       <p className={styles.breadcrumb}>
@@ -40,7 +52,9 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
             {contacto.tipoDocumento?.etiqueta ?? 'Doc.'} {contacto.numeroDocumento}
             {contacto.telefono && ` · ${contacto.telefono}`}
             {contacto.email && ` · ${contacto.email}`}
+            {direccionCompleta && ` · ${direccionCompleta}`}
           </p>
+          {contacto.notas && <p className={styles.notas}>{contacto.notas}</p>}
         </div>
         <EditarContactoButton contacto={contacto} />
       </div>
@@ -72,15 +86,19 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
       </div>
 
       <div className={styles.section}>
-        <h2>Leads ({leads.length})</h2>
+        <div className={styles.sectionHeader}>
+          <h2>Leads ({leads.length})</h2>
+          <NuevoLeadButton contactoId={id} contactoNombre={contacto.nombreCompleto} triggerVariant="secondary" />
+        </div>
         <div className={styles.leadsGrid}>
           {leads.map((lead) => (
             <Link key={lead.id} href={`/comercial/leads/${lead.id}`} className={styles.leadCard}>
               <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
               <span>{lead.origen.etiqueta}</span>
+              <span className={styles.leadCardMeta}>desde {formatFecha(lead.createdAt)}</span>
             </Link>
           ))}
-          {leads.length === 0 && <p className={styles.empty}>Sin Leads.</p>}
+          {leads.length === 0 && <p className={styles.empty}>Este Contacto todavía no tiene Leads.</p>}
         </div>
       </div>
 
@@ -93,13 +111,13 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
           {consultas.map((consulta) => (
             <ConsultaCard key={consulta.id} consulta={consulta} leadsDelContacto={leads} />
           ))}
-          {consultas.length === 0 && <p className={styles.empty}>Sin Consultas.</p>}
+          {consultas.length === 0 && <p className={styles.empty}>Este Contacto todavía no tiene Consultas.</p>}
         </div>
       </div>
 
       <div className={styles.section}>
         <h2>Conversaciones ({conversaciones.length})</h2>
-        <Card>
+        <div className={styles.ledger}>
           <ul className={styles.list}>
             {conversaciones.map((conv) => (
               <li key={conv.id} className={styles.row}>
@@ -112,10 +130,34 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
                 </span>
               </li>
             ))}
-            {conversaciones.length === 0 && <li className={styles.empty}>Sin Conversaciones.</li>}
+            {conversaciones.length === 0 && <li className={styles.empty}>Este Contacto todavía no tiene Conversaciones.</li>}
           </ul>
-        </Card>
+        </div>
       </div>
+
+      {ofertasRelacionadas.length > 0 && (
+        <div className={styles.section}>
+          <h2>Ofertas de interés ({ofertasRelacionadas.length})</h2>
+          <div className={styles.ledger}>
+            {/* `Consulta.oferta` viaja con include plano (ver consultas.service.ts) — solo
+                trae los campos escalares de Oferta, no sus relaciones (operacion/moneda/
+                estadoPublicacion vienen `undefined` acá). La ficha completa de cada Oferta
+                sí las resuelve — por eso este bloque es solo el link, sin badges inventados. */}
+            <ul className={styles.list}>
+              {ofertasRelacionadas.map((oferta) => (
+                <li key={oferta.id} className={styles.row}>
+                  <Link href={`/operacion-inmobiliaria/ofertas/${oferta.id}`} className={styles.rowTitle}>
+                    {oferta.codigoReferencia ?? `Oferta ${oferta.id.slice(0, 8)}`}
+                  </Link>
+                  <span className={styles.rowMeta}>
+                    <span className={styles.tnum}>{formatMonto(oferta.precio)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

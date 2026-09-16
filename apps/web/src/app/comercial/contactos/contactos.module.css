@@ -23,27 +23,49 @@
   font-size: 0.86rem;
   color: var(--text);
 }
+/* Laboratorio dirección C1 "Registro" (docs — auditoría de diseño): un
+   listado de identidad es un libro de registro, no una tarjeta flotante —
+   sin radio, sin sombra, una sola regla gruesa arriba a modo de encabezado
+   de planilla. El resto de Contactos y el resto de la app siguen
+   deliberadamente sin tocar hasta propagar esta dirección. */
+.ledger {
+  border-top: 2px solid var(--text);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg-surface);
+}
+.tableWrap {
+  overflow-x: auto;
+}
 .table {
   width: 100%;
+  min-width: 560px;
   border-collapse: collapse;
   font-size: 0.86rem;
 }
 .table th {
   text-align: left;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.05em;
   color: var(--text-faint);
-  padding: 0 0.6rem 0.6rem 0;
+  padding: 0.6rem 0.6rem;
   border-bottom: 1px solid var(--hairline);
 }
 .table td {
-  padding: 0.6rem 0.6rem 0.6rem 0;
+  padding: 0.55rem 0.6rem;
   border-bottom: 1px solid var(--hairline);
   vertical-align: middle;
 }
-.table tr:last-child td {
+.table tbody tr:last-child td {
   border-bottom: none;
+}
+.table tbody tr:hover {
+  background: var(--bg-hover);
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
 }
 .roles {
   display: flex;
@@ -55,6 +77,11 @@
   color: var(--text-faint);
   font-style: italic;
   padding: 1.5rem 0;
+}
+.limiteAviso {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-faint);
 }
 .form {
   display: flex;
@@ -87,4 +114,13 @@
 .error {
   color: var(--danger);
   font-size: 0.82rem;
+}
+
+@media (max-width: 780px) {
+  .header {
+    flex-wrap: wrap;
+  }
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
 }

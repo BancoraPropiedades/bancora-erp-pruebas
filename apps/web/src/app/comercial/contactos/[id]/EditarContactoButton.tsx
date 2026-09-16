@@ -14,6 +14,10 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
   const [nombreCompleto, setNombreCompleto] = useState(contacto.nombreCompleto);
   const [email, setEmail] = useState(contacto.email ?? '');
   const [telefono, setTelefono] = useState(contacto.telefono ?? '');
+  const [direccionCalle, setDireccionCalle] = useState(contacto.direccionCalle ?? '');
+  const [direccionAltura, setDireccionAltura] = useState(contacto.direccionAltura ?? '');
+  const [direccionBarrio, setDireccionBarrio] = useState(contacto.direccionBarrio ?? '');
+  const [notas, setNotas] = useState(contacto.notas ?? '');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,10 +26,15 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
     setEnviando(true);
     setError(null);
     try {
-      await apiPatch<Contacto>(
-        `/contactos/${contacto.id}`,
-        { nombreCompleto, email: email || undefined, telefono: telefono || undefined },
-      );
+      await apiPatch<Contacto>(`/contactos/${contacto.id}`, {
+        nombreCompleto,
+        email: email || undefined,
+        telefono: telefono || undefined,
+        direccionCalle: direccionCalle || undefined,
+        direccionAltura: direccionAltura || undefined,
+        direccionBarrio: direccionBarrio || undefined,
+        notas: notas || undefined,
+      });
       setAbierto(false);
       router.refresh();
     } catch (err) {
@@ -57,6 +66,24 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
                 <input value={telefono} onChange={(e) => setTelefono(e.target.value)} />
               </label>
             </div>
+            <div className={styles.formGrid}>
+              <label>
+                Calle
+                <input value={direccionCalle} onChange={(e) => setDireccionCalle(e.target.value)} />
+              </label>
+              <label>
+                Altura
+                <input value={direccionAltura} onChange={(e) => setDireccionAltura(e.target.value)} />
+              </label>
+            </div>
+            <label>
+              Barrio
+              <input value={direccionBarrio} onChange={(e) => setDireccionBarrio(e.target.value)} />
+            </label>
+            <label>
+              Notas
+              <textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
+            </label>
             {error && <p className={styles.error}>{error}</p>}
           </div>
         </DialogBody>

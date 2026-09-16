@@ -18,6 +18,10 @@ export function NuevoContactoButton() {
   const [nombreCompleto, setNombreCompleto] = useState('');
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
+  const [direccionCalle, setDireccionCalle] = useState('');
+  const [direccionAltura, setDireccionAltura] = useState('');
+  const [direccionBarrio, setDireccionBarrio] = useState('');
+  const [notas, setNotas] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,10 +35,18 @@ export function NuevoContactoButton() {
     setEnviando(true);
     setError(null);
     try {
-      const contacto = await apiPost<Contacto>(
-        '/contactos',
-        { tipoPersona, tipoDocumentoCodigo, numeroDocumento, nombreCompleto, email: email || undefined, telefono: telefono || undefined },
-      );
+      const contacto = await apiPost<Contacto>('/contactos', {
+        tipoPersona,
+        tipoDocumentoCodigo,
+        numeroDocumento,
+        nombreCompleto,
+        email: email || undefined,
+        telefono: telefono || undefined,
+        direccionCalle: direccionCalle || undefined,
+        direccionAltura: direccionAltura || undefined,
+        direccionBarrio: direccionBarrio || undefined,
+        notas: notas || undefined,
+      });
       setAbierto(false);
       router.push(`/comercial/contactos/${contacto.id}`);
       router.refresh();
@@ -91,6 +103,24 @@ export function NuevoContactoButton() {
                 <input value={telefono} onChange={(e) => setTelefono(e.target.value)} />
               </label>
             </div>
+            <div className={styles.formGrid}>
+              <label>
+                Calle (opcional)
+                <input value={direccionCalle} onChange={(e) => setDireccionCalle(e.target.value)} />
+              </label>
+              <label>
+                Altura (opcional)
+                <input value={direccionAltura} onChange={(e) => setDireccionAltura(e.target.value)} />
+              </label>
+            </div>
+            <label>
+              Barrio (opcional)
+              <input value={direccionBarrio} onChange={(e) => setDireccionBarrio(e.target.value)} />
+            </label>
+            <label>
+              Notas (opcional)
+              <textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
+            </label>
             {error && <p className={styles.error}>{error}</p>}
           </div>
         </DialogBody>
