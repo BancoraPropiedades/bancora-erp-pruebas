@@ -68,10 +68,13 @@
   --shadow-lg: 0 26px 64px rgba(26, 26, 26, 0.2);
   --shadow-rail: 10px 0 32px rgba(0, 0, 0, 0.14);
 
-  --font-heading: 'Raleway', 'Trebuchet MS', sans-serif;
-  --font-body: 'Source Sans Pro', 'Segoe UI', system-ui, sans-serif;
+  /* Cargadas vía next/font/google en app/layout.tsx (--font-raleway et al) —
+     ese `var(...)` de adentro es lo que realmente resuelve la tipografía
+     real; el resto de la lista sigue de fallback si alguna vez faltara. */
+  --font-heading: var(--font-raleway), 'Raleway', 'Trebuchet MS', sans-serif;
+  --font-body: var(--font-source-sans), 'Source Sans Pro', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  --font-accent: 'Playfair Display', Georgia, serif;
+  --font-accent: var(--font-playfair), 'Playfair Display', Georgia, serif;
 }
 
 :root[data-theme='dark'] {
