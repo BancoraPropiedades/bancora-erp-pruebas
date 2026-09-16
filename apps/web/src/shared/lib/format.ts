@@ -1,13 +1,16 @@
 /** Formateo compartido de fechas/moneda para las pantallas del CRM. */
 
+const TZ_ARGENTINA = 'America/Argentina/Buenos_Aires';
+
 export function formatFecha(iso: string | null | undefined): string {
   if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('es-AR', { timeZone: TZ_ARGENTINA, day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export function formatFechaHora(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('es-AR', {
+    timeZone: TZ_ARGENTINA,
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -20,4 +23,24 @@ export function formatMonto(monto: string | number | null | undefined, monedaCod
   const numero = typeof monto === 'string' ? Number(monto) : monto;
   const formateado = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(numero);
   return monedaCodigo ? `${monedaCodigo} ${formateado}` : formateado;
+}
+
+/** Fecha de "hoy" en huso horario Argentina, como YYYY-MM-DD — para comparar contra campos `@db.Date` (ej. `proximaAccionFecha`) sin desfasajes por el huso del servidor. */
+export function hoyISOArgentina(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ_ARGENTINA }).format(new Date());
+}
+
+/** Hora actual (0-23) en huso horario Argentina — el proceso de Node puede correr en otro huso (ej. Vercel, UTC). */
+export function horaActualArgentina(): number {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ_ARGENTINA, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+}
+
+export function formatFechaLarga(fecha: Date): string {
+  const texto = fecha.toLocaleDateString('es-AR', {
+    timeZone: TZ_ARGENTINA,
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }

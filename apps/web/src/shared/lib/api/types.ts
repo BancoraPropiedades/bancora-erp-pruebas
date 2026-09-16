@@ -42,6 +42,7 @@ export interface Contacto {
   direccionBarrio: string | null;
   direccionZona: string | null;
   notas: string | null;
+  createdAt: string;
   asignacionesRol?: AsignacionRol[];
   _count?: { leads: number; consultas: number; conversaciones: number };
 }
@@ -137,6 +138,7 @@ export interface Propiedad {
   ambientes: number | null;
   cocheras: number | null;
   descripcion: string | null;
+  createdAt: string;
   ofertas?: Oferta[];
   _count?: { ofertas: number };
 }
