@@ -14,21 +14,28 @@ export const ACCESS_TOKEN_COOKIE = 'bancora_access_token';
 export const REFRESH_TOKEN_COOKIE = 'bancora_refresh_token';
 
 /**
- * `secure` se activa recién en producción — en desarrollo (`http://localhost`)
- * un navegador descarta silenciosamente una cookie `Secure` sobre HTTP, lo
- * que rompería el login local. `sameSite: 'lax'` alcanza acá: el frontend
- * y la API son same-site (ambos "localhost", solo difieren en el puerto —
- * el sitio se define por dominio registrable, no por puerto), así que
- * `Lax` ya viaja en los `fetch(..., {credentials:'include'})` cross-origin
- * que hace el cliente, y de paso es la mitigación estándar de CSRF para
- * este caso (no se agrega un mecanismo de CSRF token aparte — no estaba
- * pedido y sería infraestructura no justificada para este MVP).
+ * `secure` se activa en producción, o siempre que `sameSite` sea `'none'`
+ * (una cookie `SameSite=None` sin `Secure` es inválida — el navegador la
+ * descarta). En desarrollo (`http://localhost`) sigue en `false`: un
+ * navegador descarta silenciosamente una cookie `Secure` sobre HTTP, lo
+ * que rompería el login local.
+ *
+ * `sameSite` viene de `COOKIE_SAME_SITE` (default `'lax'`, ver
+ * `env.schema.ts`) en vez de estar hardcodeado — `Lax` alcanza mientras
+ * frontend y API sean same-site (mismo dominio registrable, ej.
+ * "localhost" en dev o `app.X`/`api.X` en producción); si terminan en
+ * dominios registrables distintos hace falta `'none'` (roadmap de deploy,
+ * Etapa 6 — no se adivina acá, se configura explícitamente por entorno).
+ * De paso, `Lax` es la mitigación estándar de CSRF para el caso same-site
+ * (no se agrega un mecanismo de CSRF token aparte — no estaba pedido y
+ * sería infraestructura no justificada para este MVP).
  */
 function baseOptions(): CookieOptions {
+  const sameSite = (process.env.COOKIE_SAME_SITE as CookieOptions['sameSite']) || 'lax';
   return {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production' || sameSite === 'none',
+    sameSite,
     path: '/',
   };
 }

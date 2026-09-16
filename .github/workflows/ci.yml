@@ -1,0 +1,51 @@
+name: CI
+
+# Etapa 0 del roadmap de deploy (ver docs internos de la sesión): red de
+# seguridad mínima mientras seguimos construyendo módulos — typecheck,
+# lint y tests unitarios en cada push/PR. Deliberadamente sin tests de
+# integración todavía (necesitan Postgres real corriendo, ver
+# `apps/api/jest.config.js`) ni deploy — eso llega en etapas posteriores.
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      # Solo necesaria para que `prisma generate` no falle por falta de la
+      # variable — no se conecta a esta base en ningún paso de este workflow.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      STORAGE_ACCESS_KEY: ci
+      STORAGE_SECRET_KEY: ci
+      JWT_ACCESS_SECRET: ci_access_secret_placeholder_min_32_chars_ok
+      JWT_REFRESH_SECRET: ci_refresh_secret_placeholder_min_32_chars_ok
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Generar cliente de Prisma
+        run: pnpm db:generate
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Tests unitarios
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build

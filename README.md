@@ -7,6 +7,9 @@ Monorepo del sistema de gestión inmobiliaria de Bancora Propiedades. Toda decis
 3. [`docs/00_6_DATA_PHILOSOPHY.md`](./docs/00_6_DATA_PHILOSOPHY.md)
 4. [`docs/01_SYSTEM_ARCHITECTURE.md`](./docs/01_SYSTEM_ARCHITECTURE.md)
 5. [`docs/01_5_DOMAIN_MODEL.md`](./docs/01_5_DOMAIN_MODEL.md)
+6. [`docs/01_6_FINANCIERO_DOMAIN_VALIDATION.md`](./docs/01_6_FINANCIERO_DOMAIN_VALIDATION.md)
+7. [`docs/02_DATABASE_DESIGN.md`](./docs/02_DATABASE_DESIGN.md)
+8. [`docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md`](./docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md)
 
 ## Estructura del monorepo
 
@@ -41,18 +44,28 @@ pnpm docker:up
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
 
-# 4. Generar el cliente de Prisma (esquema aún sin modelos de negocio)
+# 4. Generar el cliente de Prisma y aplicar migraciones
 pnpm db:generate
+pnpm db:migrate
 
-# 5. Levantar API y Web en modo desarrollo
+# 5. Sembrar datos de desarrollo (catálogos + usuarios de prueba)
+pnpm db:seed
+
+# 6. Levantar API y Web en modo desarrollo
 pnpm dev
 ```
 
-- API: http://localhost:3001
+- API: http://localhost:3001 (docs de la API: http://localhost:3001/api/docs)
 - Web: http://localhost:3000
 - MinIO Console: http://localhost:9001
 - Prisma Studio: `pnpm db:studio`
 
+## Tests y CI
+
+- `pnpm test` — tests unitarios (`*.spec.ts`, sin dependencias externas).
+- `pnpm --filter @bancora/api test:integration` — tests de integración (necesitan Postgres real, `pnpm docker:up` primero).
+- `pnpm typecheck` / `pnpm lint` / `pnpm build` — mismo chequeo que corre en CI (`.github/workflows/ci.yml`) en cada push/PR.
+
 ## Estado del proyecto
 
-Esta es la **infraestructura base**: monorepo, conexión a servicios, autenticación y auditoría preparadas (sin persistencia de negocio todavía), Navigation Shell del frontend. No contiene módulos funcionales ni modelo de datos de negocio — eso llega después del diseño del dominio Plataforma (ver `docs/01_5_DOMAIN_MODEL.md`).
+Auth (cookies HttpOnly + JWT), Inicio, Comercial (Contactos/Leads/Consultas/Conversaciones) y Financiero Slice 1 (Cartera + Movimiento Financiero) están implementados y funcionando con datos reales. Financiero Slice 2 (Cobranza) y Slice 3 (Gasto) están implementados en ramas separadas, pendientes de integrar. Operación Inmobiliaria tiene fichas de Propiedad/Oferta pero todavía no páginas de listado; Productividad y Plataforma son placeholders. Sin deploy todavía — el proyecto corre solo en local.

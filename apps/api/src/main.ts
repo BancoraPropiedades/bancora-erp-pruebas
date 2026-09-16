@@ -24,7 +24,9 @@ async function bootstrap(): Promise<void> {
   app.use(cookieParser());
   // `credentials: true` + `origin` explícito (nunca `*`) es lo único no
   // trivial que hace falta para que el navegador acepte una cookie
-  // cross-origin en un fetch con `credentials: 'include'`.
+  // cross-origin en un fetch con `credentials: 'include'`. `CORS_ORIGIN`
+  // ya viene parseado como lista (env.schema.ts) — soporta el dominio de
+  // producción y los preview deploys de Vercel a la vez.
   app.enableCors({ origin: config.get('CORS_ORIGIN', { infer: true }), credentials: true });
 
   // Toda la API es el único punto de entrada a la lógica de negocio

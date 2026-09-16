@@ -33,7 +33,32 @@ export const envSchema = z.object({
 
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  /**
+   * Lista separada por comas de orígenes permitidos (ej.
+   * "https://app.bancorapropiedades.com,https://bancora-web-git-preview.vercel.app").
+   * Un solo origen (el caso de dev) sigue funcionando igual — es una lista
+   * de un elemento. Necesario desde que el frontend y la API pueden vivir
+   * en hosts separados en producción (roadmap de deploy, Etapa 6).
+   */
+  CORS_ORIGIN: z
+    .string()
+    .default('http://localhost:3000')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
+
+  /**
+   * `'lax'` alcanza mientras el frontend y la API sean same-site (mismo
+   * dominio registrable — ej. `app.X` + `api.X`, o "localhost" en dev). Si
+   * en producción terminan en dominios registrables distintos, hay que
+   * pasar esto a `'none'` (que a su vez exige `secure: true`, forzado más
+   * abajo en `cookies.const.ts` cuando corresponda) — decisión de la
+   * Etapa 6 del roadmap de deploy, no algo para adivinar acá.
+   */
+  COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).default('lax'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
