@@ -91,9 +91,9 @@ export function Header({ onMobileMenuClick }: HeaderProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuLabel>{usuario?.email ?? 'Cuenta'}</DropdownMenuLabel>
-            <DropdownMenuItem disabled>
+            <DropdownMenuItem onClick={() => router.push('/plataforma/mi-cuenta')}>
               <SettingsIcon />
-              Configuración
+              Mi cuenta
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={cerrarSesion}>

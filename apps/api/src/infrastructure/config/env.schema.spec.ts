@@ -6,6 +6,11 @@ const CAMPOS_REQUERIDOS = {
   STORAGE_SECRET_KEY: 'secret',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
   JWT_REFRESH_SECRET: 'b'.repeat(32),
+  GEMINI_API_KEY: 'gemini-test-key',
+  ANTHROPIC_API_KEY: 'anthropic-test-key',
+  GOOGLE_CALENDAR_CLIENT_ID: 'google-client-id-test',
+  GOOGLE_CALENDAR_CLIENT_SECRET: 'google-client-secret-test',
+  TOKEN_ENCRYPTION_KEY: 'c'.repeat(32),
 };
 
 describe('validateEnv', () => {

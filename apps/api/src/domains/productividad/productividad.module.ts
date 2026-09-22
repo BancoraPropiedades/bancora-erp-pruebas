@@ -1,12 +1,36 @@
 import { Module } from '@nestjs/common';
+import { AnthropicModule } from '@infrastructure/anthropic/anthropic.module';
+import { AuditModule } from '@infrastructure/audit/audit.module';
+import { GoogleCalendarModule } from '@infrastructure/google-calendar/google-calendar.module';
+import { PptxModule } from '@infrastructure/pptx/pptx.module';
+import { StorageModule } from '@infrastructure/storage/storage.module';
+import { PlataformaModule } from '@domains/plataforma/plataforma.module';
+import { EventosAgendaService } from './application/eventos-agenda.service';
+import { GoogleCalendarSyncService } from './application/google-calendar-sync.service';
+import { PlantillasPresentacionService } from './application/plantillas-presentacion.service';
+import { PresentacionesService } from './application/presentaciones.service';
+import { TareasService } from './application/tareas.service';
+import { EventosAgendaController } from './infrastructure/eventos-agenda.controller';
+import { PlantillasPresentacionController } from './infrastructure/plantillas-presentacion.controller';
+import { PresentacionesController } from './infrastructure/presentaciones.controller';
+import { TareasController } from './infrastructure/tareas.controller';
 
 /**
  * Dominio Productividad (docs/01_SYSTEM_ARCHITECTURE.md §5).
  *
- * Módulos: Agenda, Documentos — coordinación operativa (tareas, eventos)
- * y respaldo documental que atraviesan a los demás dominios.
- *
- * Vacío a propósito en esta entrega — ver README.md de esta carpeta.
+ * El motor de presentaciones generadas con IA (PlantillaPresentacion +
+ * Presentacion) fue el primer módulo real del dominio. Tareas y Agenda
+ * (2026-09-22, pedido directo del cliente) son el segundo — Documentos
+ * sigue sin implementar. `PlataformaModule` se importa acá por
+ * `CatalogosService` (resolver `tipo_evento_agenda`) y por
+ * `GoogleCalendarConexionesService` (dueño de la conexión de cada Usuario
+ * con su Google Calendar) — `GoogleCalendarSyncService` la consume para
+ * sincronizar Tareas/Eventos de Agenda, mismo criterio que `comercial.module.ts`.
  */
-@Module({})
+@Module({
+  imports: [PlataformaModule, AuditModule, AnthropicModule, GoogleCalendarModule, PptxModule, StorageModule],
+  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService, GoogleCalendarSyncService],
+  controllers: [PlantillasPresentacionController, PresentacionesController, TareasController, EventosAgendaController],
+  exports: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService],
+})
 export class ProductividadModule {}

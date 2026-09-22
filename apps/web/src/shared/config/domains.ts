@@ -54,8 +54,25 @@ export const DOMAIN_NAV_ITEMS: DomainNavItem[] = [
     icon: BuildingIcon,
   },
   { slug: 'financiero', label: 'Financiero', route: '/financiero', icon: DollarSignIcon },
-  { slug: 'productividad', label: 'Productividad', route: '/productividad', icon: CalendarIcon },
-  { slug: 'plataforma', label: 'Plataforma', route: '/plataforma', icon: SettingsIcon },
+  {
+    slug: 'productividad',
+    label: 'Productividad',
+    route: '/productividad',
+    icon: CalendarIcon,
+    children: [
+      { slug: 'tareas', label: 'Tareas', route: '/productividad/tareas' },
+      { slug: 'agenda', label: 'Agenda', route: '/productividad/agenda' },
+      { slug: 'presentaciones', label: 'Presentaciones', route: '/productividad/presentaciones' },
+      { slug: 'plantillas-presentacion', label: 'Plantillas de presentación', route: '/productividad/presentaciones/plantillas' },
+    ],
+  },
+  {
+    slug: 'plataforma',
+    label: 'Plataforma',
+    route: '/plataforma',
+    icon: SettingsIcon,
+    children: [{ slug: 'mi-cuenta', label: 'Mi cuenta', route: '/plataforma/mi-cuenta' }],
+  },
 ];
 
 export const REPORTS_NAV_ITEM: DomainNavItem = {

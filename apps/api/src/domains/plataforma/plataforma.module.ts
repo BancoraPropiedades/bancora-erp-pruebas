@@ -1,10 +1,15 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '@infrastructure/auth/auth.module';
+import { AuditModule } from '@infrastructure/audit/audit.module';
+import { CryptoModule } from '@infrastructure/crypto/crypto.module';
+import { GoogleCalendarModule } from '@infrastructure/google-calendar/google-calendar.module';
 import { AuthService } from './application/auth.service';
 import { CatalogosService } from './application/catalogos.service';
+import { GoogleCalendarConexionesService } from './application/google-calendar-conexiones.service';
 import { UsuariosService } from './application/usuarios.service';
 import { AuthController } from './infrastructure/auth.controller';
 import { CatalogosController } from './infrastructure/catalogos.controller';
+import { GoogleCalendarController } from './infrastructure/google-calendar.controller';
 import { UsuariosController } from './infrastructure/usuarios.controller';
 
 /**
@@ -17,11 +22,16 @@ import { UsuariosController } from './infrastructure/usuarios.controller';
  * sigue siendo una etapa futura del dominio Plataforma completo. La
  * Auditoría real (antes solo Pino) también se conecta acá (`AuditService`,
  * en `src/infrastructure/audit`).
+ *
+ * Google Calendar (2026-09-22) es dueño de `GoogleCalendarConexion` por ser
+ * una identidad de Usuario — exporta `GoogleCalendarConexionesService` para
+ * que `GoogleCalendarSyncService` (dominio Productividad) la consuma sin
+ * duplicar la tabla, mismo criterio que `CatalogosService`.
  */
 @Module({
-  imports: [AuthModule],
-  providers: [CatalogosService, UsuariosService, AuthService],
-  controllers: [CatalogosController, UsuariosController, AuthController],
-  exports: [CatalogosService, UsuariosService],
+  imports: [AuthModule, AuditModule, CryptoModule, GoogleCalendarModule],
+  providers: [CatalogosService, UsuariosService, AuthService, GoogleCalendarConexionesService],
+  controllers: [CatalogosController, UsuariosController, AuthController, GoogleCalendarController],
+  exports: [CatalogosService, UsuariosService, GoogleCalendarConexionesService],
 })
 export class PlataformaModule {}

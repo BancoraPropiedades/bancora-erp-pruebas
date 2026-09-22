@@ -90,6 +90,11 @@ model Usuario {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  tareasAsignadas Tarea[]        @relation("TareaAsignadoA")
+  eventosAgenda   EventoAgenda[] @relation("EventoAgendaAgenteAsignado")
+  googleCalendarConexion GoogleCalendarConexion?
+  googleCalendarEventos  GoogleCalendarEvento[]
+
   @@map("usuarios")
 }
 
@@ -152,6 +157,7 @@ model CatalogoValor {
   cobranzasPorMetodoPago            Cobranza[]                   @relation("CobranzaMetodoPago")
   gastosPorCategoria                Gasto[]                      @relation("GastoCategoria")
   gastosPorMoneda                   Gasto[]                      @relation("GastoMoneda")
+  eventosAgendaPorTipo              EventoAgenda[]               @relation("EventoAgendaTipo")
 
   @@unique([catalogoTipoId, codigo])
   @@map("catalogo_valores")
@@ -185,7 +191,9 @@ model Contacto {
   direccionAltura String?       @map("direccion_altura")
   direccionBarrio String?       @map("direccion_barrio")
   direccionZona   String?       @map("direccion_zona")
-  notas           String?
+  notas                String?
+  resumenIa            String?   @map("resumen_ia")
+  resumenIaGeneradoEn  DateTime? @map("resumen_ia_generado_en") @db.Timestamptz(6)
   deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -198,6 +206,8 @@ model Contacto {
   contratoPartes  ContratoParte[]
   carteras                Cartera[]
   movimientosFinancieros  MovimientoFinanciero[]
+  tareas                  Tarea[]
+  eventosAgenda           EventoAgenda[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -411,6 +421,8 @@ model Propiedad {
   contratos     Contrato[]
   movimientosFinancieros MovimientoFinanciero[]
   gastos Gasto[]
+  tareas Tarea[]
+  eventosAgenda EventoAgenda[]
 
   @@index([direccionBarrio, direccionZona])
   @@map("propiedades")
@@ -540,6 +552,8 @@ model Contrato {
   movimientosFinancieros MovimientoFinanciero[]
   cobranzas Cobranza[]
   gastos Gasto[]
+  tareas Tarea[]
+  eventosAgenda EventoAgenda[]
 
   @@index([propiedadId])
   @@index([tipoContrato, fechaInicio, fechaFin])
@@ -853,6 +867,254 @@ model Gasto {
   @@index([contratoId])
   @@index([porcentajeResponsablePropietario])
   @@map("gastos")
+}
+
+// =========================================================================
+// Productividad — Motor de presentaciones generadas con IA. No hay todavía
+// una spec en docs/ para este módulo (se construyó directo a pedido, sin
+// pasar por el proceso habitual de spec previa) — se documenta acá mismo
+// el criterio en vez de citar una sección inexistente.
+//
+// PlantillaPresentacion es el "molde" (identidad visual + blueprint de
+// diapositivas, sin contenido); Presentacion es una instancia generada
+// contra una plantilla a partir de una idea en texto libre. La IA
+// (AnthropicService, BYOK — cada instalación carga su propia
+// ANTHROPIC_API_KEY, ver env.schema.ts) solo redacta `contenidoIa`; el
+// archivo final se arma con `pptxgenjs` (PptxRendererService) y se
+// guarda en el mismo storage S3/MinIO que ya usa el resto del sistema
+// (StorageService) — nunca en la base de datos.
+// =========================================================================
+
+enum EstadoPresentacion {
+  BORRADOR
+  GENERANDO
+  LISTA
+  ERROR
+
+  @@map("estado_presentacion")
+}
+
+/// Plantilla de presentación: identidad visual (colores/tipografías) +
+/// blueprint de diapositivas (`slides`, un array de
+/// `{ tipo, etiqueta }` — el contrato vive en
+/// `domains/productividad/domain/slide-blueprint.ts`, no acá). El
+/// blueprint fija CUÁNTAS diapositivas tiene la plantilla y de qué tipo
+/// es cada una; el texto de cada una lo redacta la IA en cada
+/// Presentacion generada contra esta plantilla.
+model PlantillaPresentacion {
+  id              String   @id @default(uuid()) @db.Uuid
+  nombre          String
+  descripcion     String?
+  colorPrimario   String   @map("color_primario")
+  colorSecundario String   @map("color_secundario")
+  colorAcento     String   @map("color_acento")
+  fuenteTitulo    String   @map("fuente_titulo")
+  fuenteTexto     String   @map("fuente_texto")
+  slides          Json
+  activa          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy       String   @map("created_by") @db.Uuid
+
+  presentaciones Presentacion[]
+
+  @@map("plantillas_presentacion")
+}
+
+/// Una presentación generada. `contenidoIa` guarda el JSON redactado por
+/// Claude (mismo contrato que el blueprint de la plantilla, un slide de
+/// contenido por cada entrada del blueprint); `archivoKey` es la key en
+/// el storage S3/MinIO del .pptx ya renderizado — null hasta que
+/// `estado = LISTA`.
+model Presentacion {
+  id           String                @id @default(uuid()) @db.Uuid
+  plantillaId  String                @map("plantilla_id") @db.Uuid
+  plantilla    PlantillaPresentacion @relation(fields: [plantillaId], references: [id])
+  titulo       String
+  idea         String
+  estado       EstadoPresentacion    @default(BORRADOR)
+  contenidoIa  Json?                 @map("contenido_ia")
+  archivoKey   String?               @map("archivo_key")
+  errorMensaje String?               @map("error_mensaje")
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy    String                @map("created_by") @db.Uuid
+
+  @@index([plantillaId])
+  @@map("presentaciones")
+}
+
+// =========================================================================
+// Productividad — Tareas y Agenda (2026-09-22, pedido directo del cliente,
+// reemplaza en prioridad a la Etapa 2 del roadmap de deployment — ver
+// memoria del asistente, no hay spec de docs/ para esta microfase).
+//
+// Evento de Agenda SÍ estaba diseñado desde antes (docs/01_5_DOMAIN_MODEL.md
+// §3, docs/02_DATABASE_DESIGN.md §`eventos_agenda`) y nunca se había
+// implementado — se construye acá tal cual ese diseño: tres FKs nullables
+// directas a Contacto/Propiedad/Contrato (no Patrón D, la cardinalidad es
+// acotada), estado estructural fijo (no Catálogo, mismo criterio ya
+// documentado ahí) que transiciona en vez de eliminarse.
+//
+// Tarea es un concepto nuevo sin spec previa, para los to-dos internos del
+// equipo (distinto del Evento de Agenda, que es una actividad con fecha/hora
+// concreta) — mismas convenciones de FKs opcionales de contexto.
+//
+// Ambas usan una FK real a Usuario para su responsable (`agenteAsignadoId`
+// / `asignadoAId`), a diferencia de `Lead.agenteAsignadoId` (uuid suelto):
+// esa decisión venía de que Usuario no tenía login real todavía; hoy sí lo
+// tiene (feat/auth-mvp), así que en entidades nuevas conviene la relación
+// real en vez de repetir la limitación ya superada.
+// =========================================================================
+
+enum EstadoEventoAgenda {
+  PLANIFICADO
+  REALIZADO
+  NO_REALIZADO
+  REPROGRAMADO
+
+  @@map("estado_evento_agenda")
+}
+
+/// Evento de Agenda — actividad planificada o realizada (visita, firma,
+/// llamado, vencimiento, reunión) (docs/01_5_DOMAIN_MODEL.md §3;
+/// docs/02_DATABASE_DESIGN.md §`eventos_agenda`). No se elimina, transiciona
+/// de estado. `REPROGRAMADO` cierra esta fila y su reemplazo es un
+/// `EventoAgenda` nuevo con la fecha actualizada (nunca se sobrescribe
+/// `fechaHora` de un evento reprogramado) — mismo principio de no editar un
+/// hecho ya registrado que rige a `ContratoEvento`/`AsignacionRol`.
+model EventoAgenda {
+  id               String             @id @default(uuid()) @db.Uuid
+  tipoEventoId     String             @map("tipo_evento_id") @db.Uuid
+  tipoEvento       CatalogoValor      @relation("EventoAgendaTipo", fields: [tipoEventoId], references: [id])
+  titulo           String
+  descripcion      String?
+  fechaHora        DateTime           @map("fecha_hora") @db.Timestamptz(6)
+  duracionMinutos  Int?               @map("duracion_minutos")
+  estado           EstadoEventoAgenda @default(PLANIFICADO)
+  contactoId       String?            @map("contacto_id") @db.Uuid
+  contacto         Contacto?          @relation(fields: [contactoId], references: [id])
+  propiedadId      String?            @map("propiedad_id") @db.Uuid
+  propiedad        Propiedad?         @relation(fields: [propiedadId], references: [id])
+  contratoId       String?            @map("contrato_id") @db.Uuid
+  contrato         Contrato?          @relation(fields: [contratoId], references: [id])
+  agenteAsignadoId String             @map("agente_asignado_id") @db.Uuid
+  agenteAsignado   Usuario            @relation("EventoAgendaAgenteAsignado", fields: [agenteAsignadoId], references: [id])
+  /// Se completa al marcar REALIZADO/NO_REALIZADO.
+  resultadoNotas   String?            @map("resultado_notas")
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?            @map("created_by") @db.Uuid
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy        String?            @map("updated_by") @db.Uuid
+
+  @@index([agenteAsignadoId, fechaHora])
+  @@index([contactoId])
+  @@index([propiedadId])
+  @@index([contratoId])
+  @@index([estado])
+  @@map("eventos_agenda")
+}
+
+enum EstadoTarea {
+  PENDIENTE
+  EN_PROGRESO
+  COMPLETADA
+  CANCELADA
+
+  @@map("estado_tarea")
+}
+
+enum PrioridadTarea {
+  BAJA
+  MEDIA
+  ALTA
+
+  @@map("prioridad_tarea")
+}
+
+/// Tarea — to-do interno del equipo asignado a un agente (2026-09-22,
+/// pedido directo del cliente). Distinta de Evento de Agenda: no tiene una
+/// fecha/hora concreta de actividad, solo un vencimiento opcional.
+model Tarea {
+  id                String         @id @default(uuid()) @db.Uuid
+  titulo            String
+  descripcion       String?
+  estado            EstadoTarea    @default(PENDIENTE)
+  prioridad         PrioridadTarea @default(MEDIA)
+  asignadoAId       String         @map("asignado_a_id") @db.Uuid
+  asignadoA         Usuario        @relation("TareaAsignadoA", fields: [asignadoAId], references: [id])
+  fechaVencimiento  DateTime?      @map("fecha_vencimiento") @db.Date
+  completadaAt      DateTime?      @map("completada_at") @db.Timestamptz(6)
+  contactoId        String?        @map("contacto_id") @db.Uuid
+  contacto          Contacto?      @relation(fields: [contactoId], references: [id])
+  propiedadId       String?        @map("propiedad_id") @db.Uuid
+  propiedad         Propiedad?     @relation(fields: [propiedadId], references: [id])
+  contratoId        String?        @map("contrato_id") @db.Uuid
+  contrato          Contrato?      @relation(fields: [contratoId], references: [id])
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?        @map("created_by") @db.Uuid
+  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy         String?        @map("updated_by") @db.Uuid
+
+  @@index([asignadoAId, estado])
+  @@index([fechaVencimiento])
+  @@index([contactoId])
+  @@index([propiedadId])
+  @@index([contratoId])
+  @@map("tareas")
+}
+
+// =========================================================================
+// Plataforma — Integraciones (2026-09-22, pedido directo del cliente: BYOK
+// a nivel app — un solo Client ID/Secret de Google Cloud en el .env del
+// servidor, cada Usuario autoriza su propia cuenta). Sincronización en un
+// solo sentido (Bancora → Google): crear/editar una Tarea o un Evento de
+// Agenda actualiza el evento en el Google Calendar del agente asignado,
+// nunca al revés — sin webhooks, sin resolución de conflictos.
+// =========================================================================
+
+/// Conexión de un Usuario con su propio Google Calendar. Guarda solo el
+/// refresh token (cifrado con AES-256-GCM, ver SecretCipherService) — el
+/// access token nunca se persiste, se pide uno nuevo en cada sincronización
+/// para no tener que trackear su expiración por separado.
+model GoogleCalendarConexion {
+  id                  String   @id @default(uuid()) @db.Uuid
+  usuarioId           String   @unique @map("usuario_id") @db.Uuid
+  usuario             Usuario  @relation(fields: [usuarioId], references: [id])
+  googleEmail         String   @map("google_email")
+  refreshTokenCifrado String   @map("refresh_token_cifrado")
+  scope               String
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("google_calendar_conexiones")
+}
+
+enum OrigenGoogleCalendarEvento {
+  TAREA
+  EVENTO_AGENDA
+
+  @@map("origen_google_calendar_evento")
+}
+
+/// Mapeo Tarea/EventoAgenda ↔ evento real creado en Google Calendar —
+/// necesario para poder actualizar/borrar el evento correcto en syncs
+/// posteriores. `origenId` sin FK real a propósito (mismo criterio que
+/// `Auditoria.entidadId`): referencia polimórfica a Tarea o EventoAgenda
+/// sin acoplar esta tabla a ninguna de las dos en particular.
+model GoogleCalendarEvento {
+  id            String                     @id @default(uuid()) @db.Uuid
+  usuarioId     String                     @map("usuario_id") @db.Uuid
+  usuario       Usuario                    @relation(fields: [usuarioId], references: [id])
+  googleEventId String                     @map("google_event_id")
+  origenTipo    OrigenGoogleCalendarEvento @map("origen_tipo")
+  origenId      String                     @map("origen_id") @db.Uuid
+  createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([origenTipo, origenId])
+  @@index([usuarioId])
+  @@map("google_calendar_eventos")
 }
 
 // =========================================================================
