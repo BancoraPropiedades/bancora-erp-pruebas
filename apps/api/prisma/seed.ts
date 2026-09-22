@@ -194,6 +194,15 @@ const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> = {
     { codigo: 'deposito', etiqueta: 'Depósito bancario' },
     { codigo: 'otro', etiqueta: 'Otro' },
   ],
+  // Productividad — Tareas y Agenda (2026-09-22). Códigos alineados 1:1 con
+  // TIPO_EVENTO_AGENDA (src/domains/plataforma/domain/catalogo-tipos.const.ts).
+  tipo_evento_agenda: [
+    { codigo: 'visita', etiqueta: 'Visita' },
+    { codigo: 'firma', etiqueta: 'Firma' },
+    { codigo: 'llamado', etiqueta: 'Llamado' },
+    { codigo: 'vencimiento', etiqueta: 'Vencimiento' },
+    { codigo: 'reunion', etiqueta: 'Reunión' },
+  ],
 };
 
 async function sembrarCatalogos(): Promise<Map<string, Map<string, string>>> {

@@ -8,6 +8,13 @@ import { PrismaService } from '@infrastructure/persistence/prisma.service';
  * Usuarios y el login real quedan para cuando se implemente el dominio
  * Plataforma completo.
  */
+// `select` explícito, no el resultado plano de `findMany` — Usuario tiene
+// `passwordHash` (feat/auth-mvp) desde después de escrito este service, y
+// este resultado viaja tal cual en la respuesta de `GET /usuarios` (usado
+// por cualquier usuario autenticado para resolver nombres en selects) —
+// nunca debe alcanzar al cliente un hash de contraseña, ni siquiera argon2.
+const SELECT_USUARIO_PUBLICO = { id: true, nombreCompleto: true, email: true, rolAcceso: true } as const;
+
 @Injectable()
 export class UsuariosService {
   constructor(private readonly prisma: PrismaService) {}
@@ -16,6 +23,7 @@ export class UsuariosService {
     return this.prisma.usuario.findMany({
       where: { deletedAt: null },
       orderBy: { nombreCompleto: 'asc' },
+      select: SELECT_USUARIO_PUBLICO,
     });
   }
 

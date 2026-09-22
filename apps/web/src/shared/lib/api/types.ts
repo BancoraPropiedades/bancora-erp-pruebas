@@ -42,12 +42,29 @@ export interface Contacto {
   direccionBarrio: string | null;
   direccionZona: string | null;
   notas: string | null;
+  resumenIa: string | null;
+  resumenIaGeneradoEn: string | null;
   createdAt: string;
   asignacionesRol?: AsignacionRol[];
   _count?: { leads: number; consultas: number; conversaciones: number };
 }
 
 export type OrigenDato = 'HUMAN_CONFIRMED' | 'IMPORTED' | 'AI_EXTRACTED' | 'AI_INFERRED' | 'PENDING';
+
+/** Sugerencia de Gemini a partir del texto libre de una Consulta (POST /consultas/extraer) — nunca se persiste tal cual, el agente la revisa antes de crear. */
+export interface ConsultaExtraida {
+  canalOrigenCodigo: string | null;
+  operacionBuscadaCodigo: string | null;
+  ubicacionBuscada: string | null;
+  presupuestoMonto: number | null;
+  presupuestoMonedaCodigo: string | null;
+  ambientes: number | null;
+  dormitorios: number | null;
+  banos: number | null;
+  superficieM2: number | null;
+  cochera: boolean | null;
+  caracteristicasCodigos: string[];
+}
 
 export interface ProvenienciaCampo {
   origen: OrigenDato;
@@ -313,5 +330,105 @@ export interface Gasto {
   ajustaGasto: Gasto | null;
   correcciones: Gasto[];
   responsableId: string;
+  createdAt: string;
+}
+
+export type TipoSlidePresentacion = 'portada' | 'contenido' | 'imagen_texto' | 'cierre';
+
+export interface SlideBlueprint {
+  tipo: TipoSlidePresentacion;
+  etiqueta: string;
+}
+
+export interface PlantillaPresentacion {
+  id: string;
+  nombre: string;
+  descripcion: string | null;
+  colorPrimario: string;
+  colorSecundario: string;
+  colorAcento: string;
+  fuenteTitulo: string;
+  fuenteTexto: string;
+  slides: SlideBlueprint[];
+  activa: boolean;
+  createdAt: string;
+}
+
+export type EstadoPresentacion = 'BORRADOR' | 'GENERANDO' | 'LISTA' | 'ERROR';
+
+export interface SlideContenido {
+  titulo: string;
+  bullets?: string[];
+  cuerpo?: string;
+}
+
+export interface ContenidoIaPresentacion {
+  titulo: string;
+  slides: SlideContenido[];
+}
+
+export interface Presentacion {
+  id: string;
+  plantillaId: string;
+  plantilla: PlantillaPresentacion;
+  titulo: string;
+  idea: string;
+  estado: EstadoPresentacion;
+  contenidoIa: ContenidoIaPresentacion | null;
+  archivoKey: string | null;
+  errorMensaje: string | null;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Productividad — Tareas y Agenda (2026-09-22)
+// ---------------------------------------------------------------------------
+
+export type EstadoTarea = 'PENDIENTE' | 'EN_PROGRESO' | 'COMPLETADA' | 'CANCELADA';
+export type PrioridadTarea = 'BAJA' | 'MEDIA' | 'ALTA';
+
+export interface Tarea {
+  id: string;
+  titulo: string;
+  descripcion: string | null;
+  estado: EstadoTarea;
+  prioridad: PrioridadTarea;
+  asignadoAId: string;
+  asignadoA: Usuario;
+  fechaVencimiento: string | null;
+  completadaAt: string | null;
+  contactoId: string | null;
+  contacto: Contacto | null;
+  propiedadId: string | null;
+  propiedad: Propiedad | null;
+  contratoId: string | null;
+  contrato: { id: string } | null;
+  createdAt: string;
+}
+
+export type EstadoEventoAgenda = 'PLANIFICADO' | 'REALIZADO' | 'NO_REALIZADO' | 'REPROGRAMADO';
+
+export interface EstadoGoogleCalendar {
+  conectado: boolean;
+  googleEmail: string | null;
+}
+
+export interface EventoAgenda {
+  id: string;
+  tipoEvento: CatalogoValor;
+  titulo: string;
+  descripcion: string | null;
+  fechaHora: string;
+  duracionMinutos: number | null;
+  estado: EstadoEventoAgenda;
+  agenteAsignadoId: string;
+  agenteAsignado: Usuario;
+  resultadoNotas: string | null;
+  contactoId: string | null;
+  contacto: Contacto | null;
+  propiedadId: string | null;
+  propiedad: Propiedad | null;
+  contratoId: string | null;
+  contrato: { id: string } | null;
   createdAt: string;
 }

@@ -1,0 +1,36 @@
+import { PrioridadTarea } from '@prisma/client';
+import { IsEnum, IsISO8601, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+
+/** El estado inicial ("pendiente") lo fija el service, no el cliente. */
+export class CrearTareaDto {
+  @IsString()
+  @MinLength(1)
+  titulo!: string;
+
+  @IsOptional()
+  @IsString()
+  descripcion?: string;
+
+  @IsOptional()
+  @IsEnum(PrioridadTarea)
+  prioridad?: PrioridadTarea;
+
+  @IsUUID()
+  asignadoAId!: string;
+
+  @IsOptional()
+  @IsISO8601()
+  fechaVencimiento?: string;
+
+  @IsOptional()
+  @IsUUID()
+  contactoId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  propiedadId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  contratoId?: string;
+}

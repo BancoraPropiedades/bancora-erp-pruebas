@@ -1,0 +1,189 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.subtitle {
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  margin: 0.35rem 0 0;
+}
+.headerActions {
+  display: flex;
+  gap: 0.6rem;
+}
+/* Un listado de identidad es un libro de registro, no una tarjeta
+   flotante — sin radio, sin sombra, mismo hairline fino que el resto de
+   la app arriba y abajo (revisión estética 2026-09-22: se retiró la
+   regla gruesa de 2px que se veía tosca). */
+.ledger {
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg-surface);
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+  margin-bottom: 1rem;
+}
+.rowMetaSmall {
+  font-size: 0.78rem;
+  color: var(--text-faint);
+  margin-top: 0.15rem;
+}
+.overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.dayGroup {
+  margin-bottom: 1.5rem;
+}
+.dayHeading {
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--text-dim);
+  margin: 0 0 0.5rem;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.table th {
+  text-align: left;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-faint);
+  padding: 0 0.6rem 0.6rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.table td {
+  padding: 0.6rem 0.6rem 0.6rem 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+}
+.table tr:last-child td {
+  border-bottom: none;
+}
+.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.form select,
+.form input,
+.form textarea {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.55rem;
+  font-weight: 400;
+  color: var(--text);
+  font-family: inherit;
+}
+.form textarea {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+.error {
+  color: var(--danger);
+  font-size: 0.82rem;
+}
+.colorRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.colorRow input[type='color'] {
+  width: 2.4rem;
+  height: 2rem;
+  padding: 0.15rem;
+  flex-shrink: 0;
+}
+.colorRow input[type='text'] {
+  flex: 1;
+}
+.swatch {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  border: 1px solid var(--hairline);
+  margin-right: 0.4rem;
+  vertical-align: middle;
+}
+.swatchGroup {
+  display: flex;
+  gap: 0.25rem;
+}
+.slideRow {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+.slideList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.link {
+  color: var(--accent-text, var(--text));
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.contenidoPreview {
+  margin-top: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.contenidoPreview h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.88rem;
+}
+.contenidoPreview ul {
+  margin: 0 0 0.6rem;
+  padding-left: 1.1rem;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}

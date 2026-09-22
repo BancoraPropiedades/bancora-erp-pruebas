@@ -40,6 +40,8 @@ export const CATALOGO_TIPOS = {
   CONCEPTO_COBRANZA: 'concepto_cobranza',
   /** Método de pago de una Cobranza (docs/02_DATABASE_DESIGN.md §7 "cobranzas"). */
   METODO_PAGO: 'metodo_pago',
+  /** Tipo de Evento de Agenda (docs/01_5_DOMAIN_MODEL.md §3; docs/02_DATABASE_DESIGN.md §"eventos_agenda") — abierto a curación de negocio, a diferencia del `estado` de EventoAgenda (estructural, fijo, no es Catálogo). */
+  TIPO_EVENTO_AGENDA: 'tipo_evento_agenda',
 } as const;
 
 /** Códigos de `rol_contacto` que este vertical slice necesita (docs/02_DATABASE_DESIGN.md v1.3 §31). */
@@ -87,3 +89,14 @@ export const ESTADO_CONSULTA = {
   CANCELADA: 'cancelada',
   ARCHIVADA: 'archivada',
 } as const;
+
+/** Valores semilla de `tipo_evento_agenda` (docs/01_5_DOMAIN_MODEL.md §3). */
+export const TIPO_EVENTO_AGENDA = {
+  VISITA: 'visita',
+  FIRMA: 'firma',
+  LLAMADO: 'llamado',
+  VENCIMIENTO: 'vencimiento',
+  REUNION: 'reunion',
+} as const;
+
+export type TipoEventoAgendaCodigo = (typeof TIPO_EVENTO_AGENDA)[keyof typeof TIPO_EVENTO_AGENDA];
