@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
-import type { CatalogoValor, Lead } from '@/shared/lib/api/types';
+import type { CatalogoValor, ConsultaExtraida, Lead } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from '../leads/leads.module.css';
 
@@ -22,7 +22,9 @@ export function NuevaConsultaButton({ contactoId, leadsDelContacto }: { contacto
   const [ubicacionBuscada, setUbicacionBuscada] = useState('');
   const [presupuestoMonto, setPresupuestoMonto] = useState('');
   const [presupuestoMonedaCodigo, setPresupuestoMonedaCodigo] = useState('');
+  const [observaciones, setObservaciones] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [extrayendo, setExtrayendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,6 +33,24 @@ export function NuevaConsultaButton({ contactoId, leadsDelContacto }: { contacto
     apiGet<CatalogoValor[]>('/catalogos/operacion_buscada').then(setOperaciones).catch(() => setOperaciones([]));
     apiGet<CatalogoValor[]>('/catalogos/moneda').then(setMonedas).catch(() => setMonedas([]));
   }, [abierto]);
+
+  async function completarConIA() {
+    if (!observaciones.trim()) return;
+    setExtrayendo(true);
+    setError(null);
+    try {
+      const sugerido = await apiPost<ConsultaExtraida>('/consultas/extraer', { detalle: observaciones });
+      if (sugerido.canalOrigenCodigo) setCanalOrigenCodigo(sugerido.canalOrigenCodigo);
+      if (sugerido.operacionBuscadaCodigo) setOperacionBuscadaCodigo(sugerido.operacionBuscadaCodigo);
+      if (sugerido.ubicacionBuscada) setUbicacionBuscada(sugerido.ubicacionBuscada);
+      if (sugerido.presupuestoMonto !== null) setPresupuestoMonto(String(sugerido.presupuestoMonto));
+      if (sugerido.presupuestoMonedaCodigo) setPresupuestoMonedaCodigo(sugerido.presupuestoMonedaCodigo);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo completar con IA.');
+    } finally {
+      setExtrayendo(false);
+    }
+  }
 
   async function crear() {
     setEnviando(true);
@@ -47,6 +67,7 @@ export function NuevaConsultaButton({ contactoId, leadsDelContacto }: { contacto
           ubicacionBuscada: ubicacionBuscada || undefined,
           presupuestoMonto: presupuestoMonto ? Number(presupuestoMonto) : undefined,
           presupuestoMonedaCodigo: presupuestoMonedaCodigo || undefined,
+          observaciones: observaciones || undefined,
         },
       );
       setAbierto(false);
@@ -66,6 +87,13 @@ export function NuevaConsultaButton({ contactoId, leadsDelContacto }: { contacto
       <DialogContent title="Nueva Consulta">
         <DialogBody>
           <div className={styles.form}>
+            <label>
+              Detalle (contá en tus palabras qué te dijo el cliente — la IA completa los campos de abajo por vos)
+              <textarea rows={3} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
+            </label>
+            <Button variant="secondary" disabled={!observaciones.trim() || extrayendo} onClick={completarConIA}>
+              {extrayendo ? 'Completando…' : 'Completar con IA'}
+            </Button>
             <label>
               Lead (opcional — puede quedar sin Lead)
               <select value={leadId} onChange={(e) => setLeadId(e.target.value)}>

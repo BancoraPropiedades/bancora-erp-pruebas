@@ -10,6 +10,7 @@ import { NuevaConsultaButton } from '../NuevaConsultaButton';
 import { NuevoLeadButton } from '../../leads/NuevoLeadButton';
 import { AsignarRolButton } from './AsignarRolButton';
 import { EditarContactoButton } from './EditarContactoButton';
+import { GenerarResumenIaButton } from './GenerarResumenIaButton';
 import styles from '../contacto-detail.module.css';
 
 export default async function ContactoDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -54,7 +55,6 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
             {contacto.email && ` · ${contacto.email}`}
             {direccionCompleta && ` · ${direccionCompleta}`}
           </p>
-          {contacto.notas && <p className={styles.notas}>{contacto.notas}</p>}
         </div>
         <EditarContactoButton contacto={contacto} />
       </div>
@@ -62,6 +62,32 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
       {leads.length > 1 && (
         <p className={styles.aviso}>Este Contacto tiene {leads.length} Leads simultáneos — no es un error.</p>
       )}
+
+      <div className={styles.section}>
+        <h2>Tu resumen</h2>
+        {contacto.notas ? (
+          <p className={styles.notas}>{contacto.notas}</p>
+        ) : (
+          <p className={styles.empty}>Todavía no escribiste nada para recordar quién es este Contacto — editalo desde el botón de arriba.</p>
+        )}
+      </div>
+
+      <div className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <h2>Resumen con IA</h2>
+          <GenerarResumenIaButton contactoId={id} tieneResumen={!!contacto.resumenIa} />
+        </div>
+        {contacto.resumenIa ? (
+          <div className={styles.ledger}>
+            <p className={styles.notas}>{contacto.resumenIa}</p>
+            {contacto.resumenIaGeneradoEn && (
+              <p className={styles.rowMeta}>Generado el {formatFechaHora(contacto.resumenIaGeneradoEn)}</p>
+            )}
+          </div>
+        ) : (
+          <p className={styles.empty}>Sin generar todavía.</p>
+        )}
+      </div>
 
       <div className={styles.section}>
         <div className={styles.sectionHeader}>

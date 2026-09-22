@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
+import { GeminiService } from '@infrastructure/gemini/gemini.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
 import type { CrearContactoDto } from '../infrastructure/dto/crear-contacto.dto';
@@ -25,6 +26,7 @@ export class ContactosService {
     private readonly prisma: PrismaService,
     private readonly catalogos: CatalogosService,
     private readonly audit: AuditService,
+    private readonly gemini: GeminiService,
   ) {}
 
   /** Búsqueda simple por nombre, documento o teléfono — nunca resuelve identidad por teléfono, solo filtra (docs/02_DATABASE_DESIGN.md §29.7). */
@@ -128,5 +130,102 @@ export class ContactosService {
       occurredAt: new Date(),
     });
     return contacto;
+  }
+
+  /**
+   * Resumen generado con Gemini a partir de historial estructurado —
+   * deliberadamente sin conversaciones/mensajes (no se manda contenido de
+   * chats de clientes a una API externa, ver README de Comercial). A
+   * demanda (botón en la ficha), nunca automático.
+   */
+  async generarResumenIa(id: string, actorId: string) {
+    const contacto = await this.prisma.contacto.findUnique({
+      where: { id },
+      include: {
+        asignacionesRol: { include: { rol: true }, orderBy: { vigenteDesde: 'desc' } },
+        leads: { include: { origen: true, estado: true, prioridad: true } },
+        consultas: {
+          include: { operacionBuscada: true, presupuestoMoneda: true, estado: true },
+          orderBy: { fecha: 'desc' },
+        },
+        titularidades: { include: { propiedad: true } },
+        contratoPartes: { include: { contrato: true, rolEnContrato: true } },
+      },
+    });
+    if (!contacto || contacto.deletedAt) throw new NotFoundException(`Contacto ${id} no existe.`);
+
+    const historial = {
+      nombre: contacto.nombreCompleto,
+      tipoPersona: contacto.tipoPersona,
+      roles: contacto.asignacionesRol.map((r) => ({
+        rol: r.rol.etiqueta,
+        vigente: !r.vigenteHasta,
+        desde: r.vigenteDesde,
+        hasta: r.vigenteHasta,
+      })),
+      leads: contacto.leads.map((l) => ({
+        origen: l.origen.etiqueta,
+        estado: l.estado.etiqueta,
+        prioridad: l.prioridad?.etiqueta ?? null,
+        creado: l.createdAt,
+        cerrado: l.cerradoAt,
+      })),
+      consultas: contacto.consultas.map((c) => ({
+        fecha: c.fecha,
+        operacionBuscada: c.operacionBuscada?.etiqueta ?? null,
+        ubicacionBuscada: c.ubicacionBuscada,
+        presupuestoMonto: c.presupuestoMonto,
+        presupuestoMoneda: c.presupuestoMoneda?.etiqueta ?? null,
+        ambientes: c.ambientes,
+        dormitorios: c.dormitorios,
+        banos: c.banos,
+        superficieM2: c.superficieM2,
+        cochera: c.cochera,
+        observaciones: c.observaciones,
+        estado: c.estado.etiqueta,
+      })),
+      titularidades: contacto.titularidades.map((t) => ({
+        propiedad: [t.propiedad.direccionCalle, t.propiedad.direccionAltura].filter(Boolean).join(' '),
+        porcentaje: t.porcentaje,
+        vigente: !t.vigenteHasta,
+      })),
+      contratos: contacto.contratoPartes.map((p) => ({
+        tipoContrato: p.contrato.tipoContrato,
+        rolEnContrato: p.rolEnContrato.etiqueta,
+        fechaFirma: p.contrato.fechaFirma,
+      })),
+    };
+
+    const prompt = [
+      'Sos un asistente para un agente inmobiliario en Bariloche, Argentina.',
+      'A partir del siguiente JSON con el historial estructurado de un Contacto,',
+      'escribí un resumen breve (4 a 6 líneas, texto plano sin markdown) en español',
+      'que le sirva al agente para recordar rápidamente quién es esta persona:',
+      'qué rol tiene, qué buscó u ofreció, en qué operaciones participó, y cualquier',
+      'patrón relevante (ej. inquilino recurrente, comprador con presupuesto alto).',
+      'No inventes datos que no estén en el JSON.',
+      '',
+      JSON.stringify(historial),
+    ].join('\n');
+
+    const resumenIa = await this.gemini.generarTexto(prompt);
+
+    const actualizado = await this.prisma.contacto.update({
+      where: { id },
+      data: { resumenIa, resumenIaGeneradoEn: new Date() },
+      include: { tipoDocumento: true },
+    });
+
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'contacto.resumen_generado',
+      entityType: 'Contacto',
+      entityId: id,
+      after: { resumenIa },
+      occurredAt: new Date(),
+    });
+
+    return actualizado;
   }
 }

@@ -8,6 +8,7 @@ import type { Consulta, Lead, Oferta, OrigenDato } from '@/shared/lib/api/types'
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatFecha, formatMonto } from '@/shared/lib/format';
 import { Badge, Button, Card, ProvenanceTag } from '@/shared/ui';
+import { EditarConsultaButton } from './EditarConsultaButton';
 import styles from './contacto-detail.module.css';
 
 /** Un campo mostrado junto a su proveniencia (docs/00_6_DATA_PHILOSOPHY.md §18.6) — solo si la Consulta tiene un valor para él. */
@@ -87,6 +88,7 @@ export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Co
               Interesado en {consulta.oferta.codigoReferencia ?? 'una Oferta'}
             </Link>
           )}
+          <EditarConsultaButton consulta={consulta} />
         </div>
       </div>
 

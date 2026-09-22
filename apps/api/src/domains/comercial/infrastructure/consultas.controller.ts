@@ -5,6 +5,7 @@ import { ConsultasService } from '../application/consultas.service';
 import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
 import { ConfirmarCampoConsultaDto } from './dto/confirmar-campo-consulta.dto';
 import { CrearConsultaDto } from './dto/crear-consulta.dto';
+import { ExtraerDetalleConsultaDto } from './dto/extraer-detalle-consulta.dto';
 import { VincularLeadConsultaDto } from './dto/vincular-lead-consulta.dto';
 import { VincularOfertaConsultaDto } from './dto/vincular-oferta-consulta.dto';
 
@@ -21,6 +22,11 @@ export class ConsultasController {
   @Post()
   crear(@Body() dto: CrearConsultaDto, @CurrentUserId() actorId: string) {
     return this.consultas.crear(dto, actorId);
+  }
+
+  @Post('extraer')
+  extraer(@Body() dto: ExtraerDetalleConsultaDto) {
+    return this.consultas.extraerDesdeTexto(dto.detalle);
   }
 
   @Get()

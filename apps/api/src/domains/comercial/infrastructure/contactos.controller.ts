@@ -36,4 +36,9 @@ export class ContactosController {
   actualizar(@Param('id') id: string, @Body() dto: ActualizarContactoDto, @CurrentUserId() actorId: string) {
     return this.contactos.actualizar(id, dto, actorId);
   }
+
+  @Post(':id/resumen-ia')
+  generarResumenIa(@Param('id') id: string, @CurrentUserId() actorId: string) {
+    return this.contactos.generarResumenIa(id, actorId);
+  }
 }
