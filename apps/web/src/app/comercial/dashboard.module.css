@@ -37,13 +37,11 @@
   white-space: nowrap;
 }
 .sinLead {
-  font-style: italic;
   color: var(--text-faint);
 }
 .empty {
   padding: 0.75rem 0;
   color: var(--text-faint);
-  font-style: italic;
   font-size: 0.85rem;
 }
 .verTodos {

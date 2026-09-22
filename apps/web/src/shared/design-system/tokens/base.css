@@ -106,11 +106,6 @@ svg {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
 }
-.accent-italic {
-  font-family: var(--font-accent);
-  font-style: italic;
-  font-weight: 400;
-}
 .visually-hidden {
   position: absolute;
   width: 1px;

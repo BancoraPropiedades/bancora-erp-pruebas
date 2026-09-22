@@ -49,11 +49,10 @@ export function Rail({ mobileOpen }: RailProps) {
       className={clsx(styles.rail, pinned && styles.pinned, mobileOpen && styles.mobileOpen)}
     >
       <div className={styles.brand}>
-        <div className={styles.mark}>BP</div>
-        <div className={styles.wordmark}>
-          <b>Bancora</b>
-          <span>Propiedades</span>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca servido tal cual, sin optimización de next/image */}
+        <img src="/brand/logo-mark-gold.svg" alt="" width={34} height={34} className={styles.mark} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo-white.svg" alt="Bancora Propiedades" width={82} height={20} className={styles.wordmark} />
         <button
           type="button"
           className={styles.pinBtn}

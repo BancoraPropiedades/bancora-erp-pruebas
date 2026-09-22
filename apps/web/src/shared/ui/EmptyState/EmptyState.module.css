@@ -21,6 +21,5 @@
   font-size: 0.92rem;
   max-width: 42ch;
   margin: 0 auto;
-  font-family: var(--font-accent);
-  font-style: italic;
+  color: var(--text-dim);
 }

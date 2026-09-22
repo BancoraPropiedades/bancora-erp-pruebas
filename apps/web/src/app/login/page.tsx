@@ -40,7 +40,8 @@ export default function LoginPage() {
     <div className={styles.page}>
       <form className={styles.card} onSubmit={onSubmit}>
         <div className={styles.brand}>
-          <span className={styles.wordmark}>Bancora Propiedades</span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca servido tal cual */}
+          <img src="/brand/logo-ink.svg" alt="Bancora Propiedades" width={190} height={46} className={styles.logo} />
           <span className={styles.subtitle}>Sistema de Gestión</span>
         </div>
 

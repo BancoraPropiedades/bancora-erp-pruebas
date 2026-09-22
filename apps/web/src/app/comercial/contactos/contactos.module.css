@@ -23,13 +23,14 @@
   font-size: 0.86rem;
   color: var(--text);
 }
-/* Laboratorio dirección C1 "Registro" (docs — auditoría de diseño): un
-   listado de identidad es un libro de registro, no una tarjeta flotante —
-   sin radio, sin sombra, una sola regla gruesa arriba a modo de encabezado
-   de planilla. El resto de Contactos y el resto de la app siguen
-   deliberadamente sin tocar hasta propagar esta dirección. */
+/* Un listado de identidad es un libro de registro, no una tarjeta
+   flotante — sin radio, sin sombra. Revisión estética 2026-09-22: la
+   regla superior gruesa (2px, casi negra) se sentía tosca — se empareja
+   con el mismo hairline fino que ya usa el resto de la app, para que
+   todas las tablas compartan una sola línea visual (hegemónica), no dos
+   convenciones distintas. */
 .ledger {
-  border-top: 2px solid var(--text);
+  border-top: 1px solid var(--hairline);
   border-bottom: 1px solid var(--hairline);
   background: var(--bg-surface);
 }
@@ -75,7 +76,6 @@
 .empty {
   text-align: center;
   color: var(--text-faint);
-  font-style: italic;
   padding: 1.5rem 0;
 }
 .limiteAviso {

@@ -74,7 +74,6 @@
   --font-heading: system-ui, sans-serif;
   --font-body: system-ui, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  --font-accent: Georgia, serif;
 }
 
 :root[data-theme='dark'] {
