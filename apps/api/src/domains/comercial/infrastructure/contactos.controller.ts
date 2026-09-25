@@ -1,28 +1,26 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
 import { ContactosService } from '../application/contactos.service';
 import { ActualizarContactoDto } from './dto/actualizar-contacto.dto';
 import { CrearContactoDto } from './dto/crear-contacto.dto';
 
 /**
- * Requiere sesión real (feat/auth-mvp) salvo las lecturas, marcadas
- * `@Public()` explícitamente método por método — sin `@Roles(...)`
- * todavía: no hay una política de negocio definida para este dominio más
- * allá de "estar autenticado" (ver matriz de endpoints del informe).
+ * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
+ * antes las lecturas eran `@Public()` y exponían datos de clientes sin
+ * login; las pantallas que leen desde el servidor ahora reenvían la
+ * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
+ * negocio definida más allá de "estar autenticado".
  */
 @Controller('contactos')
 export class ContactosController {
   constructor(private readonly contactos: ContactosService) {}
 
   @Get()
-  @Public()
   listar(@Query('q') q?: string) {
     return this.contactos.listar(q);
   }
 
   @Get(':id')
-  @Public()
   obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.contactos.obtener(id);
   }

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { apiGet } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Consulta, Contacto, Lead, Oferta, Propiedad } from '@/shared/lib/api/types';
 import { formatDia, formatFecha, formatFechaHora, formatFechaLarga, hoyISOArgentina } from '@/shared/lib/format';
 import { Card, EmptyState, Stat, StatStrip } from '@/shared/ui';
@@ -57,11 +57,11 @@ interface ActividadItem {
  */
 export default async function InicioPage() {
   const [leads, consultas, ofertas, contactos, propiedades] = await Promise.all([
-    apiGet<Lead[]>('/leads'),
-    apiGet<Consulta[]>('/consultas'),
-    apiGet<Oferta[]>('/ofertas'),
-    apiGet<Contacto[]>('/contactos'),
-    apiGet<Propiedad[]>('/propiedades'),
+    apiGetServidor<Lead[]>('/leads'),
+    apiGetServidor<Consulta[]>('/consultas'),
+    apiGetServidor<Oferta[]>('/ofertas'),
+    apiGetServidor<Contacto[]>('/contactos'),
+    apiGetServidor<Propiedad[]>('/propiedades'),
   ]);
 
   const hoyISO = hoyISOArgentina();

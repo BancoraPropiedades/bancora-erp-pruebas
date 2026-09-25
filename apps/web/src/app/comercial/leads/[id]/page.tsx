@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ApiError, apiGet } from '@/shared/lib/api/client';
+import { ApiError } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Consulta, Lead } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatDia, formatFecha, formatMonto } from '@/shared/lib/format';
@@ -14,7 +15,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
 
   let lead: Lead;
   try {
-    lead = await apiGet<Lead>(`/leads/${id}`);
+    lead = await apiGetServidor<Lead>(`/leads/${id}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
@@ -23,7 +24,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   // dejó de ser público (feat/auth-mvp, Fase 10) y la cookie `HttpOnly` de
   // sesión solo la adjunta el navegador — `AgenteAsignadoLabel`/`LeadActions`
   // lo resuelven ellos mismos del lado del cliente (`useUsuarios()`).
-  const consultas = await apiGet<Consulta[]>(`/consultas?leadId=${id}`);
+  const consultas = await apiGetServidor<Consulta[]>(`/consultas?leadId=${id}`);
 
   return (
     <div>

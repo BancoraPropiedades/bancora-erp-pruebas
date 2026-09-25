@@ -1,6 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
 import { ConsultasService } from '../application/consultas.service';
 import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
 import { ConfirmarCampoConsultaDto } from './dto/confirmar-campo-consulta.dto';
@@ -10,10 +9,11 @@ import { VincularLeadConsultaDto } from './dto/vincular-lead-consulta.dto';
 import { VincularOfertaConsultaDto } from './dto/vincular-oferta-consulta.dto';
 
 /**
- * Requiere sesión real (feat/auth-mvp) salvo las lecturas, marcadas
- * `@Public()` explícitamente método por método — sin `@Roles(...)`
- * todavía: no hay una política de negocio definida para este dominio más
- * allá de "estar autenticado" (ver matriz de endpoints del informe).
+ * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
+ * antes las lecturas eran `@Public()` y exponían datos de clientes sin
+ * login; las pantallas que leen desde el servidor ahora reenvían la
+ * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
+ * negocio definida más allá de "estar autenticado".
  */
 @Controller('consultas')
 export class ConsultasController {
@@ -30,7 +30,6 @@ export class ConsultasController {
   }
 
   @Get()
-  @Public()
   listar(
     @Query('contactoId') contactoId?: string,
     @Query('leadId') leadId?: string,
@@ -41,7 +40,6 @@ export class ConsultasController {
   }
 
   @Get(':id')
-  @Public()
   obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.consultas.obtener(id);
   }

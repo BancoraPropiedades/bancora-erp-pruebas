@@ -1,15 +1,15 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
 import { OfertasService } from '../application/ofertas.service';
 import { ActualizarOfertaDto } from './dto/actualizar-oferta.dto';
 import { CrearOfertaDto } from './dto/crear-oferta.dto';
 
 /**
- * Requiere sesión real (feat/auth-mvp) salvo las lecturas, marcadas
- * `@Public()` explícitamente método por método — sin `@Roles(...)`
- * todavía: no hay una política de negocio definida para este dominio más
- * allá de "estar autenticado" (ver matriz de endpoints del informe).
+ * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
+ * antes las lecturas eran `@Public()` y exponían datos de clientes sin
+ * login; las pantallas que leen desde el servidor ahora reenvían la
+ * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
+ * negocio definida más allá de "estar autenticado".
  */
 @Controller('ofertas')
 export class OfertasController {
@@ -21,7 +21,6 @@ export class OfertasController {
   }
 
   @Get()
-  @Public()
   listar(
     @Query('propiedadId') propiedadId?: string,
     @Query('operacionCodigo') operacionCodigo?: string,
@@ -35,7 +34,6 @@ export class OfertasController {
   }
 
   @Get(':id')
-  @Public()
   obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.ofertas.obtener(id);
   }

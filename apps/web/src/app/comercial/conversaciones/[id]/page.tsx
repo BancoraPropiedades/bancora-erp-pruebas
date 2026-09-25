@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ApiError, apiGet } from '@/shared/lib/api/client';
+import { ApiError } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Conversacion, Mensaje } from '@/shared/lib/api/types';
 import { Card } from '@/shared/ui';
 import { MensajesThread } from './MensajesThread';
@@ -11,7 +12,7 @@ export default async function ConversacionDetailPage({ params }: { params: Promi
 
   let conversacion: Conversacion;
   try {
-    conversacion = await apiGet<Conversacion>(`/conversaciones/${id}`);
+    conversacion = await apiGetServidor<Conversacion>(`/conversaciones/${id}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
@@ -20,7 +21,7 @@ export default async function ConversacionDetailPage({ params }: { params: Promi
   // dejó de ser público (feat/auth-mvp, Fase 10) y la cookie `HttpOnly` de
   // sesión solo la adjunta el navegador — `MensajesThread` resuelve el
   // remitente de cada Mensaje del lado del cliente (`useUsuarios()`).
-  const mensajes = await apiGet<Mensaje[]>(`/conversaciones/${id}/mensajes`);
+  const mensajes = await apiGetServidor<Mensaje[]>(`/conversaciones/${id}/mensajes`);
 
   return (
     <div>

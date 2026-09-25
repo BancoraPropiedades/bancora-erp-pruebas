@@ -11,10 +11,9 @@ import { AuditService } from '@infrastructure/audit/audit.service';
  *
  * `obtener()` y `listarMensajes()` registran auditoría de lectura
  * (docs/02_DATABASE_DESIGN.md §29.5, `auditoria.accion = 'READ'` acotado a
- * Conversación/Mensaje) — pero solo cuando se conoce el actor (ver
- * `OptionalCurrentUserId`); mientras el endpoint siga `@Public()` no hay
- * forma honesta de atribuir una lectura anónima a un Usuario, así que en
- * ese caso se omite el registro en vez de inventar uno.
+ * Conversación/Mensaje) — siempre con el Usuario que leyó: desde
+ * 2026-09-24 los endpoints exigen sesión (antes eran `@Public()` y la
+ * lectura anónima no se podía atribuir).
  */
 @Injectable()
 export class ConversacionesService {
@@ -31,49 +30,47 @@ export class ConversacionesService {
     });
   }
 
-  async obtener(id: string, actorId?: string) {
+  async obtener(id: string, actorId: string) {
     const conversacion = await this.prisma.conversacion.findUnique({
       where: { id },
       include: { contacto: true, canal: true, _count: { select: { mensajes: true } } },
     });
     if (!conversacion) throw new NotFoundException(`Conversación ${id} no existe.`);
-    if (actorId) {
-      // entityType en minúscula porque `auditoria` restringe accion=READ a
-      // entidad_tipo IN ('conversacion','mensaje') (constraint agregada a
-      // mano en la migración, docs/02_DATABASE_DESIGN.md §29.5) — y el
-      // sufijo ".leido" es el que `AuditService.mapearAccion` reconoce
-      // como READ (no ".leida").
-      this.audit.record({
-        actorId,
-        actorType: 'user',
-        action: 'conversacion.leido',
-        entityType: 'conversacion',
-        entityId: id,
-        occurredAt: new Date(),
-      });
-    }
+    // entityType en minúscula porque `auditoria` restringe accion=READ a
+    // entidad_tipo IN ('conversacion','mensaje') (constraint agregada a
+    // mano en la migración, docs/02_DATABASE_DESIGN.md §29.5) — y el
+    // sufijo ".leido" es el que `AuditService.mapearAccion` reconoce
+    // como READ (no ".leida").
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'conversacion.leido',
+      entityType: 'conversacion',
+      entityId: id,
+      occurredAt: new Date(),
+    });
     return conversacion;
   }
 
-  async listarMensajes(conversacionId: string, actorId?: string) {
-    const conversacion = await this.prisma.conversacion.findUnique({ where: { id: conversacionId } });
+  async listarMensajes(conversacionId: string, actorId: string) {
+    const conversacion = await this.prisma.conversacion.findUnique({
+      where: { id: conversacionId },
+    });
     if (!conversacion) throw new NotFoundException(`Conversación ${conversacionId} no existe.`);
     const mensajes = await this.prisma.mensaje.findMany({
       where: { conversacionId },
       include: { tipoAdjunto: true },
       orderBy: { fechaHora: 'asc' },
     });
-    if (actorId) {
-      this.audit.record({
-        actorId,
-        actorType: 'user',
-        action: 'mensaje.leido',
-        entityType: 'conversacion',
-        entityId: conversacionId,
-        after: { cantidad: mensajes.length },
-        occurredAt: new Date(),
-      });
-    }
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'mensaje.leido',
+      entityType: 'conversacion',
+      entityId: conversacionId,
+      after: { cantidad: mensajes.length },
+      occurredAt: new Date(),
+    });
     return mensajes;
   }
 }

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { apiGet } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Contacto } from '@/shared/lib/api/types';
 import { Badge } from '@/shared/ui';
 import { NuevoContactoButton } from './NuevoContactoButton';
@@ -15,7 +15,7 @@ import styles from './contactos.module.css';
  */
 export default async function ContactosPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  const contactos = await apiGet<Contacto[]>(`/contactos${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  const contactos = await apiGetServidor<Contacto[]>(`/contactos${q ? `?q=${encodeURIComponent(q)}` : ''}`);
 
   return (
     <div>

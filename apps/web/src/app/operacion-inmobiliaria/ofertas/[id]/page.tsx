@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ApiError, apiGet } from '@/shared/lib/api/client';
+import { ApiError } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Consulta, Oferta } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatDia, formatMonto } from '@/shared/lib/format';
@@ -13,12 +14,12 @@ export default async function OfertaDetailPage({ params }: { params: Promise<{ i
 
   let oferta: Oferta;
   try {
-    oferta = await apiGet<Oferta>(`/ofertas/${id}`);
+    oferta = await apiGetServidor<Oferta>(`/ofertas/${id}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-  const consultas = await apiGet<Consulta[]>(`/consultas?ofertaId=${id}`);
+  const consultas = await apiGetServidor<Consulta[]>(`/consultas?ofertaId=${id}`);
 
   return (
     <div>

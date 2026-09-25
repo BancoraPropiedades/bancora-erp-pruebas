@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ApiError, apiGet } from '@/shared/lib/api/client';
+import { ApiError } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { AsignacionRol, Consulta, Contacto, Conversacion, Lead, Oferta } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatDia, formatFecha, formatFechaHora, formatMonto } from '@/shared/lib/format';
@@ -18,16 +19,16 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
 
   let contacto: Contacto;
   try {
-    contacto = await apiGet<Contacto>(`/contactos/${id}`);
+    contacto = await apiGetServidor<Contacto>(`/contactos/${id}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
   const [leads, consultas, conversaciones, roles] = await Promise.all([
-    apiGet<Lead[]>(`/leads?contactoId=${id}`),
-    apiGet<Consulta[]>(`/consultas?contactoId=${id}`),
-    apiGet<Conversacion[]>(`/conversaciones?contactoId=${id}`),
-    apiGet<AsignacionRol[]>(`/asignaciones-rol?contactoId=${id}`),
+    apiGetServidor<Lead[]>(`/leads?contactoId=${id}`),
+    apiGetServidor<Consulta[]>(`/consultas?contactoId=${id}`),
+    apiGetServidor<Conversacion[]>(`/conversaciones?contactoId=${id}`),
+    apiGetServidor<AsignacionRol[]>(`/asignaciones-rol?contactoId=${id}`),
   ]);
 
   // Bancora no modela "Ofertas de un Contacto" directo — la única relación

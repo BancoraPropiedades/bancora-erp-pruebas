@@ -42,6 +42,20 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
     await app.close();
   });
 
+  describe('Sin sesión no se lee nada (datos de clientes)', () => {
+    it.each([
+      '/api/contactos',
+      '/api/contactos/11111111-1111-4111-8111-111111111111',
+      '/api/leads',
+      '/api/consultas',
+      '/api/conversaciones?contactoId=11111111-1111-4111-8111-111111111111',
+      '/api/conversaciones/11111111-1111-4111-8111-111111111111/mensajes',
+      '/api/asignaciones-rol?contactoId=11111111-1111-4111-8111-111111111111',
+    ])('GET %s → 401', async (ruta) => {
+      expect((await anonimo(app).get(ruta)).status).toBe(401);
+    });
+  });
+
   describe('Contactos', () => {
     it('sin sesión no se puede dar de alta', async () => {
       const res = await anonimo(app)
@@ -113,14 +127,12 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
 
   describe('Leads', () => {
     it('alta de Lead para el Contacto, asignado a un agente', async () => {
-      const res = await agente
-        .post('/api/leads')
-        .send({
-          contactoId,
-          origenCodigo: 'whatsapp',
-          prioridadCodigo: 'alta',
-          agenteAsignadoId: agenteId,
-        });
+      const res = await agente.post('/api/leads').send({
+        contactoId,
+        origenCodigo: 'whatsapp',
+        prioridadCodigo: 'alta',
+        agenteAsignadoId: agenteId,
+      });
       expect(res.status).toBe(201);
       leadId = res.body.id;
 

@@ -37,6 +37,11 @@ function baseOptions(): CookieOptions {
     secure: process.env.NODE_ENV === 'production' || sameSite === 'none',
     sameSite,
     path: '/',
+    // Producción con web y API en subdominios (app.X / api.X): COOKIE_DOMAIN=.X
+    // hace que el servidor de la web también reciba la cookie y pueda
+    // reenviarla a la API al armar páginas (2026-09-24). Vacío = solo el host
+    // de la API (desarrollo: localhost comparte cookies entre puertos).
+    domain: process.env.COOKIE_DOMAIN || undefined,
   };
 }
 
@@ -56,9 +61,16 @@ export function refreshTokenCookieOptions(maxAgeMs: number): CookieOptions {
  */
 export function parseDurationMs(duracion: string): number {
   const match = /^(\d+)\s*(ms|s|m|h|d)$/.exec(duracion.trim());
-  if (!match) throw new Error(`Formato de duración inválido: "${duracion}" (esperado ej. "15m", "7d").`);
+  if (!match)
+    throw new Error(`Formato de duración inválido: "${duracion}" (esperado ej. "15m", "7d").`);
   const valor = Number(match[1]);
   const unidad = match[2] as 'ms' | 's' | 'm' | 'h' | 'd';
-  const factores: Record<'ms' | 's' | 'm' | 'h' | 'd', number> = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 };
+  const factores: Record<'ms' | 's' | 'm' | 'h' | 'd', number> = {
+    ms: 1,
+    s: 1_000,
+    m: 60_000,
+    h: 3_600_000,
+    d: 86_400_000,
+  };
   return valor * factores[unidad];
 }

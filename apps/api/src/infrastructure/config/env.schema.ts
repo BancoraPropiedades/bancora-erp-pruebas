@@ -73,7 +73,9 @@ export const envSchema = z.object({
   /** Base pública del frontend — a dónde rebota el navegador al terminar el flujo de Google. */
   WEB_URL: z.string().url().default('http://localhost:3000'),
   /** Clave para cifrar en reposo el refresh token de Google (ver SecretCipherService) — mismo criterio que los secrets de JWT. */
-  TOKEN_ENCRYPTION_KEY: z.string().min(32, 'TOKEN_ENCRYPTION_KEY debe tener al menos 32 caracteres'),
+  TOKEN_ENCRYPTION_KEY: z
+    .string()
+    .min(32, 'TOKEN_ENCRYPTION_KEY debe tener al menos 32 caracteres'),
 
   /**
    * Lista separada por comas de orígenes permitidos (ej.
@@ -101,6 +103,8 @@ export const envSchema = z.object({
    * Etapa 6 del roadmap de deploy, no algo para adivinar acá.
    */
   COOKIE_SAME_SITE: z.enum(['lax', 'none', 'strict']).default('lax'),
+  /** Dominio de las cookies de sesión (ej. ".bancorapropiedades.com.ar") — ver `cookies.const.ts`. Vacío en desarrollo. */
+  COOKIE_DOMAIN: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

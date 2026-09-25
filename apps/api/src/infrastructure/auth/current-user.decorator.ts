@@ -28,17 +28,3 @@ export const CurrentUserId = createParamDecorator(
     return request.user.sub;
   },
 );
-
-/**
- * Variante para lecturas que pueden auditarse (docs/02_DATABASE_DESIGN.md
- * §29.5): a diferencia de `@CurrentUserId()`, no asume que `request.user`
- * exista — en un endpoint todavía `@Public()` simplemente no hay actor
- * conocido, y la lectura no se audita (ver `ConversacionesService`), en
- * vez de bloquear la lectura o inventar un actor.
- */
-export const OptionalCurrentUserId = createParamDecorator(
-  (_data: unknown, ctx: ExecutionContext): string | undefined => {
-    const request = ctx.switchToHttp().getRequest<Request & { user?: AuthenticatedUser }>();
-    return request.user?.sub;
-  },
-);

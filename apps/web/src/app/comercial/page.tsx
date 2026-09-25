@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { apiGet } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Consulta, Contacto, Lead } from '@/shared/lib/api/types';
 import { formatDia, formatFecha } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
@@ -10,9 +10,9 @@ const ESTADOS_CERRADOS = new Set(['convertido', 'perdido']);
 
 export default async function ComercialPage() {
   const [leads, consultas, contactos] = await Promise.all([
-    apiGet<Lead[]>('/leads'),
-    apiGet<Consulta[]>('/consultas'),
-    apiGet<Contacto[]>('/contactos'),
+    apiGetServidor<Lead[]>('/leads'),
+    apiGetServidor<Consulta[]>('/consultas'),
+    apiGetServidor<Contacto[]>('/contactos'),
   ]);
 
   const leadsActivos = leads.filter((lead) => !ESTADOS_CERRADOS.has(lead.estado.codigo) && lead.estado.codigo !== 'pausado');

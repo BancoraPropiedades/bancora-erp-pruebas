@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import Link from 'next/link';
-import { apiGet } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Oferta } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatDia, formatMonto } from '@/shared/lib/format';
@@ -17,7 +17,7 @@ import styles from '../operacion-inmobiliaria.module.css';
 export default async function OfertasPage({ searchParams }: { searchParams: Promise<{ vigencia?: string }> }) {
   const { vigencia } = await searchParams;
   const soloVigentes = vigencia !== 'todas';
-  const ofertas = await apiGet<Oferta[]>(`/ofertas${soloVigentes ? '?soloVigentes=true' : ''}`);
+  const ofertas = await apiGetServidor<Oferta[]>(`/ofertas${soloVigentes ? '?soloVigentes=true' : ''}`);
 
   return (
     <div>

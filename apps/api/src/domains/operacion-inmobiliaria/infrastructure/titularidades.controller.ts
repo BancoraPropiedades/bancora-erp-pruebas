@@ -1,21 +1,20 @@
 import { Body, Controller, Get, Param, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
 import { TitularidadesService } from '../application/titularidades.service';
 import { CrearTitularidadDto } from './dto/crear-titularidad.dto';
 
 /**
- * Requiere sesión real (feat/auth-mvp) salvo la lectura, marcada
- * `@Public()` explícitamente — sin `@Roles(...)` todavía: no hay una
- * política de negocio definida para este dominio más allá de "estar
- * autenticado" (ver matriz de endpoints del informe).
+ * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
+ * antes las lecturas eran `@Public()` y exponían datos de clientes sin
+ * login; las pantallas que leen desde el servidor ahora reenvían la
+ * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
+ * negocio definida más allá de "estar autenticado".
  */
 @Controller('titularidades')
 export class TitularidadesController {
   constructor(private readonly titularidades: TitularidadesService) {}
 
   @Get()
-  @Public()
   listarPorPropiedad(
     @Query('propiedadId') propiedadId: string,
     @Query('vigentes') vigentes?: string,

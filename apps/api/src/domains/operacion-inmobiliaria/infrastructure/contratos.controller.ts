@@ -1,16 +1,16 @@
 import { Body, Controller, Get, Param, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
 import { AlquileresService } from '../application/alquileres.service';
 import { ContratosService } from '../application/contratos.service';
 import { ActivarAlquilerDto } from './dto/activar-alquiler.dto';
 import { CrearContratoDto } from './dto/crear-contrato.dto';
 
 /**
- * Requiere sesión real (feat/auth-mvp) salvo las lecturas, marcadas
- * `@Public()` explícitamente método por método — sin `@Roles(...)`
- * todavía: no hay una política de negocio definida para este dominio más
- * allá de "estar autenticado" (ver matriz de endpoints del informe).
+ * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
+ * antes las lecturas eran `@Public()` y exponían datos de clientes sin
+ * login; las pantallas que leen desde el servidor ahora reenvían la
+ * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
+ * negocio definida más allá de "estar autenticado".
  */
 @Controller('contratos')
 export class ContratosController {
@@ -20,13 +20,11 @@ export class ContratosController {
   ) {}
 
   @Get()
-  @Public()
   listarPorPropiedad(@Query('propiedadId') propiedadId: string) {
     return this.contratos.listarPorPropiedad(propiedadId);
   }
 
   @Get(':id')
-  @Public()
   obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.contratos.obtener(id);
   }
@@ -37,7 +35,6 @@ export class ContratosController {
   }
 
   @Get(':id/alquiler')
-  @Public()
   obtenerAlquiler(@Param('id', ParseUUIDPipe) id: string) {
     return this.alquileres.obtenerPorContrato(id);
   }

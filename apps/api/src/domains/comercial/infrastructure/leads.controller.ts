@@ -1,6 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
 import { LeadsService } from '../application/leads.service';
 import { ActualizarLeadDto } from './dto/actualizar-lead.dto';
 import { AsignarAgenteLeadDto } from './dto/asignar-agente-lead.dto';
@@ -8,10 +7,11 @@ import { CambiarEstadoLeadDto } from './dto/cambiar-estado-lead.dto';
 import { CrearLeadDto } from './dto/crear-lead.dto';
 
 /**
- * Requiere sesión real (feat/auth-mvp) salvo las lecturas, marcadas
- * `@Public()` explícitamente método por método — sin `@Roles(...)`
- * todavía: no hay una política de negocio definida para este dominio más
- * allá de "estar autenticado" (ver matriz de endpoints del informe).
+ * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
+ * antes las lecturas eran `@Public()` y exponían datos de clientes sin
+ * login; las pantallas que leen desde el servidor ahora reenvían la
+ * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
+ * negocio definida más allá de "estar autenticado".
  *
  * `agenteAsignadoId` (ver `asignarAgente`) es un dato de negocio — quién
  * es responsable del Lead — completamente independiente de `actorId`
@@ -27,7 +27,6 @@ export class LeadsController {
   }
 
   @Get()
-  @Public()
   listar(
     @Query('contactoId') contactoId?: string,
     @Query('estadoCodigo') estadoCodigo?: string,
@@ -37,7 +36,6 @@ export class LeadsController {
   }
 
   @Get(':id')
-  @Public()
   obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.leads.obtener(id);
   }

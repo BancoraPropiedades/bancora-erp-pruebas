@@ -44,6 +44,17 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
     await app.close();
   });
 
+  describe('Sin sesión no se lee nada', () => {
+    it.each([
+      '/api/propiedades',
+      '/api/ofertas',
+      '/api/contratos?propiedadId=11111111-1111-4111-8111-111111111111',
+      '/api/titularidades?propiedadId=11111111-1111-4111-8111-111111111111',
+    ])('GET %s → 401', async (ruta) => {
+      expect((await anonimo(app).get(ruta)).status).toBe(401);
+    });
+  });
+
   describe('Propiedades', () => {
     it('listado con tipo de propiedad', async () => {
       const res = await agente.get('/api/propiedades');

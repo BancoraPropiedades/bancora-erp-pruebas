@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { apiGet } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Propiedad } from '@/shared/lib/api/types';
 import { BuildingIcon } from '@/shared/lib/icons';
 import { Badge, EmptyState } from '@/shared/ui';
@@ -14,7 +14,7 @@ import styles from '../operacion-inmobiliaria.module.css';
  */
 export default async function PropiedadesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
-  const propiedades = await apiGet<Propiedad[]>(`/propiedades${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  const propiedades = await apiGetServidor<Propiedad[]>(`/propiedades${q ? `?q=${encodeURIComponent(q)}` : ''}`);
 
   return (
     <div>
