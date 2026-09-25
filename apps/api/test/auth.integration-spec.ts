@@ -58,7 +58,9 @@ describe('Auth MVP — login, roles, identidad, cookies (integración HTTP real)
 
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
     app.setGlobalPrefix('api');
     await app.init();
 
@@ -68,7 +70,9 @@ describe('Auth MVP — login, roles, identidad, cookies (integración HTTP real)
     const admin = await prisma.usuario.findFirst({ where: { rolAcceso: 'administrador' } });
     const agente = await prisma.usuario.findFirst({ where: { rolAcceso: 'agente' } });
     if (!admin || !agente) {
-      throw new Error('El seed no corrió — hacen falta Usuarios "administrador" y "agente" (pnpm db:seed).');
+      throw new Error(
+        'El seed no corrió — hacen falta Usuarios "administrador" y "agente" (pnpm db:seed).',
+      );
     }
     adminEmail = admin.email;
     agenteEmail = agente.email;
@@ -97,7 +101,11 @@ describe('Auth MVP — login, roles, identidad, cookies (integración HTTP real)
     return request.agent(app.getHttpServer());
   }
 
-  async function login(agente: ReturnType<typeof nuevoAgente>, email: string, password = PASSWORD_DEV) {
+  async function login(
+    agente: ReturnType<typeof nuevoAgente>,
+    email: string,
+    password = PASSWORD_DEV,
+  ) {
     return agente.post('/api/auth/login').send({ email, password });
   }
 
@@ -234,7 +242,9 @@ describe('Auth MVP — login, roles, identidad, cookies (integración HTTP real)
       // El body de refresh tampoco expone el token — mismo criterio que login.
       expect(refresh.body.accessToken).toBeUndefined();
       const setCookie = [refresh.headers['set-cookie']].flat().filter(Boolean) as string[];
-      expect(setCookie.some((c) => c.startsWith(`${ACCESS_TOKEN_COOKIE}=`) && /HttpOnly/i.test(c))).toBe(true);
+      expect(
+        setCookie.some((c) => c.startsWith(`${ACCESS_TOKEN_COOKIE}=`) && /HttpOnly/i.test(c)),
+      ).toBe(true);
 
       // El agent ya tiene la cookie nueva — confirmamos que sirve para una llamada protegida.
       const res = await agente.get('/api/financiero/carteras');

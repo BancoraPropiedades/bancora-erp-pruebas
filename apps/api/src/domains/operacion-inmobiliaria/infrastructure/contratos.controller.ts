@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { AlquileresService } from '../application/alquileres.service';
@@ -27,7 +27,7 @@ export class ContratosController {
 
   @Get(':id')
   @Public()
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.contratos.obtener(id);
   }
 
@@ -38,12 +38,16 @@ export class ContratosController {
 
   @Get(':id/alquiler')
   @Public()
-  obtenerAlquiler(@Param('id') id: string) {
+  obtenerAlquiler(@Param('id', ParseUUIDPipe) id: string) {
     return this.alquileres.obtenerPorContrato(id);
   }
 
   @Post(':id/alquiler')
-  activarAlquiler(@Param('id') id: string, @Body() dto: ActivarAlquilerDto, @CurrentUserId() actorId: string) {
+  activarAlquiler(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActivarAlquilerDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.alquileres.activar(id, dto, actorId);
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, ParseUUIDPipe } from '@nestjs/common';
 import { OptionalCurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { ConversacionesService } from '../application/conversaciones.service';
@@ -28,12 +28,15 @@ export class ConversacionesController {
   }
 
   @Get(':id')
-  obtener(@Param('id') id: string, @OptionalCurrentUserId() actorId?: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string, @OptionalCurrentUserId() actorId?: string) {
     return this.conversaciones.obtener(id, actorId);
   }
 
   @Get(':id/mensajes')
-  listarMensajes(@Param('id') id: string, @OptionalCurrentUserId() actorId?: string) {
+  listarMensajes(
+    @Param('id', ParseUUIDPipe) id: string,
+    @OptionalCurrentUserId() actorId?: string,
+  ) {
     return this.conversaciones.listarMensajes(id, actorId);
   }
 }

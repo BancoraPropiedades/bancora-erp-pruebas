@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { AsignacionesRolService } from '../application/asignaciones-rol.service';
@@ -26,7 +26,7 @@ export class AsignacionesRolController {
   }
 
   @Post(':id/cerrar')
-  cerrar(@Param('id') id: string, @CurrentUserId() actorId: string) {
+  cerrar(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.asignaciones.cerrar(id, actorId);
   }
 }

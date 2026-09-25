@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { LeadsService } from '../application/leads.service';
@@ -38,22 +38,34 @@ export class LeadsController {
 
   @Get(':id')
   @Public()
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.leads.obtener(id);
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarLeadDto, @CurrentUserId() actorId: string) {
+  actualizar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarLeadDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.leads.actualizar(id, dto, actorId);
   }
 
   @Patch(':id/estado')
-  cambiarEstado(@Param('id') id: string, @Body() dto: CambiarEstadoLeadDto, @CurrentUserId() actorId: string) {
+  cambiarEstado(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CambiarEstadoLeadDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.leads.cambiarEstado(id, dto, actorId);
   }
 
   @Patch(':id/agente')
-  asignarAgente(@Param('id') id: string, @Body() dto: AsignarAgenteLeadDto, @CurrentUserId() actorId: string) {
+  asignarAgente(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AsignarAgenteLeadDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.leads.asignarAgente(id, dto, actorId);
   }
 }

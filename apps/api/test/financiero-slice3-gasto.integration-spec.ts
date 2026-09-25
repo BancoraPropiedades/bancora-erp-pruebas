@@ -33,11 +33,13 @@ describe('Financiero Slice 3 — Gasto (integración real)', () => {
     gastos = moduleRef.get(GastosService);
 
     const unUsuario = await prisma.usuario.findFirst();
-    if (!unUsuario) throw new Error('El seed no corrió — no hay ningún Usuario para usar como actor.');
+    if (!unUsuario)
+      throw new Error('El seed no corrió — no hay ningún Usuario para usar como actor.');
     actorId = unUsuario.id;
 
     const unaPropiedad = await prisma.propiedad.findFirst();
-    if (!unaPropiedad) throw new Error('No hay ninguna Propiedad sembrada — este test necesita al menos una.');
+    if (!unaPropiedad)
+      throw new Error('No hay ninguna Propiedad sembrada — este test necesita al menos una.');
     propiedadId = unaPropiedad.id;
   });
 
@@ -47,17 +49,27 @@ describe('Financiero Slice 3 — Gasto (integración real)', () => {
         where: { movimientos: { some: { carteraOrigenId: { in: carterasCreadasIds } } } },
       });
       await prisma.movimientoFinanciero.deleteMany({
-        where: { OR: [{ carteraOrigenId: { in: carterasCreadasIds } }, { carteraDestinoId: { in: carterasCreadasIds } }] },
+        where: {
+          OR: [
+            { carteraOrigenId: { in: carterasCreadasIds } },
+            { carteraDestinoId: { in: carterasCreadasIds } },
+          ],
+        },
       });
       await prisma.cartera.deleteMany({ where: { id: { in: carterasCreadasIds } } });
     }
     // Gastos sin Movimiento (pagador != BANCORA) no quedan atados a ninguna Cartera de test — se limpian por propiedadId + responsableId de este test run.
-    await prisma.gasto.deleteMany({ where: { propiedadId, responsableId: actorId, movimientos: { none: {} } } });
+    await prisma.gasto.deleteMany({
+      where: { propiedadId, responsableId: actorId, movimientos: { none: {} } },
+    });
     await prisma.$disconnect();
   });
 
   async function nuevaCartera(nombre: string) {
-    const cartera = await carteras.crear({ ambito: AmbitoCartera.EMPRESARIAL, tipoCodigo: 'caja', monedaCodigo: 'ARS', nombre }, actorId);
+    const cartera = await carteras.crear(
+      { ambito: AmbitoCartera.EMPRESARIAL, tipoCodigo: 'caja', monedaCodigo: 'ARS', nombre },
+      actorId,
+    );
     carterasCreadasIds.push(cartera.id);
     return cartera;
   }
@@ -69,7 +81,11 @@ describe('Financiero Slice 3 — Gasto (integración real)', () => {
       data: {
         tipo: 'INGRESO',
         importe: 100000,
-        monedaId: (await prisma.catalogoValor.findFirstOrThrow({ where: { codigo: 'ARS', catalogoTipo: { codigo: 'moneda' } } })).id,
+        monedaId: (
+          await prisma.catalogoValor.findFirstOrThrow({
+            where: { codigo: 'ARS', catalogoTipo: { codigo: 'moneda' } },
+          })
+        ).id,
         fecha: new Date('2026-09-08'),
         carteraDestinoId: cartera.id,
         responsableId: actorId,
@@ -92,8 +108,8 @@ describe('Financiero Slice 3 — Gasto (integración real)', () => {
     );
 
     expect(gasto.movimientos).toHaveLength(1);
-    expect(gasto.movimientos[0].tipo).toBe('EGRESO');
-    expect(gasto.movimientos[0].gastoId).toBe(gasto.id);
+    expect(gasto.movimientos[0]!.tipo).toBe('EGRESO');
+    expect(gasto.movimientos[0]!.gastoId).toBe(gasto.id);
 
     const saldo = await carteras.calcularSaldo(cartera.id);
     expect(saldo.toString()).toBe('70000');
@@ -119,7 +135,14 @@ describe('Financiero Slice 3 — Gasto (integración real)', () => {
   it('rechaza pagador=BANCORA sin carteraOrigenId', async () => {
     await expect(
       gastos.crear(
-        { propiedadId, fecha: '2026-09-08', importe: 100, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 100, pagador: PagadorGasto.BANCORA },
+        {
+          propiedadId,
+          fecha: '2026-09-08',
+          importe: 100,
+          monedaCodigo: 'ARS',
+          porcentajeResponsablePropietario: 100,
+          pagador: PagadorGasto.BANCORA,
+        },
         actorId,
       ),
     ).rejects.toThrow(BadRequestException);
@@ -145,19 +168,47 @@ describe('Financiero Slice 3 — Gasto (integración real)', () => {
 
   it('corregir preserva el Gasto original intacto y crea uno nuevo vinculado por ajustaGastoId', async () => {
     const cartera = await nuevaCartera('Test Slice3 — corrección de gasto');
-    const monedaArsId = (await prisma.catalogoValor.findFirstOrThrow({ where: { codigo: 'ARS', catalogoTipo: { codigo: 'moneda' } } })).id;
+    const monedaArsId = (
+      await prisma.catalogoValor.findFirstOrThrow({
+        where: { codigo: 'ARS', catalogoTipo: { codigo: 'moneda' } },
+      })
+    ).id;
     await prisma.movimientoFinanciero.create({
-      data: { tipo: 'INGRESO', importe: 10000, monedaId: monedaArsId, fecha: new Date('2026-09-08'), carteraDestinoId: cartera.id, responsableId: actorId, createdBy: actorId },
+      data: {
+        tipo: 'INGRESO',
+        importe: 10000,
+        monedaId: monedaArsId,
+        fecha: new Date('2026-09-08'),
+        carteraDestinoId: cartera.id,
+        responsableId: actorId,
+        createdBy: actorId,
+      },
     });
 
     const original = await gastos.crear(
-      { propiedadId, fecha: '2026-09-08', importe: 5000, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 100, pagador: PagadorGasto.BANCORA, carteraOrigenId: cartera.id },
+      {
+        propiedadId,
+        fecha: '2026-09-08',
+        importe: 5000,
+        monedaCodigo: 'ARS',
+        porcentajeResponsablePropietario: 100,
+        pagador: PagadorGasto.BANCORA,
+        carteraOrigenId: cartera.id,
+      },
       actorId,
     );
 
     const correctivo = await gastos.corregir(
       original.id,
-      { fecha: '2026-09-08', importe: 500, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 100, pagador: PagadorGasto.BANCORA, carteraOrigenId: cartera.id, motivo: 'Faltaba un adicional' },
+      {
+        fecha: '2026-09-08',
+        importe: 500,
+        monedaCodigo: 'ARS',
+        porcentajeResponsablePropietario: 100,
+        pagador: PagadorGasto.BANCORA,
+        carteraOrigenId: cartera.id,
+        motivo: 'Faltaba un adicional',
+      },
       actorId,
     );
 

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { ContactosService } from '../application/contactos.service';
@@ -23,7 +23,7 @@ export class ContactosController {
 
   @Get(':id')
   @Public()
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.contactos.obtener(id);
   }
 
@@ -33,12 +33,16 @@ export class ContactosController {
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarContactoDto, @CurrentUserId() actorId: string) {
+  actualizar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarContactoDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.contactos.actualizar(id, dto, actorId);
   }
 
   @Post(':id/resumen-ia')
-  generarResumenIa(@Param('id') id: string, @CurrentUserId() actorId: string) {
+  generarResumenIa(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.contactos.generarResumenIa(id, actorId);
   }
 }

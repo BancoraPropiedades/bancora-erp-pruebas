@@ -30,7 +30,12 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppConfigModule, LoggingModule, PrismaModule, AuditModule],
-      providers: [CatalogosService, CarterasService, MovimientosFinancierosService, CobranzasService],
+      providers: [
+        CatalogosService,
+        CarterasService,
+        MovimientosFinancierosService,
+        CobranzasService,
+      ],
     }).compile();
 
     prisma = moduleRef.get(PrismaService);
@@ -39,12 +44,15 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
     cobranzas = moduleRef.get(CobranzasService);
 
     const unUsuario = await prisma.usuario.findFirst();
-    if (!unUsuario) throw new Error('El seed no corrió — no hay ningún Usuario para usar como actor.');
+    if (!unUsuario)
+      throw new Error('El seed no corrió — no hay ningún Usuario para usar como actor.');
     actorId = unUsuario.id;
 
     const unAlquiler = await prisma.alquiler.findFirst();
     if (!unAlquiler) {
-      throw new Error('No hay ningún Alquiler sembrado — este test necesita al menos uno (ver el vertical slice Contrato/Alquiler).');
+      throw new Error(
+        'No hay ningún Alquiler sembrado — este test necesita al menos uno (ver el vertical slice Contrato/Alquiler).',
+      );
     }
     alquilerId = unAlquiler.id;
   });
@@ -56,14 +64,19 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
       await prisma.cobranza.deleteMany({
         where: { movimientos: { some: { carteraDestinoId: { in: carterasCreadasIds } } } },
       });
-      await prisma.movimientoFinanciero.deleteMany({ where: { carteraDestinoId: { in: carterasCreadasIds } } });
+      await prisma.movimientoFinanciero.deleteMany({
+        where: { carteraDestinoId: { in: carterasCreadasIds } },
+      });
       await prisma.cartera.deleteMany({ where: { id: { in: carterasCreadasIds } } });
     }
     await prisma.$disconnect();
   });
 
   async function nuevaCartera(nombre: string) {
-    const cartera = await carteras.crear({ ambito: AmbitoCartera.EMPRESARIAL, tipoCodigo: 'caja', monedaCodigo: 'ARS', nombre }, actorId);
+    const cartera = await carteras.crear(
+      { ambito: AmbitoCartera.EMPRESARIAL, tipoCodigo: 'caja', monedaCodigo: 'ARS', nombre },
+      actorId,
+    );
     carterasCreadasIds.push(cartera.id);
     return cartera;
   }
@@ -86,8 +99,8 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
     );
 
     expect(cobranza.movimientos).toHaveLength(1);
-    expect(cobranza.movimientos[0].cobranzaId).toBe(cobranza.id);
-    expect(cobranza.movimientos[0].tipo).toBe('INGRESO');
+    expect(cobranza.movimientos[0]!.cobranzaId).toBe(cobranza.id);
+    expect(cobranza.movimientos[0]!.tipo).toBe('INGRESO');
     // periodoDevengado (septiembre) distinto de fechaCobro (octubre) — sección H.
     expect(cobranza.periodoDevengado.toISOString()).toBe('2026-09-01T00:00:00.000Z');
     expect(cobranza.fechaCobro.toISOString()).toBe('2026-10-05T00:00:00.000Z');
@@ -101,7 +114,15 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
 
     await expect(
       cobranzas.crear(
-        { carteraDestinoId: cartera.id, importe: 100, monedaCodigo: 'ARS', fechaCobro: '2026-09-07', periodoDevengado: '2026-09-01', conceptoCodigo: 'canon', metodoPagoCodigo: 'efectivo' },
+        {
+          carteraDestinoId: cartera.id,
+          importe: 100,
+          monedaCodigo: 'ARS',
+          fechaCobro: '2026-09-07',
+          periodoDevengado: '2026-09-01',
+          conceptoCodigo: 'canon',
+          metodoPagoCodigo: 'efectivo',
+        },
         actorId,
       ),
     ).rejects.toThrow(BadRequestException);
@@ -149,13 +170,31 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
   it('corregir preserva la Cobranza original intacta y crea una nueva vinculada por ajustaCobranzaId', async () => {
     const cartera = await nuevaCartera('Test Slice2 — corrección');
     const original = await cobranzas.crear(
-      { alquilerId, carteraDestinoId: cartera.id, importe: 300, monedaCodigo: 'ARS', fechaCobro: '2026-09-07', periodoDevengado: '2026-09-01', conceptoCodigo: 'canon', metodoPagoCodigo: 'efectivo' },
+      {
+        alquilerId,
+        carteraDestinoId: cartera.id,
+        importe: 300,
+        monedaCodigo: 'ARS',
+        fechaCobro: '2026-09-07',
+        periodoDevengado: '2026-09-01',
+        conceptoCodigo: 'canon',
+        metodoPagoCodigo: 'efectivo',
+      },
       actorId,
     );
 
     const correctiva = await cobranzas.corregir(
       original.id,
-      { carteraDestinoId: cartera.id, importe: 50, monedaCodigo: 'ARS', fechaCobro: '2026-09-08', periodoDevengado: '2026-09-01', conceptoCodigo: 'canon', metodoPagoCodigo: 'efectivo', motivo: 'Faltaba un reintegro' },
+      {
+        carteraDestinoId: cartera.id,
+        importe: 50,
+        monedaCodigo: 'ARS',
+        fechaCobro: '2026-09-08',
+        periodoDevengado: '2026-09-01',
+        conceptoCodigo: 'canon',
+        metodoPagoCodigo: 'efectivo',
+        motivo: 'Faltaba un reintegro',
+      },
       actorId,
     );
 

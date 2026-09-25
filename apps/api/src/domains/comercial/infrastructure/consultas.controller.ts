@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { ConsultasService } from '../application/consultas.service';
@@ -42,27 +42,43 @@ export class ConsultasController {
 
   @Get(':id')
   @Public()
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.consultas.obtener(id);
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarConsultaDto, @CurrentUserId() actorId: string) {
+  actualizar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarConsultaDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.consultas.actualizar(id, dto, actorId);
   }
 
   @Patch(':id/proveniencia')
-  confirmarCampo(@Param('id') id: string, @Body() dto: ConfirmarCampoConsultaDto, @CurrentUserId() actorId: string) {
+  confirmarCampo(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmarCampoConsultaDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.consultas.confirmarCampo(id, dto.campo, actorId);
   }
 
   @Patch(':id/lead')
-  vincularLead(@Param('id') id: string, @Body() dto: VincularLeadConsultaDto, @CurrentUserId() actorId: string) {
+  vincularLead(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VincularLeadConsultaDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.consultas.vincularLead(id, dto.leadId, actorId);
   }
 
   @Patch(':id/oferta')
-  vincularOferta(@Param('id') id: string, @Body() dto: VincularOfertaConsultaDto, @CurrentUserId() actorId: string) {
+  vincularOferta(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VincularOfertaConsultaDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.consultas.vincularOferta(id, dto.ofertaId, actorId);
   }
 }

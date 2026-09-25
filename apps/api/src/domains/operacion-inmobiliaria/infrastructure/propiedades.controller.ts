@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, ParseUUIDPipe } from '@nestjs/common';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { PropiedadesService } from '../application/propiedades.service';
 
@@ -20,7 +20,7 @@ export class PropiedadesController {
 
   @Get(':id')
   @Public()
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.propiedades.obtener(id);
   }
 }

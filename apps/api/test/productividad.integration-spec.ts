@@ -1,0 +1,246 @@
+import type { INestApplication } from '@nestjs/common';
+import { GoogleCalendarConexionesService } from '@domains/plataforma/application/google-calendar-conexiones.service';
+import { ProductividadModule } from '@domains/productividad/productividad.module';
+import { GoogleCalendarApiService } from '@infrastructure/google-calendar/google-calendar-api.service';
+import type { PrismaService } from '@infrastructure/persistence/prisma.service';
+import { anonimo, crearAppHttp, type Navegador, sesion, usuariosSeed } from './helpers/app-http';
+
+/**
+ * Etapa 4 (2026-09-24) — Tareas y Agenda por HTTP real: permisos por rol
+ * (solo el administrador crea/edita/cancela; el agente avanza sus Tareas),
+ * ciclo de estados, vencimientos, y el ciclo de un Evento de Agenda con
+ * reprogramación. Google Calendar se reemplaza por un doble que nunca
+ * sale a la red — pero registra a quién se intentó sincronizar, para
+ * verificar que el sync se dispara con el agente correcto.
+ */
+describe('Productividad — Tareas y Agenda (integración HTTP real)', () => {
+  const RUN = `TEST-PROD-${Date.now()}`;
+  const sincronizacionesPedidas: string[] = [];
+
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let admin: Navegador;
+  let agente: Navegador;
+  let agenteId: string;
+  let otroAgenteId: string;
+
+  beforeAll(async () => {
+    ({ app, prisma } = await crearAppHttp(
+      [ProductividadModule],
+      [
+        {
+          provide: GoogleCalendarConexionesService,
+          useValue: {
+            // `null` = "el usuario no conectó Google": el sync se corta ahí, sin red.
+            obtenerAccessTokenValido: async (usuarioId: string) => {
+              sincronizacionesPedidas.push(usuarioId);
+              return null;
+            },
+            obtenerEstado: async () => ({ conectado: false, googleEmail: null }),
+          },
+        },
+        { provide: GoogleCalendarApiService, useValue: { estaConfigurado: () => false } },
+      ],
+    ));
+    const usuarios = await usuariosSeed(prisma);
+    agenteId = usuarios.agente.id;
+    otroAgenteId = usuarios.otroAgente.id;
+    admin = await sesion(app, usuarios.admin.email);
+    agente = await sesion(app, usuarios.agente.email);
+  }, 30_000);
+
+  afterAll(async () => {
+    await prisma.tarea.deleteMany({ where: { titulo: { startsWith: RUN } } });
+    await prisma.eventoAgenda.deleteMany({ where: { titulo: { startsWith: RUN } } });
+    await prisma.$disconnect();
+    await app.close();
+  });
+
+  async function nuevaTarea(asignadoAId: string, extra: Record<string, unknown> = {}) {
+    const res = await admin
+      .post('/api/tareas')
+      .send({ titulo: `${RUN} tarea`, asignadoAId, ...extra });
+    expect(res.status).toBe(201);
+    return res.body as { id: string; estado: string; fechaVencimiento: string | null };
+  }
+
+  describe('Tareas — permisos', () => {
+    it('sin sesión no se ven las Tareas', async () => {
+      expect((await anonimo(app).get('/api/tareas')).status).toBe(401);
+    });
+
+    it('un agente no puede crear ni editar Tareas', async () => {
+      const crear = await agente
+        .post('/api/tareas')
+        .send({ titulo: `${RUN} propia`, asignadoAId: agenteId });
+      expect(crear.status).toBe(403);
+
+      const tarea = await nuevaTarea(agenteId);
+      const editar = await agente
+        .patch(`/api/tareas/${tarea.id}`)
+        .send({ titulo: `${RUN} cambiada` });
+      expect(editar.status).toBe(403);
+    });
+
+    it('el agente asignado inicia y completa su Tarea, pero no puede cancelarla', async () => {
+      const tarea = await nuevaTarea(agenteId);
+
+      const cancelar = await agente
+        .patch(`/api/tareas/${tarea.id}/estado`)
+        .send({ estado: 'CANCELADA' });
+      expect(cancelar.status).toBe(403);
+
+      expect(
+        (await agente.patch(`/api/tareas/${tarea.id}/estado`).send({ estado: 'EN_PROGRESO' }))
+          .status,
+      ).toBe(200);
+      const completar = await agente
+        .patch(`/api/tareas/${tarea.id}/estado`)
+        .send({ estado: 'COMPLETADA' });
+      expect(completar.status).toBe(200);
+      expect(completar.body.completadaAt).not.toBeNull();
+    });
+
+    it('un agente no puede tocar la Tarea de otro', async () => {
+      const ajena = await nuevaTarea(otroAgenteId);
+      const res = await agente
+        .patch(`/api/tareas/${ajena.id}/estado`)
+        .send({ estado: 'COMPLETADA' });
+      expect(res.status).toBe(403);
+    });
+
+    it('el administrador cancela y reasigna cualquier Tarea', async () => {
+      const tarea = await nuevaTarea(agenteId);
+      expect(
+        (await admin.patch(`/api/tareas/${tarea.id}`).send({ asignadoAId: otroAgenteId })).status,
+      ).toBe(200);
+      expect(
+        (await admin.patch(`/api/tareas/${tarea.id}/estado`).send({ estado: 'CANCELADA' })).status,
+      ).toBe(200);
+    });
+  });
+
+  describe('Tareas — estados, vencimiento y validaciones', () => {
+    it('se puede completar directo desde Pendiente; una vez cerrada no se reabre', async () => {
+      const tarea = await nuevaTarea(agenteId);
+      expect(
+        (await agente.patch(`/api/tareas/${tarea.id}/estado`).send({ estado: 'COMPLETADA' }))
+          .status,
+      ).toBe(200);
+      const reabrir = await admin
+        .patch(`/api/tareas/${tarea.id}/estado`)
+        .send({ estado: 'PENDIENTE' });
+      expect(reabrir.status).toBe(400);
+    });
+
+    it('el vencimiento se guarda como fecha exacta y se puede quitar', async () => {
+      const tarea = await nuevaTarea(agenteId, { fechaVencimiento: '2026-09-30' });
+      expect(tarea.fechaVencimiento?.slice(0, 10)).toBe('2026-09-30');
+
+      const sinFecha = await admin
+        .patch(`/api/tareas/${tarea.id}`)
+        .send({ fechaVencimiento: null });
+      expect(sinFecha.status).toBe(200);
+      expect(sinFecha.body.fechaVencimiento).toBeNull();
+    });
+
+    it('una Tarea con vencimiento intenta sincronizar con el calendario del agente asignado', async () => {
+      sincronizacionesPedidas.length = 0;
+      await nuevaTarea(otroAgenteId, { fechaVencimiento: '2026-10-05' });
+      expect(sincronizacionesPedidas).toContain(otroAgenteId);
+    });
+
+    it('filtra por agente y estado', async () => {
+      const tarea = await nuevaTarea(otroAgenteId);
+      const res = await agente
+        .get('/api/tareas')
+        .query({ asignadoAId: otroAgenteId, estado: 'PENDIENTE' });
+      expect(res.status).toBe(200);
+      expect(res.body.map((t: { id: string }) => t.id)).toContain(tarea.id);
+      expect(
+        res.body.every(
+          (t: { asignadoAId: string; estado: string }) =>
+            t.asignadoAId === otroAgenteId && t.estado === 'PENDIENTE',
+        ),
+      ).toBe(true);
+    });
+
+    it('responde 400/404 legibles en vez de 500', async () => {
+      const usuarioInexistente = await admin
+        .post('/api/tareas')
+        .send({ titulo: `${RUN} x`, asignadoAId: '11111111-1111-4111-8111-111111111111' });
+      expect(usuarioInexistente.status).toBe(400);
+      expect((await admin.get('/api/tareas/no-es-un-id')).status).toBe(400);
+      expect((await admin.get('/api/tareas').query({ estado: 'INVENTADO' })).status).toBe(400);
+      expect((await admin.get('/api/tareas/11111111-1111-4111-8111-111111111111')).status).toBe(
+        404,
+      );
+    });
+  });
+
+  describe('Agenda de eventos', () => {
+    let eventoId: string;
+
+    it('alta de una visita para un agente', async () => {
+      const res = await agente.post('/api/eventos-agenda').send({
+        tipoEventoCodigo: 'visita',
+        titulo: `${RUN} visita`,
+        fechaHora: '2026-09-30T10:00:00-03:00',
+        duracionMinutos: 60,
+        agenteAsignadoId: agenteId,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.estado).toBe('CONFIRMADO');
+      eventoId = res.body.id;
+    });
+
+    it('aparece en la agenda personal del agente dentro del rango de fechas', async () => {
+      const res = await agente
+        .get('/api/eventos-agenda')
+        .query({
+          agenteAsignadoId: agenteId,
+          desde: '2026-09-30T00:00:00-03:00',
+          hasta: '2026-09-30T23:59:59-03:00',
+        });
+      expect(res.body.map((e: { id: string }) => e.id)).toContain(eventoId);
+    });
+
+    it('reprogramar deja el original como REPROGRAMADO y crea uno nuevo vigente', async () => {
+      const res = await agente
+        .post(`/api/eventos-agenda/${eventoId}/reprogramar`)
+        .send({ nuevaFechaHora: '2026-10-01T11:00:00-03:00' });
+      expect(res.status).toBe(201);
+      expect(res.body.id).not.toBe(eventoId);
+      expect(res.body.estado).toBe('CONFIRMADO');
+      expect(new Date(res.body.fechaHora).toISOString()).toBe('2026-10-01T14:00:00.000Z');
+
+      const original = await agente.get(`/api/eventos-agenda/${eventoId}`);
+      expect(original.body.estado).toBe('REPROGRAMADO');
+      eventoId = res.body.id;
+    });
+
+    it('marcarlo realizado lo cierra: no vuelve a confirmado', async () => {
+      const realizado = await agente
+        .patch(`/api/eventos-agenda/${eventoId}/estado`)
+        .send({ estado: 'REALIZADO', resultadoNotas: 'Le gustó, pide segunda visita' });
+      expect(realizado.status).toBe(200);
+      expect(realizado.body.resultadoNotas).toBe('Le gustó, pide segunda visita');
+
+      const volver = await agente
+        .patch(`/api/eventos-agenda/${eventoId}/estado`)
+        .send({ estado: 'CONFIRMADO' });
+      expect(volver.status).toBe(400);
+    });
+
+    it('un tipo de evento inexistente se rechaza (no 500)', async () => {
+      const res = await agente.post('/api/eventos-agenda').send({
+        tipoEventoCodigo: 'inventado',
+        titulo: `${RUN} x`,
+        fechaHora: '2026-09-30T10:00:00-03:00',
+        agenteAsignadoId: agenteId,
+      });
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.status).toBeLessThan(500);
+    });
+  });
+});

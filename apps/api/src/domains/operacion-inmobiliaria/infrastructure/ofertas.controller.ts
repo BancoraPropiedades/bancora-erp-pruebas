@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { Public } from '@infrastructure/auth/public.decorator';
 import { OfertasService } from '../application/ofertas.service';
@@ -27,22 +27,30 @@ export class OfertasController {
     @Query('operacionCodigo') operacionCodigo?: string,
     @Query('soloVigentes') soloVigentes?: string,
   ) {
-    return this.ofertas.listar({ propiedadId, operacionCodigo, soloVigentes: soloVigentes === 'true' });
+    return this.ofertas.listar({
+      propiedadId,
+      operacionCodigo,
+      soloVigentes: soloVigentes === 'true',
+    });
   }
 
   @Get(':id')
   @Public()
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.ofertas.obtener(id);
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarOfertaDto, @CurrentUserId() actorId: string) {
+  actualizar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarOfertaDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.ofertas.actualizar(id, dto, actorId);
   }
 
   @Patch(':id/finalizar')
-  finalizarVigencia(@Param('id') id: string, @CurrentUserId() actorId: string) {
+  finalizarVigencia(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.ofertas.finalizarVigencia(id, actorId);
   }
 }
