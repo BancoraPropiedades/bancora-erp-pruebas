@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { EstadoEventoAgenda } from '@prisma/client';
+import { EstadoEventoAgenda, OrigenGoogleCalendarEvento } from '@prisma/client';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
@@ -46,6 +46,7 @@ export class EventosAgendaService {
         descripcion: dto.descripcion,
         fechaHora: new Date(dto.fechaHora),
         duracionMinutos: dto.duracionMinutos,
+        estado: dto.estado ?? EstadoEventoAgenda.CONFIRMADO,
         agenteAsignadoId: dto.agenteAsignadoId,
         contactoId: dto.contactoId,
         propiedadId: dto.propiedadId,
@@ -68,7 +69,7 @@ export class EventosAgendaService {
     return evento;
   }
 
-  listar(
+  async listar(
     filtros: {
       agenteAsignadoId?: string;
       contactoId?: string;
@@ -79,7 +80,7 @@ export class EventosAgendaService {
       hasta?: string;
     } = {},
   ) {
-    return this.prisma.eventoAgenda.findMany({
+    const eventos = await this.prisma.eventoAgenda.findMany({
       where: {
         agenteAsignadoId: filtros.agenteAsignadoId,
         contactoId: filtros.contactoId,
@@ -94,6 +95,13 @@ export class EventosAgendaService {
       include: INCLUDE_EVENTO_AGENDA,
       orderBy: { fechaHora: 'asc' },
     });
+    // `origenGoogle`: el evento nació en Google Calendar y se importó (la UI lo distingue).
+    const importados = await this.prisma.googleCalendarEvento.findMany({
+      where: { origenTipo: OrigenGoogleCalendarEvento.EVENTO_AGENDA, importadoDeGoogle: true, origenId: { in: eventos.map((e) => e.id) } },
+      select: { origenId: true },
+    });
+    const idsImportados = new Set(importados.map((m) => m.origenId));
+    return eventos.map((evento) => ({ ...evento, origenGoogle: idsImportados.has(evento.id) }));
   }
 
   async obtener(id: string) {
@@ -165,7 +173,7 @@ export class EventosAgendaService {
   }
 
   /**
-   * Cierra el evento actual como REPROGRAMADO y crea uno nuevo PLANIFICADO
+   * Cierra el evento actual como REPROGRAMADO y crea uno nuevo vigente (mismo estado)
    * con la fecha nueva — nunca se sobrescribe `fechaHora` de un evento ya
    * planificado (ver `domain/evento-agenda-transiciones.ts`).
    */
@@ -185,6 +193,8 @@ export class EventosAgendaService {
           descripcion: evento.descripcion,
           fechaHora: new Date(dto.nuevaFechaHora),
           duracionMinutos: evento.duracionMinutos,
+          // La fila nueva sigue vigente con el mismo estado (Confirmado o Tentativo).
+          estado: evento.estado,
           agenteAsignadoId: evento.agenteAsignadoId,
           contactoId: evento.contactoId,
           propiedadId: evento.propiedadId,

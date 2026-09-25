@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { DollarSignIcon } from '@/shared/lib/icons';
 import { apiGet } from '@/shared/lib/api/client';
 import type { MovimientoFinanciero } from '@/shared/lib/api/types';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { Badge, EmptyState } from '@/shared/ui';
 import styles from '../financiero.module.css';
 
@@ -52,6 +52,13 @@ export default function MovimientosPage() {
         <EmptyState icon={DollarSignIcon} title="Todavía no hay Movimientos" description="Registrá el primero desde una Cartera puntual." />
       ) : (
         <table className={styles.table}>
+          <colgroup>
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '20%' }} />
+            <col />
+            <col style={{ width: '14%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Fecha</th>
@@ -66,7 +73,7 @@ export default function MovimientosPage() {
               const cartera = movimiento.carteraDestino ?? movimiento.carteraOrigen;
               return (
                 <tr key={movimiento.id}>
-                  <td>{formatFecha(movimiento.fecha)}</td>
+                  <td>{formatDia(movimiento.fecha)}</td>
                   <td>
                     <Badge variant={VARIANTE_TIPO[movimiento.tipo]}>{ETIQUETA_TIPO[movimiento.tipo]}</Badge>
                   </td>

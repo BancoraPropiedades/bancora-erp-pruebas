@@ -1,49 +1,72 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseEnumPipe,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { EstadoTarea } from '@prisma/client';
-import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
+import { CurrentUser, CurrentUserId } from '@infrastructure/auth/current-user.decorator';
+import type { AuthenticatedUser } from '@infrastructure/auth/types';
+import { AccessRole } from '@infrastructure/permissions/access-role.enum';
+import { Roles } from '@infrastructure/permissions/roles.decorator';
 import { TareasService } from '../application/tareas.service';
 import { ActualizarTareaDto } from './dto/actualizar-tarea.dto';
 import { CambiarEstadoTareaDto } from './dto/cambiar-estado-tarea.dto';
 import { CrearTareaDto } from './dto/crear-tarea.dto';
 
 /**
- * Herramienta interna de equipo (2026-09-22) — requiere sesión real para
- * todos los métodos, sin `@Roles(...)` extra: cualquier usuario logueado
- * puede gestionar tareas propias o del equipo (no hay política de negocio
- * distinta todavía, mismo criterio "solo autenticación" que Comercial).
+ * Herramienta interna de equipo (2026-09-22). Permisos (2026-09-24, decisión
+ * del usuario): leer, cualquier usuario logueado; crear y editar, solo
+ * administrador (`@Roles`); cambiar estado, el administrador o el agente
+ * asignado sin poder cancelar (regla en `domain/tarea-permisos.ts`).
  */
 @Controller('tareas')
 export class TareasController {
   constructor(private readonly tareas: TareasService) {}
 
   @Post()
+  @Roles(AccessRole.ADMINISTRADOR)
   crear(@Body() dto: CrearTareaDto, @CurrentUserId() actorId: string) {
     return this.tareas.crear(dto, actorId);
   }
 
   @Get()
   listar(
-    @Query('asignadoAId') asignadoAId?: string,
-    @Query('estado') estado?: EstadoTarea,
-    @Query('contactoId') contactoId?: string,
-    @Query('propiedadId') propiedadId?: string,
-    @Query('contratoId') contratoId?: string,
+    @Query('asignadoAId', new ParseUUIDPipe({ optional: true })) asignadoAId?: string,
+    @Query('estado', new ParseEnumPipe(EstadoTarea, { optional: true })) estado?: EstadoTarea,
+    @Query('contactoId', new ParseUUIDPipe({ optional: true })) contactoId?: string,
+    @Query('propiedadId', new ParseUUIDPipe({ optional: true })) propiedadId?: string,
+    @Query('contratoId', new ParseUUIDPipe({ optional: true })) contratoId?: string,
   ) {
     return this.tareas.listar({ asignadoAId, estado, contactoId, propiedadId, contratoId });
   }
 
   @Get(':id')
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.tareas.obtener(id);
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarTareaDto, @CurrentUserId() actorId: string) {
+  @Roles(AccessRole.ADMINISTRADOR)
+  actualizar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarTareaDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.tareas.actualizar(id, dto, actorId);
   }
 
   @Patch(':id/estado')
-  cambiarEstado(@Param('id') id: string, @Body() dto: CambiarEstadoTareaDto, @CurrentUserId() actorId: string) {
-    return this.tareas.cambiarEstado(id, dto, actorId);
+  cambiarEstado(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CambiarEstadoTareaDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.tareas.cambiarEstado(id, dto, { id: actor.sub, roles: actor.roles });
   }
 }

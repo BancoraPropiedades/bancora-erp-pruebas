@@ -39,6 +39,7 @@
 }
 .table {
   width: 100%;
+  table-layout: fixed;
   min-width: 560px;
   border-collapse: collapse;
   font-size: 0.86rem;
@@ -54,6 +55,7 @@
   border-bottom: 1px solid var(--hairline);
 }
 .table td {
+  overflow-wrap: anywhere;
   padding: 0.55rem 0.6rem;
   border-bottom: 1px solid var(--hairline);
   vertical-align: middle;

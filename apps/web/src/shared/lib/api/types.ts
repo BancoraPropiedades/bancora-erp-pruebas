@@ -406,7 +406,9 @@ export interface Tarea {
   createdAt: string;
 }
 
-export type EstadoEventoAgenda = 'PLANIFICADO' | 'REALIZADO' | 'NO_REALIZADO' | 'REPROGRAMADO';
+export type EstadoEventoAgenda = 'CONFIRMADO' | 'TENTATIVO' | 'CANCELADO' | 'REALIZADO' | 'NO_REALIZADO' | 'REPROGRAMADO';
+/** Estados a los que se puede pasar con `PATCH /eventos-agenda/:id/estado` (Reprogramado tiene su propio endpoint). */
+export type EstadoEventoAgendaCambiable = Exclude<EstadoEventoAgenda, 'REPROGRAMADO'>;
 
 export interface EstadoGoogleCalendar {
   conectado: boolean;
@@ -431,4 +433,14 @@ export interface EventoAgenda {
   contratoId: string | null;
   contrato: { id: string } | null;
   createdAt: string;
+  /** El evento nació en Google Calendar y se importó a Bancora. */
+  origenGoogle?: boolean;
+}
+
+export interface ResultadoSincronizacionGoogle {
+  conectado: boolean;
+  creados: number;
+  actualizados: number;
+  cancelados: number;
+  ultimaSincronizacion: string | null;
 }

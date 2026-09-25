@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Consulta, Contacto, Lead } from '@/shared/lib/api/types';
-import { formatFecha } from '@/shared/lib/format';
+import { formatDia, formatFecha } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { Badge, Card, Stat, StatStrip } from '@/shared/ui';
 import styles from './dashboard.module.css';
@@ -82,7 +82,7 @@ export default async function ComercialPage() {
                 </Link>
                 <span className={styles.rowMeta}>
                   <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
-                  <span>{formatFecha(consulta.fecha)}</span>
+                  <span>{formatDia(consulta.fecha)}</span>
                   {!consulta.leadId && <span className={styles.sinLead}>sin Lead</span>}
                 </span>
               </li>

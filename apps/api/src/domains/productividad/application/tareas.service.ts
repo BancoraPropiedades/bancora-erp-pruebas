@@ -1,8 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EstadoTarea } from '@prisma/client';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { TransicionTareaInvalidaError, validarTransicionTarea } from '../domain/tarea-transiciones';
+import { PermisoTareaDenegadoError, validarPermisoCambioEstadoTarea } from '../domain/tarea-permisos';
 import { GoogleCalendarSyncService } from './google-calendar-sync.service';
 import type { CrearTareaDto } from '../infrastructure/dto/crear-tarea.dto';
 import type { ActualizarTareaDto } from '../infrastructure/dto/actualizar-tarea.dto';
@@ -61,7 +62,15 @@ export class TareasService {
     return tarea;
   }
 
-  listar(filtros: { asignadoAId?: string; estado?: EstadoTarea; contactoId?: string; propiedadId?: string; contratoId?: string } = {}) {
+  listar(
+    filtros: {
+      asignadoAId?: string;
+      estado?: EstadoTarea;
+      contactoId?: string;
+      propiedadId?: string;
+      contratoId?: string;
+    } = {},
+  ) {
     return this.prisma.tarea.findMany({
       where: {
         asignadoAId: filtros.asignadoAId,
@@ -90,7 +99,12 @@ export class TareasService {
         descripcion: dto.descripcion,
         prioridad: dto.prioridad,
         asignadoAId: dto.asignadoAId,
-        fechaVencimiento: dto.fechaVencimiento ? new Date(dto.fechaVencimiento) : undefined,
+        fechaVencimiento:
+          dto.fechaVencimiento === null
+            ? null
+            : dto.fechaVencimiento
+              ? new Date(dto.fechaVencimiento)
+              : undefined,
         contactoId: dto.contactoId,
         propiedadId: dto.propiedadId,
         contratoId: dto.contratoId,
@@ -111,12 +125,24 @@ export class TareasService {
     return tarea;
   }
 
-  async cambiarEstado(id: string, dto: CambiarEstadoTareaDto, actorId: string) {
+  async cambiarEstado(id: string, dto: CambiarEstadoTareaDto, actor: { id: string; roles: string[] }) {
+    const actorId = actor.id;
     const tarea = await this.obtener(id);
+    try {
+      validarPermisoCambioEstadoTarea({
+        roles: actor.roles,
+        esAsignado: tarea.asignadoAId === actor.id,
+        hacia: dto.estado,
+      });
+    } catch (error) {
+      if (error instanceof PermisoTareaDenegadoError) throw new ForbiddenException(error.message);
+      throw error;
+    }
     try {
       validarTransicionTarea(tarea.estado, dto.estado);
     } catch (error) {
-      if (error instanceof TransicionTareaInvalidaError) throw new BadRequestException(error.message);
+      if (error instanceof TransicionTareaInvalidaError)
+        throw new BadRequestException(error.message);
       throw error;
     }
 

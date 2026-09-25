@@ -80,6 +80,13 @@ export default function PresentacionesPage() {
         <EmptyState icon={PresentationIcon} title="Todavía no hay Presentaciones" description="Generá la primera desde una plantilla existente." />
       ) : (
         <table className={styles.table}>
+          <colgroup>
+            <col />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '9rem' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Título</th>

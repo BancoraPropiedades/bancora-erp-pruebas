@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { apiGet, apiPatch } from '@/shared/lib/api/client';
 import type { Consulta, Lead, Oferta, OrigenDato } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { Badge, Button, Card, ProvenanceTag } from '@/shared/ui';
 import { EditarConsultaButton } from './EditarConsultaButton';
 import styles from './contacto-detail.module.css';
@@ -78,7 +78,7 @@ export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Co
       <div className={styles.consultaHead}>
         <div>
           <b>{consulta.operacionBuscada?.etiqueta ?? 'Consulta'}</b>{' '}
-          <span className={styles.fecha}>{formatFecha(consulta.fecha)}</span>
+          <span className={styles.fecha}>{formatDia(consulta.fecha)}</span>
         </div>
         <div className={styles.consultaBadges}>
           <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>

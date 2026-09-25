@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
+import { useSession } from '@/shared/lib/api/session';
 import { useUsuarios } from '@/shared/lib/api/useUsuarios';
 import type { CatalogoValor, Contacto, EventoAgenda, Propiedad } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -13,10 +14,35 @@ const HOY_HORA = () => {
   return ahora.toISOString().slice(0, 16);
 };
 
+const DURACIONES = [
+  { minutos: 30, etiqueta: '30 min' },
+  { minutos: 60, etiqueta: '1 hora' },
+  { minutos: 90, etiqueta: '1 h 30 min' },
+  { minutos: 120, etiqueta: '2 horas' },
+  { minutos: 180, etiqueta: '3 horas' },
+];
+
+interface NuevoEventoButtonProps {
+  onCreado?: () => void;
+  /** Apertura controlada desde afuera (ej. clic en un hueco del calendario). */
+  open?: boolean;
+  onOpenChange?: (abierto: boolean) => void;
+  /** `YYYY-MM-DDTHH:mm` con el que arranca el campo Fecha y hora al abrirse. */
+  fechaHoraInicial?: string;
+}
+
 /** Alta de Evento de Agenda (visita/firma/llamado/vencimiento/reunión) — docs/01_5_DOMAIN_MODEL.md §3. */
-export function NuevoEventoButton({ onCreado }: { onCreado?: () => void }) {
+export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInicial }: NuevoEventoButtonProps) {
   const { usuarios } = useUsuarios();
-  const [abierto, setAbierto] = useState(false);
+  const { usuario } = useSession();
+  const [abiertoPropio, setAbiertoPropio] = useState(false);
+  const abierto = open ?? abiertoPropio;
+  const setAbierto = (valor: boolean) => {
+    setAbiertoPropio(valor);
+    onOpenChange?.(valor);
+  };
+  const [duracionMinutos, setDuracionMinutos] = useState(60);
+  const [estado, setEstado] = useState<'CONFIRMADO' | 'TENTATIVO'>('CONFIRMADO');
   const [tiposEvento, setTiposEvento] = useState<CatalogoValor[]>([]);
   const [contactos, setContactos] = useState<Contacto[]>([]);
   const [propiedades, setPropiedades] = useState<Propiedad[]>([]);
@@ -29,6 +55,15 @@ export function NuevoEventoButton({ onCreado }: { onCreado?: () => void }) {
   const [propiedadId, setPropiedadId] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Por defecto el Evento queda asignado a quien lo crea: así se ve en "Solo mía" y va a su Google Calendar.
+  useEffect(() => {
+    if (usuario && agenteAsignadoId === '') setAgenteAsignadoId(usuario.id);
+  }, [usuario, agenteAsignadoId]);
+
+  useEffect(() => {
+    if (abierto && fechaHoraInicial) setFechaHora(fechaHoraInicial);
+  }, [abierto, fechaHoraInicial]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -48,12 +83,15 @@ export function NuevoEventoButton({ onCreado }: { onCreado?: () => void }) {
         tipoEventoCodigo,
         titulo,
         fechaHora: new Date(fechaHora).toISOString(),
+        duracionMinutos,
+        estado,
         agenteAsignadoId,
         contactoId: contactoId || undefined,
         propiedadId: propiedadId || undefined,
       });
       setAbierto(false);
       setTitulo('');
+      setEstado('CONFIRMADO');
       setContactoId('');
       setPropiedadId('');
       onCreado?.();
@@ -66,9 +104,11 @@ export function NuevoEventoButton({ onCreado }: { onCreado?: () => void }) {
 
   return (
     <Dialog open={abierto} onOpenChange={setAbierto}>
-      <DialogTrigger asChild>
-        <Button variant="primary">Nuevo Evento</Button>
-      </DialogTrigger>
+      {open === undefined && (
+        <DialogTrigger asChild>
+          <Button variant="primary">Nuevo Evento</Button>
+        </DialogTrigger>
+      )}
       <DialogContent title="Nuevo Evento de Agenda">
         <DialogBody>
           <div className={styles.form}>
@@ -96,14 +136,36 @@ export function NuevoEventoButton({ onCreado }: { onCreado?: () => void }) {
                 </select>
               </label>
             </div>
-            <label>
-              Título
-              <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej. Visita con familia Gómez" />
-            </label>
-            <label>
-              Fecha y hora
-              <input type="datetime-local" value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} />
-            </label>
+            <div className={styles.formGrid}>
+              <label>
+                Título
+                <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ej. Visita con familia Gómez" />
+              </label>
+              {/* Mismos estados que Google Calendar al crear un evento. */}
+              <label>
+                Estado
+                <select value={estado} onChange={(e) => setEstado(e.target.value as 'CONFIRMADO' | 'TENTATIVO')}>
+                  <option value="CONFIRMADO">Confirmado</option>
+                  <option value="TENTATIVO">Tentativo</option>
+                </select>
+              </label>
+            </div>
+            <div className={styles.formGrid}>
+              <label>
+                Fecha y hora
+                <input type="datetime-local" value={fechaHora} onChange={(e) => setFechaHora(e.target.value)} />
+              </label>
+              <label>
+                Duración
+                <select value={duracionMinutos} onChange={(e) => setDuracionMinutos(Number(e.target.value))}>
+                  {DURACIONES.map((d) => (
+                    <option key={d.minutos} value={d.minutos}>
+                      {d.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <div className={styles.formGrid}>
               <label>
                 Contacto (opcional)

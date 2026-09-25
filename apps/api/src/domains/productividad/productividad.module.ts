@@ -6,6 +6,7 @@ import { PptxModule } from '@infrastructure/pptx/pptx.module';
 import { StorageModule } from '@infrastructure/storage/storage.module';
 import { PlataformaModule } from '@domains/plataforma/plataforma.module';
 import { EventosAgendaService } from './application/eventos-agenda.service';
+import { GoogleCalendarImportService } from './application/google-calendar-import.service';
 import { GoogleCalendarSyncService } from './application/google-calendar-sync.service';
 import { PlantillasPresentacionService } from './application/plantillas-presentacion.service';
 import { PresentacionesService } from './application/presentaciones.service';
@@ -29,7 +30,7 @@ import { TareasController } from './infrastructure/tareas.controller';
  */
 @Module({
   imports: [PlataformaModule, AuditModule, AnthropicModule, GoogleCalendarModule, PptxModule, StorageModule],
-  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService, GoogleCalendarSyncService],
+  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService, GoogleCalendarSyncService, GoogleCalendarImportService],
   controllers: [PlantillasPresentacionController, PresentacionesController, TareasController, EventosAgendaController],
   exports: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService],
 })

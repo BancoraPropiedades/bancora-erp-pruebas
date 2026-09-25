@@ -82,6 +82,14 @@ export default function FinancieroPage() {
 
       <Card>
         <table className={styles.table}>
+          <colgroup>
+            <col />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '15%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Cartera</th>

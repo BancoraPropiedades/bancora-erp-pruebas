@@ -1,8 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { OrigenGoogleCalendarEvento } from '@prisma/client';
+import { EstadoEventoAgenda, OrigenGoogleCalendarEvento } from '@prisma/client';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
-import { GoogleCalendarApiService } from '@infrastructure/google-calendar/google-calendar-api.service';
+import {
+  GoogleCalendarApiService,
+  type EventoGoogleCalendarInput,
+} from '@infrastructure/google-calendar/google-calendar-api.service';
 import { GoogleCalendarConexionesService } from '@domains/plataforma/application/google-calendar-conexiones.service';
+import type { EstadoCambiable } from '../infrastructure/dto/cambiar-estado-evento-agenda.dto';
 
 interface TareaSync {
   id: string;
@@ -18,6 +22,7 @@ interface EventoAgendaSync {
   descripcion: string | null;
   fechaHora: Date;
   duracionMinutos: number | null;
+  estado: EstadoEventoAgenda;
   agenteAsignadoId: string;
   contacto?: { nombreCompleto: string } | null;
   propiedad?: { direccionCalle: string; direccionAltura: string } | null;
@@ -26,8 +31,25 @@ interface EventoAgendaSync {
 const DURACION_DEFECTO_MIN = 60;
 
 /**
- * Sincronización Bancora → Google Calendar (2026-09-22, un solo sentido,
- * sin webhooks — ver plan aprobado). Nunca revienta al caller: un problema
+ * Cómo se ve cada estado de Bancora en Google Calendar. Confirmado/Tentativo
+ * son el `status` nativo de Google; el resultado (Realizado/No realizado) no
+ * existe en Google y se muestra con color + marca en el título. Cancelado no
+ * figura: cancelar en Bancora borra el evento de Google (que es exactamente
+ * lo que Google llama `cancelled`). Reprogramado tampoco: su evento se borra
+ * y la fila nueva crea el suyo.
+ */
+const PRESENTACION_EN_GOOGLE: Partial<
+  Record<EstadoEventoAgenda, { estadoGoogle: 'confirmed' | 'tentative'; colorId?: string; prefijo: string }>
+> = {
+  [EstadoEventoAgenda.CONFIRMADO]: { estadoGoogle: 'confirmed', prefijo: '' },
+  [EstadoEventoAgenda.TENTATIVO]: { estadoGoogle: 'tentative', prefijo: '' },
+  [EstadoEventoAgenda.REALIZADO]: { estadoGoogle: 'confirmed', colorId: '10', prefijo: '✓ ' },
+  [EstadoEventoAgenda.NO_REALIZADO]: { estadoGoogle: 'confirmed', colorId: '11', prefijo: '✗ ' },
+};
+
+/**
+ * Sincronización Bancora → Google Calendar (2026-09-22; el sentido inverso
+ * vive en `GoogleCalendarImportService`). Nunca revienta al caller: un problema
  * con la API de Google (usuario sin conexión, token vencido, Google caído)
  * solo se loguea, la Tarea/Evento de Agenda se crea o actualiza igual en
  * Bancora — mismo espíritu que `AuditService.record`.
@@ -128,17 +150,19 @@ export class GoogleCalendarSyncService {
     });
   }
 
-  async eventoAgendaEstadoCambiado(evento: EventoAgendaSync, estado: 'REALIZADO' | 'NO_REALIZADO'): Promise<void> {
+  async eventoAgendaEstadoCambiado(evento: EventoAgendaSync, estado: EstadoCambiable): Promise<void> {
     await this.protegido(async () => {
       const mapeo = await this.buscarMapeo(OrigenGoogleCalendarEvento.EVENTO_AGENDA, evento.id);
       if (!mapeo) return;
+
+      if (estado === EstadoEventoAgenda.CANCELADO) {
+        await this.eliminarEventoYMapeo(mapeo.usuarioId, mapeo.googleEventId, mapeo.id);
+        return;
+      }
+
       const accessToken = await this.conexiones.obtenerAccessTokenValido(mapeo.usuarioId);
       if (!accessToken) return;
-      const prefijo = estado === 'REALIZADO' ? '✓ ' : '✗ ';
-      await this.googleApi.actualizarEvento(accessToken, mapeo.googleEventId, {
-        ...construirEventoAgendaInput(evento),
-        titulo: `${prefijo}${evento.titulo}`,
-      });
+      await this.googleApi.actualizarEvento(accessToken, mapeo.googleEventId, construirEventoAgendaInput(evento));
     });
   }
 
@@ -187,17 +211,20 @@ function soloFecha(fecha: Date): string {
   return fecha.toISOString().slice(0, 10);
 }
 
-function construirEventoAgendaInput(evento: EventoAgendaSync) {
+function construirEventoAgendaInput(evento: EventoAgendaSync): EventoGoogleCalendarInput {
   const fin = new Date(evento.fechaHora.getTime() + (evento.duracionMinutos ?? DURACION_DEFECTO_MIN) * 60_000);
   const ubicacion = evento.propiedad ? `${evento.propiedad.direccionCalle} ${evento.propiedad.direccionAltura}` : undefined;
   const descripcionConContacto = evento.contacto
     ? [evento.descripcion, `Contacto: ${evento.contacto.nombreCompleto}`].filter(Boolean).join('\n')
     : (evento.descripcion ?? undefined);
+  const presentacion = PRESENTACION_EN_GOOGLE[evento.estado] ?? PRESENTACION_EN_GOOGLE.CONFIRMADO!;
   return {
-    titulo: evento.titulo,
+    titulo: `${presentacion.prefijo}${evento.titulo}`,
     descripcion: descripcionConContacto,
     ubicacion,
     inicio: evento.fechaHora.toISOString(),
     fin: fin.toISOString(),
+    estadoGoogle: presentacion.estadoGoogle,
+    colorId: presentacion.colorId,
   };
 }

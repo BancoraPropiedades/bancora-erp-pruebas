@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Oferta } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { DollarSignIcon } from '@/shared/lib/icons';
 import { Badge, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
@@ -45,6 +45,13 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
         />
       ) : (
         <table className={styles.table}>
+          <colgroup>
+            <col />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '14%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Propiedad</th>
@@ -69,7 +76,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
                     {oferta.vigenteHasta ? 'Finalizada' : oferta.estadoPublicacion.etiqueta}
                   </Badge>
                 </td>
-                <td>{formatFecha(oferta.vigenteDesde)}</td>
+                <td>{formatDia(oferta.vigenteDesde)}</td>
               </tr>
             ))}
           </tbody>

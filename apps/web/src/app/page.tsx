@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Consulta, Contacto, Lead, Oferta, Propiedad } from '@/shared/lib/api/types';
-import { formatFecha, formatFechaHora, formatFechaLarga, hoyISOArgentina } from '@/shared/lib/format';
+import { formatDia, formatFecha, formatFechaHora, formatFechaLarga, hoyISOArgentina } from '@/shared/lib/format';
 import { Card, EmptyState, Stat, StatStrip } from '@/shared/ui';
 import { AlertCircleIcon, CheckIcon } from '@/shared/lib/icons';
 // Botones de alta ya existentes de otros dominios — no hay una carpeta
@@ -93,7 +93,7 @@ export default async function InicioPage() {
       items: consultasSinAtender.map((c) => ({
         id: c.id,
         titulo: c.contacto?.nombreCompleto ?? 'Contacto',
-        meta: `${c.estado.etiqueta} · ${formatFecha(c.fecha)}`,
+        meta: `${c.estado.etiqueta} · ${formatDia(c.fecha)}`,
         href: `/comercial/contactos/${c.contactoId}`,
       })),
     },
@@ -103,7 +103,7 @@ export default async function InicioPage() {
       items: seguimientosVencidos.map((c) => ({
         id: c.id,
         titulo: c.contacto?.nombreCompleto ?? 'Contacto',
-        meta: `Vencía el ${formatFecha(c.proximaAccionFecha)}`,
+        meta: `Vencía el ${formatDia(c.proximaAccionFecha)}`,
         href: `/comercial/contactos/${c.contactoId}`,
       })),
     },

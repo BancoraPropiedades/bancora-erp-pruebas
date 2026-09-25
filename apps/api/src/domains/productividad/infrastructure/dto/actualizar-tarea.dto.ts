@@ -22,7 +22,8 @@ export class ActualizarTareaDto {
 
   @IsOptional()
   @IsISO8601()
-  fechaVencimiento?: string;
+  /** `null` quita el vencimiento (y el evento de Google Calendar asociado). */
+  fechaVencimiento?: string | null;
 
   @IsOptional()
   @IsUUID()

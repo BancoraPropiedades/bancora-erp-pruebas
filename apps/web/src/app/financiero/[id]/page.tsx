@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeftIcon, DollarSignIcon } from '@/shared/lib/icons';
 import { ApiError, apiGet } from '@/shared/lib/api/client';
 import type { Cartera, MovimientoFinanciero } from '@/shared/lib/api/types';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { Badge, Card, EmptyState } from '@/shared/ui';
 import { RegistrarMovimientoButton } from './RegistrarMovimientoButton';
@@ -107,6 +107,13 @@ export default function CarteraDetailPage() {
           />
         ) : (
           <table className={styles.table}>
+            <colgroup>
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '12%' }} />
+              <col />
+              <col style={{ width: '22%' }} />
+              <col style={{ width: '14%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Fecha</th>
@@ -128,7 +135,7 @@ export default function CarteraDetailPage() {
                     : (movimiento.categoria?.etiqueta ?? movimiento.contacto?.nombreCompleto ?? '—');
                 return (
                   <tr key={movimiento.id}>
-                    <td>{formatFecha(movimiento.fecha)}</td>
+                    <td>{formatDia(movimiento.fecha)}</td>
                     <td>
                       <Badge variant={VARIANTE_TIPO[movimiento.tipo]}>{ETIQUETA_TIPO[movimiento.tipo]}</Badge>
                     </td>

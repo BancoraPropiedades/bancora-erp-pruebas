@@ -1,7 +1,11 @@
-import { IsInt, IsISO8601, IsOptional, IsString, IsUUID, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Min, MinLength } from 'class-validator';
 
-/** El estado inicial ("planificado") lo fija el service, no el cliente. */
+/** Un evento nace vigente: Confirmado (por defecto) o Tentativo, igual que en Google Calendar. */
 export class CrearEventoAgendaDto {
+  @IsOptional()
+  @IsIn(['CONFIRMADO', 'TENTATIVO'])
+  estado?: 'CONFIRMADO' | 'TENTATIVO';
+
   /** Código de `catalogo_valores` para el tipo `tipo_evento_agenda` (visita/firma/llamado/vencimiento/reunion). */
   @IsString()
   tipoEventoCodigo!: string;

@@ -1,0 +1,515 @@
+/* Agenda — vistas Lista / Semana / Mes (2026-09-22). Misma piel "libro de
+   registro" que el resto de la app: superficie blanca, hairlines finas, sin
+   sombras ni radios grandes. Cada tipo de evento tiene su color de marca. */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.toolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.periodo {
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 0 0.4rem;
+  min-width: 12rem;
+}
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.segmented button {
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.35rem 0.8rem;
+  background: var(--bg-surface);
+  color: var(--text-dim);
+  border: none;
+  border-left: 1px solid var(--border);
+  cursor: pointer;
+}
+.segmented button:first-child {
+  border-left: none;
+}
+.segmented button[aria-pressed='true'] {
+  background: var(--accent-contrast);
+  color: var(--text-inverse);
+}
+.syncInfo {
+  font-size: 0.78rem;
+  color: var(--text-faint);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---------- Colores por tipo de evento ---------- */
+.tipo_visita {
+  --ev: var(--bancora-gold);
+  --ev-soft: var(--bancora-gold-soft);
+}
+.tipo_firma {
+  --ev: var(--bancora-sage);
+  --ev-soft: var(--bancora-sage-soft);
+}
+.tipo_llamado {
+  --ev: var(--bancora-duststeel);
+  --ev-soft: var(--bancora-duststeel-soft);
+}
+.tipo_vencimiento {
+  --ev: var(--bancora-terracotta);
+  --ev-soft: var(--bancora-terracotta-soft);
+}
+.tipo_reunion,
+.tipo_otro {
+  --ev: var(--bancora-anthracite);
+  --ev-soft: var(--bancora-stone-veil);
+}
+/* Estados, igual que se ven en Google Calendar: tentativo = rayado con
+   borde punteado; realizado = verde (colorId 10) con ✓; no realizado = rojo
+   (colorId 11) con ✗. Los cancelados no se dibujan. */
+.estado_TENTATIVO {
+  border-left-style: dashed;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--ev-soft) 0 6px,
+    var(--bg-surface) 6px 12px
+  );
+}
+.estado_REALIZADO {
+  --ev: var(--bancora-sage);
+  --ev-soft: var(--bancora-sage-soft);
+  opacity: 0.75;
+}
+.estado_REALIZADO .chipTitulo::before,
+.estado_REALIZADO .bloqueTitulo::before {
+  content: '✓ ';
+}
+.estado_NO_REALIZADO {
+  --ev: var(--bancora-terracotta);
+  --ev-soft: var(--bancora-terracotta-soft);
+  opacity: 0.75;
+}
+.estado_NO_REALIZADO .chipTitulo::before,
+.estado_NO_REALIZADO .bloqueTitulo::before {
+  content: '✗ ';
+}
+
+.leyenda {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  margin-top: 0.75rem;
+}
+.leyendaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.leyendaPunto {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  background: var(--ev);
+}
+.leyendaPunto.estado_TENTATIVO {
+  border: 1px dashed var(--ev);
+  background: repeating-linear-gradient(-45deg, var(--ev) 0 1.5px, transparent 1.5px 3.5px);
+}
+.leyendaSeparador {
+  width: 1px;
+  align-self: stretch;
+  background: var(--hairline);
+}
+
+/* ---------- Mes ---------- */
+.mes {
+  border: 1px solid var(--hairline);
+  background: var(--bg-surface);
+}
+.mesCabecera,
+.mesSemana {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.mesCabecera div {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-faint);
+  padding: 0.5rem 0.5rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.mesDia {
+  min-height: 7.25rem;
+  border-right: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  padding: 0.3rem 0.3rem 0.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  min-width: 0;
+  cursor: pointer;
+}
+.mesDia:nth-child(7n) {
+  border-right: none;
+}
+.mesSemana:last-child .mesDia {
+  border-bottom: none;
+}
+.mesDia:hover {
+  background: var(--bg-hover);
+}
+.fueraDeMes {
+  background: var(--bg-app);
+}
+.fueraDeMes .numeroDia {
+  color: var(--text-faint);
+}
+.numeroDia {
+  font-size: 0.8rem;
+  font-weight: 600;
+  width: 1.6rem;
+  height: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: none;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  font-family: inherit;
+}
+.numeroDia:hover {
+  background: var(--bg-sunken);
+}
+.hoy .numeroDia {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  text-align: left;
+  padding: 0.12rem 0.35rem;
+  border: none;
+  border-left: 3px solid var(--ev);
+  background: var(--ev-soft);
+  color: var(--text);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.chip:hover {
+  filter: brightness(0.96);
+}
+.chipHora {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+.chipTitulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.masEventos {
+  font: inherit;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 0.05rem 0.35rem;
+  cursor: pointer;
+}
+.masEventos:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* ---------- Semana ---------- */
+.semana {
+  border: 1px solid var(--hairline);
+  background: var(--bg-surface);
+}
+.semanaCabecera,
+.semanaTodoElDia,
+.semanaGrilla {
+  display: grid;
+  grid-template-columns: 3.5rem repeat(7, minmax(0, 1fr));
+}
+.semanaCabecera > div {
+  padding: 0.45rem 0.4rem;
+  border-bottom: 1px solid var(--hairline);
+  border-left: 1px solid var(--hairline);
+  text-align: center;
+  min-width: 0;
+}
+.semanaCabecera > div:first-child {
+  border-left: none;
+}
+.cabeceraDiaNombre {
+  display: block;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-faint);
+}
+.cabeceraDiaNumero {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+  width: 2rem;
+  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.hoy .cabeceraDiaNumero {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.semanaTodoElDia > div {
+  border-bottom: 1px solid var(--hairline);
+  border-left: 1px solid var(--hairline);
+  padding: 0.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  min-height: 1.6rem;
+}
+.semanaTodoElDia > div:first-child {
+  border-left: none;
+  font-size: 0.66rem;
+  color: var(--text-faint);
+  justify-content: center;
+  align-items: flex-end;
+  padding-right: 0.4rem;
+}
+.semanaScroll {
+  max-height: 38rem;
+  overflow-y: auto;
+}
+.gutter {
+  position: relative;
+}
+.gutterHora {
+  height: var(--alto-hora);
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  text-align: right;
+  padding-right: 0.45rem;
+  transform: translateY(-0.45rem);
+  font-variant-numeric: tabular-nums;
+}
+.gutterHora:first-child {
+  visibility: hidden;
+}
+.columnaDia {
+  position: relative;
+  border-left: 1px solid var(--hairline);
+  min-width: 0;
+}
+.franja {
+  height: var(--alto-hora);
+  border-top: 1px solid var(--hairline);
+  cursor: pointer;
+}
+.franja:first-child {
+  border-top: none;
+}
+.franja:hover {
+  background: var(--bg-hover);
+}
+.bloque {
+  position: absolute;
+  font: inherit;
+  font-size: 0.74rem;
+  line-height: 1.25;
+  text-align: left;
+  padding: 0.2rem 0.35rem;
+  border: none;
+  border-left: 3px solid var(--ev);
+  background: var(--ev-soft);
+  color: var(--text);
+  border-radius: 3px;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--bg-surface);
+}
+.bloque:hover {
+  filter: brightness(0.96);
+  z-index: 2;
+}
+.bloqueTitulo {
+  font-weight: 600;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bloqueHora {
+  display: block;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.lineaAhora {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--danger);
+  z-index: 3;
+  pointer-events: none;
+}
+.lineaAhora::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.marcaGoogle {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+
+/* ---------- Detalle ---------- */
+.detalle {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0.55rem 1rem;
+  font-size: 0.88rem;
+  margin: 0;
+}
+.detalle dt {
+  color: var(--text-faint);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding-top: 0.1rem;
+}
+.detalle dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detalleTipo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.reprogramar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+.reprogramar input {
+  font: inherit;
+  font-size: 0.86rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--text);
+}
+
+/* ---------- Lista: columnas fijas, iguales en todos los días ---------- */
+.tablaLista {
+  table-layout: fixed;
+}
+.tablaLista td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.celdaRecortada {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .mesDia {
+    min-height: 4.5rem;
+  }
+  .chipHora {
+    display: none;
+  }
+  .periodo {
+    min-width: 0;
+  }
+  .semana {
+    overflow-x: auto;
+  }
+  .semanaCabecera,
+  .semanaTodoElDia,
+  .semanaGrilla {
+    min-width: 44rem;
+  }
+}
+
+/* ---------- Tareas con vencimiento en el calendario (2026-09-24) ----------
+   Chip de "todo el día" con casilla: fondo liso y borde fino para no
+   confundirse con los eventos (que tienen color por tipo y hora). */
+.chipTarea {
+  --ev: var(--text-dim);
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--ev);
+}
+.chipTarea .chipTitulo::before {
+  content: '☐ ';
+}
+.tareaCompletada {
+  opacity: 0.6;
+}
+.tareaCompletada .chipTitulo {
+  text-decoration: line-through;
+}
+.tareaCompletada .chipTitulo::before {
+  content: '☑ ';
+}
+.tareaVencida {
+  --ev: var(--danger);
+  color: var(--danger);
+}
+.leyendaPunto.leyendaTarea {
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--text-dim);
+}
+.errorDetalle {
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin: 0.75rem 0 0;
+}

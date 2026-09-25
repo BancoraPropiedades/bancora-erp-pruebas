@@ -4,7 +4,28 @@ const TZ_ARGENTINA = 'America/Argentina/Buenos_Aires';
 
 export function formatFecha(iso: string | null | undefined): string {
   if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('es-AR', { timeZone: TZ_ARGENTINA, day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('es-AR', {
+    timeZone: TZ_ARGENTINA,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/**
+ * Para campos `@db.Date` (vencimientos, vigencias, fechas de cobro/gasto):
+ * la API los manda como medianoche UTC ("2026-09-30T00:00:00.000Z"), y
+ * `formatFecha` los pasaría a hora Argentina mostrando el día anterior. Se
+ * formatea en UTC para mostrar el día tal cual se guardó.
+ */
+export function formatDia(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('es-AR', {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 export function formatFechaHora(iso: string | null | undefined): string {
@@ -18,7 +39,10 @@ export function formatFechaHora(iso: string | null | undefined): string {
   });
 }
 
-export function formatMonto(monto: string | number | null | undefined, monedaCodigo?: string): string {
+export function formatMonto(
+  monto: string | number | null | undefined,
+  monedaCodigo?: string,
+): string {
   if (monto === null || monto === undefined) return '—';
   const numero = typeof monto === 'string' ? Number(monto) : monto;
   const formateado = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 0 }).format(numero);
@@ -32,7 +56,13 @@ export function hoyISOArgentina(): string {
 
 /** Hora actual (0-23) en huso horario Argentina — el proceso de Node puede correr en otro huso (ej. Vercel, UTC). */
 export function horaActualArgentina(): number {
-  return Number(new Intl.DateTimeFormat('en-US', { timeZone: TZ_ARGENTINA, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+  return Number(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: TZ_ARGENTINA,
+      hour: 'numeric',
+      hourCycle: 'h23',
+    }).format(new Date()),
+  );
 }
 
 export function formatFechaLarga(fecha: Date): string {

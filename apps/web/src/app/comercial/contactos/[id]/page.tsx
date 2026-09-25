@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ApiError, apiGet } from '@/shared/lib/api/client';
 import type { AsignacionRol, Consulta, Contacto, Conversacion, Lead, Oferta } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatFecha, formatFechaHora, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatFecha, formatFechaHora, formatMonto } from '@/shared/lib/format';
 import { Badge } from '@/shared/ui';
 import { ConsultaCard } from '../ConsultaCard';
 import { NuevaConsultaButton } from '../NuevaConsultaButton';
@@ -101,8 +101,8 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
               <span className={styles.rowMeta}>
                 <Badge variant={rol.vigenteHasta ? 'neutral' : 'success'}>{rol.vigenteHasta ? 'Cerrado' : 'Vigente'}</Badge>
                 <span>
-                  desde {formatFecha(rol.vigenteDesde)}
-                  {rol.vigenteHasta ? ` hasta ${formatFecha(rol.vigenteHasta)}` : ''}
+                  desde {formatDia(rol.vigenteDesde)}
+                  {rol.vigenteHasta ? ` hasta ${formatDia(rol.vigenteHasta)}` : ''}
                 </span>
               </span>
             </li>

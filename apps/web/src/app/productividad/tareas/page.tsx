@@ -4,13 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPatch } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import type { EstadoTarea, PrioridadTarea, Tarea } from '@/shared/lib/api/types';
-import { formatFecha, hoyISOArgentina } from '@/shared/lib/format';
+import { formatDia, hoyISOArgentina } from '@/shared/lib/format';
 import { Badge, Button, EmptyState, Switch } from '@/shared/ui';
 import { CheckIcon } from '@/shared/lib/icons';
-import { NuevaTareaButton } from './NuevaTareaButton';
+import { TareaDialog } from './TareaDialog';
 import styles from '../productividad.module.css';
 
-const ETIQUETA_PRIORIDAD: Record<PrioridadTarea, string> = { BAJA: 'Baja', MEDIA: 'Media', ALTA: 'Alta' };
+const ETIQUETA_PRIORIDAD: Record<PrioridadTarea, string> = {
+  BAJA: 'Baja',
+  MEDIA: 'Media',
+  ALTA: 'Alta',
+};
 const VARIANTE_PRIORIDAD: Record<PrioridadTarea, 'neutral' | 'warning' | 'danger'> = {
   BAJA: 'neutral',
   MEDIA: 'warning',
@@ -36,9 +40,12 @@ const VARIANTE_ESTADO: Record<EstadoTarea, 'neutral' | 'info' | 'success' | 'dan
  * vez de refetchear con un query param distinto.
  */
 export default function TareasPage() {
-  const { usuario } = useSession();
+  const { usuario, roles } = useSession();
+  // Solo el administrador crea, edita y cancela (2026-09-24); el agente avanza sus propias Tareas.
+  const esAdmin = roles.includes('administrador');
   const [tareas, setTareas] = useState<Tarea[] | null>(null);
   const [soloMias, setSoloMias] = useState(true);
+  const [errorAccion, setErrorAccion] = useState<string | null>(null);
 
   const recargar = useCallback(() => {
     apiGet<Tarea[]>('/tareas')
@@ -51,14 +58,23 @@ export default function TareasPage() {
   }, [recargar]);
 
   async function cambiarEstado(id: string, estado: EstadoTarea) {
-    await apiPatch(`/tareas/${id}/estado`, { estado });
+    setErrorAccion(null);
+    try {
+      await apiPatch(`/tareas/${id}/estado`, { estado });
+    } catch (err) {
+      setErrorAccion(
+        err instanceof Error ? err.message : 'No se pudo cambiar el estado de la Tarea.',
+      );
+    }
     recargar();
   }
 
   if (tareas === null) return null;
 
   const hoyISO = hoyISOArgentina();
-  const visibles = (soloMias && usuario ? tareas.filter((t) => t.asignadoAId === usuario.id) : tareas)
+  const visibles = (
+    soloMias && usuario ? tareas.filter((t) => t.asignadoAId === usuario.id) : tareas
+  )
     .slice()
     .sort((a, b) => (a.fechaVencimiento ?? '9999').localeCompare(b.fechaVencimiento ?? '9999'));
 
@@ -67,9 +83,11 @@ export default function TareasPage() {
       <div className={styles.header}>
         <div>
           <h1>Tareas</h1>
-          <p className={styles.subtitle}>Qué debe hacer cada agente del equipo — asignación, prioridad y vencimiento.</p>
+          <p className={styles.subtitle}>
+            Qué debe hacer cada agente del equipo — asignación, prioridad y vencimiento.
+          </p>
         </div>
-        <NuevaTareaButton onCreada={recargar} />
+        {esAdmin && <TareaDialog onGuardada={recargar} />}
       </div>
 
       <label className={styles.toggleRow}>
@@ -77,15 +95,27 @@ export default function TareasPage() {
         Solo mis tareas
       </label>
 
+      {errorAccion && <p className={styles.error}>{errorAccion}</p>}
+
       {visibles.length === 0 ? (
         <EmptyState
           icon={CheckIcon}
           title="Sin tareas"
-          description={soloMias ? 'No tenés tareas propias en curso.' : 'Todavía no se cargó ninguna Tarea.'}
+          description={
+            soloMias ? 'No tenés tareas propias en curso.' : 'Todavía no se cargó ninguna Tarea.'
+          }
         />
       ) : (
         <div className={styles.ledger}>
           <table className={styles.table}>
+            <colgroup>
+              <col />
+              <col style={{ width: '17%' }} />
+              <col style={{ width: '10%' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '22rem' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Título</th>
@@ -98,35 +128,61 @@ export default function TareasPage() {
             </thead>
             <tbody>
               {visibles.map((tarea) => {
-                const vencida = !!tarea.fechaVencimiento && tarea.fechaVencimiento.slice(0, 10) < hoyISO && tarea.estado === 'PENDIENTE';
+                const abierta = tarea.estado === 'PENDIENTE' || tarea.estado === 'EN_PROGRESO';
+                const puedeAvanzar = abierta && (esAdmin || tarea.asignadoAId === usuario?.id);
+                const vencida =
+                  abierta &&
+                  !!tarea.fechaVencimiento &&
+                  tarea.fechaVencimiento.slice(0, 10) < hoyISO;
                 return (
                   <tr key={tarea.id}>
                     <td>
                       <div>{tarea.titulo}</div>
-                      {tarea.descripcion && <div className={styles.rowMetaSmall}>{tarea.descripcion}</div>}
+                      {tarea.descripcion && (
+                        <div className={styles.rowMetaSmall}>{tarea.descripcion}</div>
+                      )}
                     </td>
                     <td>{tarea.asignadoA.nombreCompleto}</td>
                     <td>
-                      <Badge variant={VARIANTE_PRIORIDAD[tarea.prioridad]}>{ETIQUETA_PRIORIDAD[tarea.prioridad]}</Badge>
+                      <Badge variant={VARIANTE_PRIORIDAD[tarea.prioridad]}>
+                        {ETIQUETA_PRIORIDAD[tarea.prioridad]}
+                      </Badge>
                     </td>
-                    <td className={vencida ? styles.overdue : undefined}>{formatFecha(tarea.fechaVencimiento) }</td>
+                    <td className={vencida ? styles.overdue : undefined}>
+                      {formatDia(tarea.fechaVencimiento)}
+                    </td>
                     <td>
-                      <Badge variant={VARIANTE_ESTADO[tarea.estado]}>{ETIQUETA_ESTADO[tarea.estado]}</Badge>
+                      <Badge variant={VARIANTE_ESTADO[tarea.estado]}>
+                        {ETIQUETA_ESTADO[tarea.estado]}
+                      </Badge>
                     </td>
                     <td>
                       <div className={styles.rowActions}>
-                        {tarea.estado === 'PENDIENTE' && (
-                          <Button size="sm" variant="ghost" onClick={() => cambiarEstado(tarea.id, 'EN_PROGRESO')}>
+                        {puedeAvanzar && tarea.estado === 'PENDIENTE' && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => cambiarEstado(tarea.id, 'EN_PROGRESO')}
+                          >
                             Iniciar
                           </Button>
                         )}
-                        {tarea.estado === 'EN_PROGRESO' && (
-                          <Button size="sm" variant="ghost" onClick={() => cambiarEstado(tarea.id, 'COMPLETADA')}>
+                        {puedeAvanzar && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => cambiarEstado(tarea.id, 'COMPLETADA')}
+                          >
                             Completar
                           </Button>
                         )}
-                        {(tarea.estado === 'PENDIENTE' || tarea.estado === 'EN_PROGRESO') && (
-                          <Button size="sm" variant="ghost" onClick={() => cambiarEstado(tarea.id, 'CANCELADA')}>
+                        {esAdmin && abierta && <TareaDialog tarea={tarea} onGuardada={recargar} />}
+                        {esAdmin && abierta && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => cambiarEstado(tarea.id, 'CANCELADA')}
+                          >
                             Cancelar
                           </Button>
                         )}

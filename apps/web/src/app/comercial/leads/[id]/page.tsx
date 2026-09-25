@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ApiError, apiGet } from '@/shared/lib/api/client';
 import type { Consulta, Lead } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatFecha, formatMonto } from '@/shared/lib/format';
 import { Badge, Card } from '@/shared/ui';
 import { AgenteAsignadoLabel } from './AgenteAsignadoLabel';
 import { LeadActions } from './LeadActions';
@@ -79,7 +79,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
               <span className={styles.rowMeta}>
                 <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
                 <span>{formatMonto(consulta.presupuestoMonto, consulta.presupuestoMoneda?.codigo)}</span>
-                <span>{formatFecha(consulta.fecha)}</span>
+                <span>{formatDia(consulta.fecha)}</span>
               </span>
             </li>
           ))}

@@ -8,7 +8,9 @@ import { EstadoTarea } from '@prisma/client';
  * necesidad de curación de negocio abierta).
  */
 const TRANSICIONES_VALIDAS: Record<EstadoTarea, EstadoTarea[]> = {
-  [EstadoTarea.PENDIENTE]: [EstadoTarea.EN_PROGRESO, EstadoTarea.CANCELADA],
+  // PENDIENTE -> COMPLETADA directo (2026-09-24): una tarea simple no
+  // necesita pasar por EN_PROGRESO para cerrarse.
+  [EstadoTarea.PENDIENTE]: [EstadoTarea.EN_PROGRESO, EstadoTarea.COMPLETADA, EstadoTarea.CANCELADA],
   [EstadoTarea.EN_PROGRESO]: [EstadoTarea.PENDIENTE, EstadoTarea.COMPLETADA, EstadoTarea.CANCELADA],
   [EstadoTarea.COMPLETADA]: [],
   [EstadoTarea.CANCELADA]: [],

@@ -23,7 +23,32 @@ export interface EventoGoogleCalendarInput {
   /** Evento con hora concreta (EventoAgenda) — ISO 8601 con offset/Z. */
   inicio?: string;
   fin?: string;
+  /** Estado del evento en Google (`status`). Omitido = Google deja `confirmed`. */
+  estadoGoogle?: 'confirmed' | 'tentative';
+  /** Color de evento de Google (`colorId`: "10" Albahaca/verde, "11" Tomate/rojo). */
+  colorId?: string;
 }
+
+/** Marca privada que Bancora pone en cada evento que crea — así la importación Google → Bancora nunca lo trae de vuelta como si fuera nuevo. */
+const MARCA_BANCORA = 'bancora';
+
+/** Evento tal como lo devuelve `events.list` (solo los campos que usa la importación). */
+export interface EventoGoogleRemoto {
+  id: string;
+  status: 'confirmed' | 'tentative' | 'cancelled';
+  titulo: string | null;
+  descripcion: string | null;
+  /** Presente si el evento es de hora concreta. */
+  inicio: string | null;
+  fin: string | null;
+  /** Presente si el evento es de todo el día (YYYY-MM-DD; `fechaFin` es exclusiva). */
+  fechaInicio: string | null;
+  fechaFin: string | null;
+  creadoPorBancora: boolean;
+}
+
+/** `updatedMin` demasiado viejo (Google solo guarda borrados unas semanas) — hay que releer la ventana completa. */
+export class SincronizacionVencidaError extends Error {}
 
 /**
  * Cliente REST de Google OAuth2 + Calendar API v3 sobre `fetch` global —
@@ -140,6 +165,42 @@ export class GoogleCalendarApiService {
     }
   }
 
+  /**
+   * Cambios del calendario principal dentro de `[timeMin, timeMax]`. Con
+   * `updatedMin` trae solo lo modificado desde entonces — incluidos los
+   * borrados (`status: 'cancelled'`), que Google siempre devuelve junto a
+   * `updatedMin`. Recurrentes expandidos en instancias (`singleEvents`).
+   */
+  async listarCambios(
+    accessToken: string,
+    rango: { timeMin: string; timeMax: string; updatedMin?: string },
+  ): Promise<EventoGoogleRemoto[]> {
+    const eventos: EventoGoogleRemoto[] = [];
+    let pageToken: string | undefined;
+    do {
+      const params = new URLSearchParams({
+        singleEvents: 'true',
+        showDeleted: 'true',
+        maxResults: '2500',
+        timeMin: rango.timeMin,
+        timeMax: rango.timeMax,
+      });
+      if (rango.updatedMin) params.set('updatedMin', rango.updatedMin);
+      if (pageToken) params.set('pageToken', pageToken);
+
+      const response = await fetch(`${EVENTS_URL}?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (response.status === 410) throw new SincronizacionVencidaError();
+      if (!response.ok) throw new BadGatewayException('No se pudieron leer los eventos de Google Calendar.');
+
+      const data = (await response.json()) as { items?: EventoGoogleCrudo[]; nextPageToken?: string };
+      for (const item of data.items ?? []) eventos.push(normalizarEvento(item));
+      pageToken = data.nextPageToken;
+    } while (pageToken);
+    return eventos;
+  }
+
   private async llamarEventos(
     accessToken: string,
     method: 'POST' | 'PATCH',
@@ -161,11 +222,41 @@ function mapearEvento(evento: EventoGoogleCalendarInput): Record<string, unknown
     summary: evento.titulo,
     description: evento.descripcion,
     location: evento.ubicacion,
+    status: evento.estadoGoogle,
+    colorId: evento.colorId,
+    extendedProperties: { private: { [MARCA_BANCORA]: '1' } },
   };
   if (evento.fechaSolo) {
-    return { ...base, start: { date: evento.fechaSolo }, end: { date: evento.fechaSolo } };
+    // En Google la fecha de fin de un evento de todo el día es exclusiva: un solo día = [D, D+1).
+    const diaSiguiente = new Date(`${evento.fechaSolo}T00:00:00Z`);
+    diaSiguiente.setUTCDate(diaSiguiente.getUTCDate() + 1);
+    return { ...base, start: { date: evento.fechaSolo }, end: { date: diaSiguiente.toISOString().slice(0, 10) } };
   }
   return { ...base, start: { dateTime: evento.inicio }, end: { dateTime: evento.fin } };
+}
+
+interface EventoGoogleCrudo {
+  id: string;
+  status?: 'confirmed' | 'tentative' | 'cancelled';
+  summary?: string;
+  description?: string;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+  extendedProperties?: { private?: Record<string, string> };
+}
+
+function normalizarEvento(item: EventoGoogleCrudo): EventoGoogleRemoto {
+  return {
+    id: item.id,
+    status: item.status ?? 'confirmed',
+    titulo: item.summary ?? null,
+    descripcion: item.description ?? null,
+    inicio: item.start?.dateTime ?? null,
+    fin: item.end?.dateTime ?? null,
+    fechaInicio: item.start?.date ?? null,
+    fechaFin: item.end?.date ?? null,
+    creadoPorBancora: item.extendedProperties?.private?.[MARCA_BANCORA] === '1',
+  };
 }
 
 /** Decodifica el payload de un JWT `id_token` sin verificar firma — viene directo de la respuesta TLS de Google, canal ya confiable; evita sumar una dependencia de JWT solo para leer un email. */

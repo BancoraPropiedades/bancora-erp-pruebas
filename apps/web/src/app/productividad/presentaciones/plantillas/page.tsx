@@ -44,6 +44,12 @@ export default function PlantillasPresentacionPage() {
         <EmptyState icon={FolderIcon} title="Todavía no hay plantillas" description="Creá la primera para poder generar Presentaciones." />
       ) : (
         <table className={styles.table}>
+          <colgroup>
+            <col />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '24%' }} />
+            <col style={{ width: '14%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Nombre</th>

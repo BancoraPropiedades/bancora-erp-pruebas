@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CreditCardIcon } from '@/shared/lib/icons';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Cobranza } from '@/shared/lib/api/types';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { EmptyState } from '@/shared/ui';
 import { NuevaCobranzaButton } from './NuevaCobranzaButton';
 import styles from '../financiero.module.css';
@@ -45,6 +45,14 @@ export default function CobranzasPage() {
         <EmptyState icon={CreditCardIcon} title="Todavía no hay Cobranzas" description="Registrá la primera desde un Contrato con Alquiler activo." />
       ) : (
         <table className={styles.table}>
+          <colgroup>
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '10%' }} />
+            <col style={{ width: '18%' }} />
+            <col />
+            <col style={{ width: '15%' }} />
+            <col style={{ width: '14%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Fecha de cobro</th>
@@ -58,8 +66,8 @@ export default function CobranzasPage() {
           <tbody>
             {cobranzas.map((cobranza) => (
               <tr key={cobranza.id}>
-                <td>{formatFecha(cobranza.fechaCobro)}</td>
-                <td>{formatFecha(cobranza.periodoDevengado)}</td>
+                <td>{formatDia(cobranza.fechaCobro)}</td>
+                <td>{formatDia(cobranza.periodoDevengado)}</td>
                 <td>{cobranza.contrato ? `Contrato ${cobranza.contrato.id.slice(0, 8)}` : cobranza.alquiler ? `Alquiler ${cobranza.alquiler.id.slice(0, 8)}` : '—'}</td>
                 <td>{cobranza.concepto.etiqueta}</td>
                 <td>{cobranza.metodoPago.etiqueta}</td>

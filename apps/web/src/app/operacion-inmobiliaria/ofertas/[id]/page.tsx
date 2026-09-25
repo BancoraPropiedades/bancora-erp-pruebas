@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ApiError, apiGet } from '@/shared/lib/api/client';
 import type { Consulta, Oferta } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { Badge, Card } from '@/shared/ui';
 import { OfertaActions } from './OfertaActions';
 import styles from './oferta-detail.module.css';
@@ -45,11 +45,11 @@ export default async function OfertaDetailPage({ params }: { params: Promise<{ i
             <dt>Precio</dt>
             <dd>{formatMonto(oferta.precio, oferta.moneda.codigo)}</dd>
             <dt>Vigente desde</dt>
-            <dd>{formatFecha(oferta.vigenteDesde)}</dd>
+            <dd>{formatDia(oferta.vigenteDesde)}</dd>
             {oferta.vigenteHasta && (
               <>
                 <dt>Vigente hasta</dt>
-                <dd>{formatFecha(oferta.vigenteHasta)}</dd>
+                <dd>{formatDia(oferta.vigenteHasta)}</dd>
               </>
             )}
             {oferta.condicionesComerciales && (
@@ -82,7 +82,7 @@ export default async function OfertaDetailPage({ params }: { params: Promise<{ i
               </Link>
               <span className={styles.rowMeta}>
                 <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
-                <span>{formatFecha(consulta.fecha)}</span>
+                <span>{formatDia(consulta.fecha)}</span>
               </span>
             </li>
           ))}

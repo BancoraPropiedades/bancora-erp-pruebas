@@ -34,6 +34,13 @@ export default async function ContactosPage({ searchParams }: { searchParams: Pr
       <div className={styles.ledger}>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
+            <colgroup>
+              <col style={{ width: '24%' }} />
+              <col style={{ width: '14%' }} />
+              <col style={{ width: '15%' }} />
+              <col style={{ width: '22%' }} />
+              <col />
+            </colgroup>
             <thead>
               <tr>
                 <th>Nombre</th>

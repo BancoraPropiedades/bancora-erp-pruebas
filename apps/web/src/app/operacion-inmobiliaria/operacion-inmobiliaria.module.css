@@ -59,6 +59,7 @@
 }
 .table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.86rem;
 }
@@ -72,6 +73,7 @@
   border-bottom: 1px solid var(--hairline);
 }
 .table td {
+  overflow-wrap: anywhere;
   padding: 0.6rem 0.6rem 0.6rem 0;
   border-bottom: 1px solid var(--hairline);
   vertical-align: middle;
@@ -81,6 +83,7 @@
 }
 .numeric {
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }

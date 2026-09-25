@@ -967,8 +967,15 @@ model Presentacion {
 // real en vez de repetir la limitación ya superada.
 // =========================================================================
 
+/// Alineado con Google Calendar (2026-09-22): CONFIRMADO/TENTATIVO/CANCELADO
+/// son los 3 estados de un evento de Google (`confirmed`/`tentative`/
+/// `cancelled`). REALIZADO/NO_REALIZADO son el resultado, propio de
+/// Bancora (en Google se ven como color verde/rojo). REPROGRAMADO es
+/// historial interno: la fila vieja se cierra y la nueva sigue vigente.
 enum EstadoEventoAgenda {
-  PLANIFICADO
+  CONFIRMADO
+  TENTATIVO
+  CANCELADO
   REALIZADO
   NO_REALIZADO
   REPROGRAMADO
@@ -991,7 +998,7 @@ model EventoAgenda {
   descripcion      String?
   fechaHora        DateTime           @map("fecha_hora") @db.Timestamptz(6)
   duracionMinutos  Int?               @map("duracion_minutos")
-  estado           EstadoEventoAgenda @default(PLANIFICADO)
+  estado           EstadoEventoAgenda @default(CONFIRMADO)
   contactoId       String?            @map("contacto_id") @db.Uuid
   contacto         Contacto?          @relation(fields: [contactoId], references: [id])
   propiedadId      String?            @map("propiedad_id") @db.Uuid
@@ -1084,6 +1091,8 @@ model GoogleCalendarConexion {
   googleEmail         String   @map("google_email")
   refreshTokenCifrado String   @map("refresh_token_cifrado")
   scope               String
+  /// Última lectura de cambios Google → Bancora (`updatedMin` de la próxima). `null` = todavía no se importó nada.
+  ultimaSincronizacion DateTime? @map("ultima_sincronizacion") @db.Timestamptz(6)
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1101,7 +1110,9 @@ enum OrigenGoogleCalendarEvento {
 /// necesario para poder actualizar/borrar el evento correcto en syncs
 /// posteriores. `origenId` sin FK real a propósito (mismo criterio que
 /// `Auditoria.entidadId`): referencia polimórfica a Tarea o EventoAgenda
-/// sin acoplar esta tabla a ninguna de las dos en particular.
+/// sin acoplar esta tabla a ninguna de las dos en particular. Desde
+/// 2026-09-22 también mapea eventos creados en Google e importados como
+/// EventoAgenda (`importadoDeGoogle`).
 model GoogleCalendarEvento {
   id            String                     @id @default(uuid()) @db.Uuid
   usuarioId     String                     @map("usuario_id") @db.Uuid
@@ -1109,11 +1120,14 @@ model GoogleCalendarEvento {
   googleEventId String                     @map("google_event_id")
   origenTipo    OrigenGoogleCalendarEvento @map("origen_tipo")
   origenId      String                     @map("origen_id") @db.Uuid
+  /// `true` si el evento nació en Google Calendar y se importó a Bancora (sincronización en doble sentido, 2026-09-22).
+  importadoDeGoogle Boolean                @default(false) @map("importado_de_google")
   createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([origenTipo, origenId])
   @@index([usuarioId])
+  @@index([usuarioId, googleEventId])
   @@map("google_calendar_eventos")
 }
 

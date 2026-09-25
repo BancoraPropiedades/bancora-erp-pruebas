@@ -37,6 +37,13 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
         />
       ) : (
         <table className={styles.table}>
+          <colgroup>
+            <col />
+            <col style={{ width: '13%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '12%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Dirección</th>

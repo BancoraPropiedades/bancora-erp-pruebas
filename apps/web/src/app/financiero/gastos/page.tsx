@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FileTextIcon } from '@/shared/lib/icons';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Gasto, PagadorGasto } from '@/shared/lib/api/types';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { Badge, EmptyState } from '@/shared/ui';
 import { NuevoGastoButton } from './NuevoGastoButton';
 import styles from '../financiero.module.css';
@@ -45,6 +45,13 @@ export default function GastosPage() {
         <EmptyState icon={FileTextIcon} title="Todavía no hay Gastos" description="Registrá el primero desde una Propiedad." />
       ) : (
         <table className={styles.table}>
+          <colgroup>
+            <col style={{ width: '12%' }} />
+            <col />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '18%' }} />
+            <col style={{ width: '14%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Fecha</th>
@@ -57,7 +64,7 @@ export default function GastosPage() {
           <tbody>
             {gastos.map((gasto) => (
               <tr key={gasto.id}>
-                <td>{formatFecha(gasto.fecha)}</td>
+                <td>{formatDia(gasto.fecha)}</td>
                 <td>
                   {gasto.propiedad.direccionCalle} {gasto.propiedad.direccionAltura}
                 </td>
