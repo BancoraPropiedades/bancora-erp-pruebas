@@ -3,6 +3,7 @@ import {
   BuildingIcon,
   CalendarIcon,
   DollarSignIcon,
+  HomeIcon,
   SettingsIcon,
   UserCheckIcon,
 } from '@/shared/lib/icons';
@@ -74,6 +75,19 @@ export const DOMAIN_NAV_ITEMS: DomainNavItem[] = [
     children: [{ slug: 'mi-cuenta', label: 'Mi cuenta', route: '/plataforma/mi-cuenta' }],
   },
 ];
+
+/**
+ * Pantalla de Inicio ("Hoy en Bancora", `app/page.tsx`) — primer ítem del
+ * riel (2026-09-24: antes solo se llegaba entrando a la raíz del sitio, no
+ * había forma de volver desde la navegación). No es un dominio: vive
+ * aparte de `DOMAIN_NAV_ITEMS` y se marca activo solo en la ruta exacta.
+ */
+export const HOME_NAV_ITEM: DomainNavItem = {
+  slug: 'inicio',
+  label: 'Inicio',
+  route: '/',
+  icon: HomeIcon,
+};
 
 export const REPORTS_NAV_ITEM: DomainNavItem = {
   slug: 'reportes',

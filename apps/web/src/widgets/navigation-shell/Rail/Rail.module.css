@@ -34,6 +34,18 @@
    (mismo trazo, sin inventar un ícono nuevo), en dorado sobre el riel
    ink. Reemplaza el badge cuadrado con gradiente + iniciales "BP" que se
    veía genérico. */
+.brandLink {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+  flex: 1;
+  border-radius: 6px;
+}
+.brandLink:focus-visible {
+  outline: 2px solid var(--bancora-gold);
+  outline-offset: 3px;
+}
 .mark {
   width: 34px;
   height: 34px;

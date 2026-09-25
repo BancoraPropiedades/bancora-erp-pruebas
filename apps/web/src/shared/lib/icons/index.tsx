@@ -6,6 +6,10 @@ import { createIcon } from './create-icon';
  * nuevos acá a medida que se necesiten; nunca se mezcla con otra
  * familia visual.
  */
+export const HomeIcon = createIcon(
+  '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
+  'HomeIcon',
+);
 export const GridIcon = createIcon(
   '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   'GridIcon',

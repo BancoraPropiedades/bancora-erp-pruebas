@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRailPin } from '@/features/rail-pin/useRailPin';
-import { DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM } from '@/shared/config/domains';
+import { DOMAIN_NAV_ITEMS, HOME_NAV_ITEM, REPORTS_NAV_ITEM } from '@/shared/config/domains';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@/shared/lib/icons';
 import clsx from 'clsx';
 import Link from 'next/link';
@@ -23,7 +23,7 @@ export interface RailProps {
 export function Rail({ mobileOpen }: RailProps) {
   const { pinned, toggle } = useRailPin();
   const pathname = usePathname();
-  const allItems = [...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM];
+  const allItems = [HOME_NAV_ITEM, ...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM];
 
   // Un ítem con hijos arranca expandido si la ruta actual ya está adentro
   // — así "Comercial" se ve abierto al entrar directo a /comercial/leads/x,
@@ -49,10 +49,13 @@ export function Rail({ mobileOpen }: RailProps) {
       className={clsx(styles.rail, pinned && styles.pinned, mobileOpen && styles.mobileOpen)}
     >
       <div className={styles.brand}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca servido tal cual, sin optimización de next/image */}
-        <img src="/brand/logo-mark-gold.svg" alt="" width={34} height={34} className={styles.mark} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo-white.svg" alt="Bancora Propiedades" width={82} height={20} className={styles.wordmark} />
+        {/* El logo lleva al Inicio, como en cualquier sitio. */}
+        <Link href="/" className={styles.brandLink} title="Ir al Inicio">
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca servido tal cual, sin optimización de next/image */}
+          <img src="/brand/logo-mark-gold.svg" alt="" width={34} height={34} className={styles.mark} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-white.svg" alt="Bancora Propiedades — Inicio" width={82} height={20} className={styles.wordmark} />
+        </Link>
         <button
           type="button"
           className={styles.pinBtn}
@@ -67,7 +70,9 @@ export function Rail({ mobileOpen }: RailProps) {
       <nav className={styles.nav}>
         {allItems.map((item) => {
           const Icon = item.icon;
-          const active = pathname.startsWith(item.route) && !item.children?.some((c) => pathname.startsWith(c.route));
+          // "/" es prefijo de todas las rutas: Inicio solo se marca activo en la ruta exacta.
+          const enRuta = item.route === '/' ? pathname === '/' : pathname.startsWith(item.route);
+          const active = enRuta && !item.children?.some((c) => pathname.startsWith(c.route));
           const abierto = expandido.has(item.slug);
           return (
             <div key={item.slug}>
