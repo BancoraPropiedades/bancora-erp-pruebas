@@ -24,6 +24,7 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
   let cobranzas: CobranzasService;
   let actorId: string;
   let alquilerId: string;
+  let contratoFixtureId: string | undefined;
 
   const carterasCreadasIds: string[] = [];
 
@@ -48,19 +49,30 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
       throw new Error('El seed no corrió — no hay ningún Usuario para usar como actor.');
     actorId = unUsuario.id;
 
-    const unAlquiler = await prisma.alquiler.findFirst();
-    if (!unAlquiler) {
-      throw new Error(
-        'No hay ningún Alquiler sembrado — este test necesita al menos uno (ver el vertical slice Contrato/Alquiler).',
-      );
-    }
-    alquilerId = unAlquiler.id;
+    // Alquiler propio del test (Etapa 4, 2026-09-24): antes dependía de uno
+    // cargado a mano en la base local, que no existe en una base recién
+    // sembrada (CI). Se borra en afterAll.
+    const unaPropiedad = await prisma.propiedad.findFirst();
+    if (!unaPropiedad)
+      throw new Error('No hay ninguna Propiedad sembrada — este test necesita al menos una.');
+    const contrato = await prisma.contrato.create({
+      data: {
+        tipoContrato: 'LOCACION',
+        propiedadId: unaPropiedad.id,
+        fechaFirma: new Date('2026-08-01'),
+        comisionPorcentaje: 5,
+        createdBy: actorId,
+      },
+    });
+    contratoFixtureId = contrato.id;
+    const alquiler = await prisma.alquiler.create({
+      data: { contratoId: contrato.id, createdBy: actorId },
+    });
+    alquilerId = alquiler.id;
   });
 
   afterAll(async () => {
     if (carterasCreadasIds.length > 0) {
-      // Las Cobranzas de test referencian Alquileres reales (no creados por
-      // este test) — solo se limpian las Carteras/Movimientos propios.
       await prisma.cobranza.deleteMany({
         where: { movimientos: { some: { carteraDestinoId: { in: carterasCreadasIds } } } },
       });
@@ -68,6 +80,11 @@ describe('Financiero Slice 2 — Cobranza (integración real)', () => {
         where: { carteraDestinoId: { in: carterasCreadasIds } },
       });
       await prisma.cartera.deleteMany({ where: { id: { in: carterasCreadasIds } } });
+    }
+    if (contratoFixtureId) {
+      await prisma.cobranza.deleteMany({ where: { alquilerId } });
+      await prisma.alquiler.deleteMany({ where: { contratoId: contratoFixtureId } });
+      await prisma.contrato.deleteMany({ where: { id: contratoFixtureId } });
     }
     await prisma.$disconnect();
   });
