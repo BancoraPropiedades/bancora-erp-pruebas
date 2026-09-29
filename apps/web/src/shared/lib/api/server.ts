@@ -11,11 +11,11 @@
  */
 import { cookies } from 'next/headers';
 import { ApiError } from './client';
-import { ACCESS_TOKEN_COOKIE, API_URL } from './config';
+import { ACCESS_TOKEN_COOKIE, API_INTERNAL_URL } from './config';
 
 export async function apiGetServidor<T>(path: string): Promise<T> {
   const token = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(`${API_INTERNAL_URL}${path}`, {
     headers: token ? { Cookie: `${ACCESS_TOKEN_COOKIE}=${token}` } : {},
     cache: 'no-store',
   });
