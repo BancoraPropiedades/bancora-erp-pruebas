@@ -1,0 +1,76 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.subtitle {
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  margin: 0.35rem 0 0;
+}
+.avisoOk {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+.avisoError {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+.descripcion {
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  max-width: 60ch;
+  margin: 0 0 1rem;
+}
+.estadoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.email {
+  margin-left: 0.6rem;
+  color: var(--text-dim);
+  font-size: 0.86rem;
+}
+.seccion {
+  margin-top: 1.25rem;
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  max-width: 24rem;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.form input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.55rem;
+  font-weight: 400;
+  color: var(--text);
+}
+.error {
+  color: var(--danger);
+  font-size: 0.82rem;
+  margin: 0;
+}

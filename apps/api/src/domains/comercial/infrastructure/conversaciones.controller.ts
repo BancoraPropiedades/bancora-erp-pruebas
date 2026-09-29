@@ -1,11 +1,15 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { OptionalActorId } from '@infrastructure/auth/actor.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
+import { Controller, Get, Param, Query, ParseUUIDPipe } from '@nestjs/common';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { ConversacionesService } from '../application/conversaciones.service';
 
-/** Público en esta etapa (temporal, sin login real todavía). Solo lectura — ver nota en `ConversacionesService`. */
+/**
+ * Contenido real de mensajes con clientes (`00_6_DATA_PHILOSOPHY.md` §21.5:
+ * mismo nivel de protección que la información financiera). Requiere
+ * sesión real desde 2026-09-24 (antes era `@Public()`, deuda de seguridad
+ * saldada) y toda lectura de una conversación o sus mensajes se audita
+ * con el Usuario que la hizo.
+ */
 @Controller('conversaciones')
-@Public()
 export class ConversacionesController {
   constructor(private readonly conversaciones: ConversacionesService) {}
 
@@ -15,12 +19,12 @@ export class ConversacionesController {
   }
 
   @Get(':id')
-  obtener(@Param('id') id: string, @OptionalActorId() actorId?: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.conversaciones.obtener(id, actorId);
   }
 
   @Get(':id/mensajes')
-  listarMensajes(@Param('id') id: string, @OptionalActorId() actorId?: string) {
+  listarMensajes(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.conversaciones.listarMensajes(id, actorId);
   }
 }

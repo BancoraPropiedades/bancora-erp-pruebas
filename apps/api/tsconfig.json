@@ -8,6 +8,6 @@
       "@infrastructure/*": ["infrastructure/*"]
     }
   },
-  "include": ["src/**/*.ts", "prisma/seed.ts"],
-  "exclude": ["node_modules", "dist"]
+  "include": ["src/**/*.ts", "prisma/**/*.ts", "scripts/**/*.ts"],
+  "exclude": ["node_modules", "dist", "scripts/import-whatsapp-contactos.ts"]
 }

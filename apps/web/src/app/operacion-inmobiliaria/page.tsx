@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { apiGet } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Oferta, Propiedad } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatMonto } from '@/shared/lib/format';
@@ -8,8 +8,8 @@ import styles from './operacion-inmobiliaria.module.css';
 
 export default async function OperacionInmobiliariaPage() {
   const [propiedades, ofertas] = await Promise.all([
-    apiGet<Propiedad[]>('/propiedades'),
-    apiGet<Oferta[]>('/ofertas'),
+    apiGetServidor<Propiedad[]>('/propiedades'),
+    apiGetServidor<Oferta[]>('/ofertas'),
   ]);
   const ofertasPorPropiedad = new Map<string, Oferta[]>();
   for (const oferta of ofertas) {

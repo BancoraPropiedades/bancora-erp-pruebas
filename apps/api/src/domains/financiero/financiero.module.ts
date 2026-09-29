@@ -2,18 +2,25 @@ import { Module } from '@nestjs/common';
 import { PlataformaModule } from '@domains/plataforma/plataforma.module';
 import { AuditModule } from '@infrastructure/audit/audit.module';
 import { CarterasService } from './application/carteras.service';
+import { CobranzasService } from './application/cobranzas.service';
+import { GastosService } from './application/gastos.service';
 import { MovimientosFinancierosService } from './application/movimientos-financieros.service';
 import { CarterasController } from './infrastructure/carteras.controller';
+import { CobranzasController } from './infrastructure/cobranzas.controller';
+import { GastosController } from './infrastructure/gastos.controller';
 import { MovimientosFinancierosController } from './infrastructure/movimientos-financieros.controller';
 
 /**
  * Dominio Financiero (docs/01_SYSTEM_ARCHITECTURE.md §5).
  *
- * Slice 1 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md, sobre
- * docs/02_DATABASE_DESIGN.md v1.4 y docs/01_5_DOMAIN_MODEL.md v1.6):
- * Cartera + Movimiento Financiero — el motor básico de Tesorería sobre el
- * que se construirán Cobranza (Slice 2), Gasto (Slice 3), Obligación
- * Financiera (Slice 4) y Liquidación (Slice 5).
+ * Slice 1 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md): Cartera +
+ * Movimiento Financiero — el motor básico de Tesorería. Slice 2
+ * (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_2.md): Cobranza, y Slice 3
+ * (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_3.md): Gasto — ambos nacen
+ * atados a un Movimiento Financiero real creado en la misma transacción
+ * (`CobranzasService`/`GastosService` inyectan `MovimientosFinancierosService`
+ * y reusan su `crearMovimientoEnTx`). Obligación Financiera (Slice 4) y
+ * Liquidación (Slice 5) siguen sin implementar.
  *
  * Solo importa `PlataformaModule` (para `CatalogosService` — resolver
  * moneda/tipo_cartera/categoria_movimiento_financiero/centro_gasto) y
@@ -29,8 +36,8 @@ import { MovimientosFinancierosController } from './infrastructure/movimientos-f
  */
 @Module({
   imports: [PlataformaModule, AuditModule],
-  providers: [CarterasService, MovimientosFinancierosService],
-  controllers: [CarterasController, MovimientosFinancierosController],
-  exports: [CarterasService, MovimientosFinancierosService],
+  providers: [CarterasService, MovimientosFinancierosService, CobranzasService, GastosService],
+  controllers: [CarterasController, MovimientosFinancierosController, CobranzasController, GastosController],
+  exports: [CarterasService, MovimientosFinancierosService, CobranzasService, GastosService],
 })
 export class FinancieroModule {}

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ApiError, apiGet } from '@/shared/lib/api/client';
+import { ApiError } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
 import { PropiedadDetail } from './PropiedadDetail';
 import styles from './propiedad-detail.module.css';
@@ -17,14 +18,14 @@ export default async function PropiedadDetailPage({
 
   let propiedad: Propiedad;
   try {
-    propiedad = await apiGet<Propiedad>(`/propiedades/${id}`);
+    propiedad = await apiGetServidor<Propiedad>(`/propiedades/${id}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
   const [titularidades, contratos] = await Promise.all([
-    apiGet<Titularidad[]>(`/titularidades?propiedadId=${id}`),
-    apiGet<Contrato[]>(`/contratos?propiedadId=${id}`),
+    apiGetServidor<Titularidad[]>(`/titularidades?propiedadId=${id}`),
+    apiGetServidor<Contrato[]>(`/contratos?propiedadId=${id}`),
   ]);
 
   return (

@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPatch } from '@/shared/lib/api/client';
 import type { Consulta, Lead, Oferta, OrigenDato } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { Badge, Button, Card, ProvenanceTag } from '@/shared/ui';
+import { EditarConsultaButton } from './EditarConsultaButton';
 import styles from './contacto-detail.module.css';
 
 /** Un campo mostrado junto a su proveniencia (docs/00_6_DATA_PHILOSOPHY.md §18.6) — solo si la Consulta tiene un valor para él. */
@@ -25,7 +25,6 @@ const CAMPOS: { clave: keyof Consulta; provKey: string; etiqueta: string; format
 
 export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Consulta; leadsDelContacto?: Lead[] }) {
   const router = useRouter();
-  const { actorId } = useActor();
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const [ofertas, setOfertas] = useState<Oferta[]>([]);
   const [ofertaId, setOfertaId] = useState('');
@@ -38,10 +37,9 @@ export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Co
   }, [consulta.ofertaId]);
 
   async function confirmar(campo: string) {
-    if (!actorId) return;
     setConfirmando(campo);
     try {
-      await apiPatch(`/consultas/${consulta.id}/proveniencia`, { campo }, actorId);
+      await apiPatch(`/consultas/${consulta.id}/proveniencia`, { campo });
       router.refresh();
     } finally {
       setConfirmando(null);
@@ -49,10 +47,10 @@ export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Co
   }
 
   async function vincularOferta() {
-    if (!actorId || !ofertaId) return;
+    if (!ofertaId) return;
     setVinculando(true);
     try {
-      await apiPatch(`/consultas/${consulta.id}/oferta`, { ofertaId }, actorId);
+      await apiPatch(`/consultas/${consulta.id}/oferta`, { ofertaId });
       router.refresh();
     } finally {
       setVinculando(false);
@@ -60,10 +58,10 @@ export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Co
   }
 
   async function vincularLead() {
-    if (!actorId || !leadId) return;
+    if (!leadId) return;
     setVinculando(true);
     try {
-      await apiPatch(`/consultas/${consulta.id}/lead`, { leadId }, actorId);
+      await apiPatch(`/consultas/${consulta.id}/lead`, { leadId });
       router.refresh();
     } finally {
       setVinculando(false);
@@ -80,7 +78,7 @@ export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Co
       <div className={styles.consultaHead}>
         <div>
           <b>{consulta.operacionBuscada?.etiqueta ?? 'Consulta'}</b>{' '}
-          <span className={styles.fecha}>{formatFecha(consulta.fecha)}</span>
+          <span className={styles.fecha}>{formatDia(consulta.fecha)}</span>
         </div>
         <div className={styles.consultaBadges}>
           <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
@@ -90,6 +88,7 @@ export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Co
               Interesado en {consulta.oferta.codigoReferencia ?? 'una Oferta'}
             </Link>
           )}
+          <EditarConsultaButton consulta={consulta} />
         </div>
       </div>
 

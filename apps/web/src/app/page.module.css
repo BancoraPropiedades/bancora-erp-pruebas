@@ -1,70 +1,73 @@
-/* Dashboard hero — editorial, no "panel de administración": una foto
-   panorámica de Bariloche como identidad de marca, con el saludo del
-   día encima. Sangra hasta el borde de `.pageContent` (que trae padding
-   propio) usando márgenes negativos, igual que en el prototipo. */
-.hero {
-  position: relative;
-  height: 280px;
-  margin: -1.7rem -2rem 1.5rem;
-  overflow: hidden;
-}
-.heroImg {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.heroOverlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(20, 18, 14, 0.15) 0%, rgba(20, 18, 14, 0.72) 100%);
-}
-.heroCopy {
-  position: absolute;
-  left: 2rem;
-  right: 2rem;
-  bottom: 1.6rem;
-  color: var(--bancora-cream, #f3eee4);
+/* Inicio / "Hoy en Bancora" — encabezado editorial sobrio, sin foto de
+   marca: esta pantalla es una herramienta de trabajo diaria, no una
+   portada (docs — decisión: abandonar el hero turístico de Bariloche). */
+.header {
+  margin-bottom: 1.5rem;
 }
 .eyebrow {
   font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: rgba(255, 250, 245, 0.75);
-  margin-bottom: 0.3rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bancora-oro, var(--text-dim));
+  margin-bottom: 0.2rem;
 }
-.heroCopy h1 {
+.header h1 {
   margin: 0;
-  font-size: 1.9rem;
-  color: #fff;
-}
-.tagline {
-  font-family: var(--font-accent);
-  font-style: italic;
-  font-size: 1.05rem;
-  margin: 0.25rem 0 0;
-  color: rgba(255, 250, 245, 0.88);
+  font-size: 1.65rem;
 }
 
-@media (max-width: 780px) {
-  .hero {
-    height: 220px;
-    margin: -1.1rem -1rem 1.25rem;
-  }
-  .heroCopy {
-    left: 1.1rem;
-    right: 1.1rem;
-  }
-  .heroCopy h1 {
-    font-size: 1.5rem;
-  }
+.section {
+  margin-bottom: 1.75rem;
+}
+.sectionTitle {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin: 0 0 0.75rem;
+}
+
+/* Requiere atención — una tarjeta por tipo de pendiente, nunca un número
+   suelto: cada fila entra directo al contacto/lead/oferta en cuestión. */
+.atencionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+.atencionHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-bottom: 0.5rem;
+}
+.atencionIcon {
+  width: 16px;
+  height: 16px;
+  color: var(--bancora-oro, #b8862f);
+  flex-shrink: 0;
+}
+.masItems {
+  margin: 0.4rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-faint);
 }
 
 .columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 1rem;
+  margin-bottom: 1.75rem;
 }
+.accionesRapidas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -93,10 +96,14 @@
   color: var(--text-dim);
   white-space: nowrap;
 }
+.actividadSubtitulo {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  margin-top: 0.1rem;
+}
 .empty {
   padding: 0.75rem 0;
   color: var(--text-faint);
-  font-style: italic;
   font-size: 0.85rem;
 }
 .verTodos {
@@ -104,4 +111,31 @@
   margin-top: 0.75rem;
   font-size: 0.82rem;
   font-weight: 600;
+}
+
+.statLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+.statLink:hover {
+  border-radius: var(--radius-lg);
+}
+.statLink:hover > * {
+  border-color: var(--bancora-oro, var(--text-dim));
+}
+
+@media (max-width: 780px) {
+  .header h1 {
+    font-size: 1.35rem;
+  }
+  .row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+  .rowMeta {
+    white-space: normal;
+  }
 }

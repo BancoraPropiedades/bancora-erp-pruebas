@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { apiGet } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Lead } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatFecha } from '@/shared/lib/format';
@@ -13,7 +13,7 @@ export default async function LeadsPage({
   searchParams: Promise<{ estadoCodigo?: string }>;
 }) {
   const { estadoCodigo } = await searchParams;
-  const leads = await apiGet<Lead[]>(`/leads${estadoCodigo ? `?estadoCodigo=${estadoCodigo}` : ''}`);
+  const leads = await apiGetServidor<Lead[]>(`/leads${estadoCodigo ? `?estadoCodigo=${estadoCodigo}` : ''}`);
 
   return (
     <div>
@@ -27,6 +27,13 @@ export default async function LeadsPage({
 
       <Card>
         <table className={styles.table}>
+          <colgroup>
+            <col />
+            <col style={{ width: '16%' }} />
+            <col style={{ width: '14%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '13%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Contacto</th>

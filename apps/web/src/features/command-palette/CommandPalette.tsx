@@ -1,7 +1,7 @@
 'use client';
 
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM, type DomainNavItem } from '@/shared/config/domains';
+import { DOMAIN_NAV_ITEMS, HOME_NAV_ITEM, REPORTS_NAV_ITEM, type DomainNavItem } from '@/shared/config/domains';
 import { MoonIcon, SearchIcon, SunIcon } from '@/shared/lib/icons';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';
@@ -38,7 +38,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   const navCommands: Command[] = useMemo(
     () =>
-      [...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM].map((item: DomainNavItem) => ({
+      [HOME_NAV_ITEM, ...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM].map((item: DomainNavItem) => ({
         id: `nav-${item.slug}`,
         label: item.label,
         type: 'Ir a',

@@ -1,3 +1,97 @@
+.tabs {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.tab,
+.tabActive {
+  padding: 0.6rem 0.9rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab:hover {
+  color: var(--text);
+}
+.tabActive {
+  color: var(--accent-text, var(--text));
+  border-bottom-color: var(--accent-strong, var(--text));
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+.searchRow {
+  margin-bottom: 1.25rem;
+}
+.searchRow input {
+  width: 100%;
+  max-width: 26rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.5rem 0.7rem;
+  color: var(--text);
+}
+.filterRow {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+}
+.filterRow a {
+  padding: 0.4rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.filterActive {
+  color: var(--accent-text, var(--text)) !important;
+  border-color: var(--accent-strong, var(--text)) !important;
+}
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+.table th {
+  text-align: left;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-faint);
+  padding: 0 0.6rem 0.6rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.table td {
+  overflow-wrap: anywhere;
+  padding: 0.6rem 0.6rem 0.6rem 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+}
+.table tr:last-child td {
+  border-bottom: none;
+}
+.numeric {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.limiteAviso {
+  color: var(--text-faint);
+  font-size: 0.82rem;
+  margin-top: 0.75rem;
+}
 .subtitle {
   color: var(--text-dim);
   font-size: 0.88rem;
@@ -45,6 +139,5 @@
 }
 .empty {
   color: var(--text-faint);
-  font-style: italic;
   font-size: 0.85rem;
 }

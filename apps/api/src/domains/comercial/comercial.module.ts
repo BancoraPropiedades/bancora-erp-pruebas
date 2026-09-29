@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PlataformaModule } from '@domains/plataforma/plataforma.module';
 import { AuditModule } from '@infrastructure/audit/audit.module';
+import { GeminiModule } from '@infrastructure/gemini/gemini.module';
 import { AsignacionesRolService } from './application/asignaciones-rol.service';
 import { ContactosService } from './application/contactos.service';
 import { ConsultasService } from './application/consultas.service';
@@ -35,7 +36,7 @@ import { LeadsController } from './infrastructure/leads.controller';
  * sigue fuera de alcance (ver README.md de esta carpeta).
  */
 @Module({
-  imports: [PlataformaModule, AuditModule],
+  imports: [PlataformaModule, AuditModule, GeminiModule],
   providers: [ContactosService, LeadsService, ConsultasService, ConversacionesService, AsignacionesRolService],
   controllers: [ContactosController, LeadsController, ConsultasController, ConversacionesController, AsignacionesRolController],
   exports: [ContactosService, LeadsService, ConsultasService, ConversacionesService, AsignacionesRolService],

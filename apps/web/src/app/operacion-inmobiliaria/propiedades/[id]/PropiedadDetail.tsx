@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { CalendarIcon, CreditCardIcon, DollarSignIcon, FolderIcon, GridIcon, UsersIcon } from '@/shared/lib/icons';
 import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
@@ -182,8 +182,8 @@ export function PropiedadDetail({
                 <span className={styles.rowMeta}>
                   <Badge variant={t.vigenteHasta ? 'neutral' : 'success'}>{t.porcentaje}%</Badge>
                   <span>
-                    desde {formatFecha(t.vigenteDesde)}
-                    {t.vigenteHasta ? ` hasta ${formatFecha(t.vigenteHasta)}` : ' · vigente'}
+                    desde {formatDia(t.vigenteDesde)}
+                    {t.vigenteHasta ? ` hasta ${formatDia(t.vigenteHasta)}` : ' · vigente'}
                   </span>
                 </span>
               </li>
@@ -203,7 +203,7 @@ export function PropiedadDetail({
             <Card key={c.id} className={styles.contratoCard}>
               <div className={styles.contratoHead}>
                 <span className={styles.rowTitle}>
-                  {c.tipoContrato === 'LOCACION' ? 'Locación' : 'Venta'} — firmado {formatFecha(c.fechaFirma)}
+                  {c.tipoContrato === 'LOCACION' ? 'Locación' : 'Venta'} — firmado {formatDia(c.fechaFirma)}
                 </span>
                 <Badge variant={varianteEstado(c.estado)}>{c.estado.replace('_', ' ')}</Badge>
               </div>
@@ -217,7 +217,7 @@ export function PropiedadDetail({
               <dl className={styles.dl}>
                 <dt>Vigencia</dt>
                 <dd>
-                  {formatFecha(c.fechaInicio)} — {formatFecha(c.fechaFin)}
+                  {formatDia(c.fechaInicio)} — {formatDia(c.fechaFin)}
                 </dd>
                 {c.depositoImporte && (
                   <>
@@ -236,7 +236,7 @@ export function PropiedadDetail({
                 <p className={styles.aviso}>
                   {c.fechaInicio && new Date(c.fechaInicio) <= new Date()
                     ? 'Cumple las condiciones para activar el Alquiler — hacelo desde la pestaña Alquiler.'
-                    : `El Alquiler se podrá activar cuando llegue la fecha de inicio (${formatFecha(c.fechaInicio)}).`}
+                    : `El Alquiler se podrá activar cuando llegue la fecha de inicio (${formatDia(c.fechaInicio)}).`}
                 </p>
               )}
             </Card>
@@ -258,7 +258,7 @@ export function PropiedadDetail({
                 <Badge variant="success">Activo</Badge>
               </div>
               <p className={styles.rowMeta}>
-                Contrato firmado {formatFecha(contratoConAlquiler.fechaFirma)} —{' '}
+                Contrato firmado {formatDia(contratoConAlquiler.fechaFirma)} —{' '}
                 {contratoConAlquiler.partes.map((p) => `${p.rolEnContrato.etiqueta}: ${p.contacto.nombreCompleto}`).join(' · ')}
               </p>
               {contratoConAlquiler.alquiler.condicionesEconomicas
@@ -272,14 +272,14 @@ export function PropiedadDetail({
                     <dt>Día de vencimiento</dt>
                     <dd>{ce.diaVencimiento}</dd>
                     <dt>Vigente desde</dt>
-                    <dd>{formatFecha(ce.vigenteDesde)}</dd>
+                    <dd>{formatDia(ce.vigenteDesde)}</dd>
                   </dl>
                 ))}
             </div>
           ) : contratoActivable ? (
             <div>
               <p className={styles.empty}>
-                El Contrato de locación firmado {formatFecha(contratoActivable.fechaFirma)} cumple las condiciones de
+                El Contrato de locación firmado {formatDia(contratoActivable.fechaFirma)} cumple las condiciones de
                 activación (Propietario, Inquilino y fecha de inicio alcanzados). Falta la primera condición económica.
               </p>
               <ActivarAlquilerButton contratoId={contratoActivable.id} />

@@ -1,14 +1,18 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { ActorId } from '@infrastructure/auth/actor.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
+import { Body, Controller, Get, Param, Post, Query, ParseUUIDPipe } from '@nestjs/common';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { AlquileresService } from '../application/alquileres.service';
 import { ContratosService } from '../application/contratos.service';
 import { ActivarAlquilerDto } from './dto/activar-alquiler.dto';
 import { CrearContratoDto } from './dto/crear-contrato.dto';
 
-/** Público en esta etapa (temporal, sin login real todavía). */
+/**
+ * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
+ * antes las lecturas eran `@Public()` y exponían datos de clientes sin
+ * login; las pantallas que leen desde el servidor ahora reenvían la
+ * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
+ * negocio definida más allá de "estar autenticado".
+ */
 @Controller('contratos')
-@Public()
 export class ContratosController {
   constructor(
     private readonly contratos: ContratosService,
@@ -21,22 +25,26 @@ export class ContratosController {
   }
 
   @Get(':id')
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.contratos.obtener(id);
   }
 
   @Post()
-  crear(@Body() dto: CrearContratoDto, @ActorId() actorId: string) {
+  crear(@Body() dto: CrearContratoDto, @CurrentUserId() actorId: string) {
     return this.contratos.crear(dto, actorId);
   }
 
   @Get(':id/alquiler')
-  obtenerAlquiler(@Param('id') id: string) {
+  obtenerAlquiler(@Param('id', ParseUUIDPipe) id: string) {
     return this.alquileres.obtenerPorContrato(id);
   }
 
   @Post(':id/alquiler')
-  activarAlquiler(@Param('id') id: string, @Body() dto: ActivarAlquilerDto, @ActorId() actorId: string) {
+  activarAlquiler(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActivarAlquilerDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.alquileres.activar(id, dto, actorId);
   }
 }

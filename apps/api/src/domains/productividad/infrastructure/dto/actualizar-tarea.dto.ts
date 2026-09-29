@@ -1,0 +1,39 @@
+import { PrioridadTarea } from '@prisma/client';
+import { IsEnum, IsISO8601, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+
+/** No incluye `estado` — eso pasa por `PATCH :id/estado` (transición validada aparte). */
+export class ActualizarTareaDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  titulo?: string;
+
+  @IsOptional()
+  @IsString()
+  descripcion?: string;
+
+  @IsOptional()
+  @IsEnum(PrioridadTarea)
+  prioridad?: PrioridadTarea;
+
+  @IsOptional()
+  @IsUUID()
+  asignadoAId?: string;
+
+  @IsOptional()
+  @IsISO8601()
+  /** `null` quita el vencimiento (y el evento de Google Calendar asociado). */
+  fechaVencimiento?: string | null;
+
+  @IsOptional()
+  @IsUUID()
+  contactoId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  propiedadId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  contratoId?: string;
+}

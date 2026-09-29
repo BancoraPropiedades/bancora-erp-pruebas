@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPatch } from '@/shared/lib/api/client';
 import type { CatalogoValor, Oferta } from '@/shared/lib/api/types';
 import { Button, Card } from '@/shared/ui';
@@ -10,7 +9,6 @@ import styles from '../oferta-form.module.css';
 
 export function OfertaActions({ oferta }: { oferta: Oferta }) {
   const router = useRouter();
-  const { actorId } = useActor();
   const [estados, setEstados] = useState<CatalogoValor[]>([]);
   const [precio, setPrecio] = useState(oferta.precio);
   const [estadoPublicacionCodigo, setEstadoPublicacionCodigo] = useState(oferta.estadoPublicacion.codigo);
@@ -22,11 +20,10 @@ export function OfertaActions({ oferta }: { oferta: Oferta }) {
   }, []);
 
   async function guardar() {
-    if (!actorId) return;
     setEnviando(true);
     setError(null);
     try {
-      await apiPatch(`/ofertas/${oferta.id}`, { precio: Number(precio), estadoPublicacionCodigo }, actorId);
+      await apiPatch(`/ofertas/${oferta.id}`, { precio: Number(precio), estadoPublicacionCodigo });
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo actualizar la Oferta.');
@@ -36,11 +33,10 @@ export function OfertaActions({ oferta }: { oferta: Oferta }) {
   }
 
   async function finalizar() {
-    if (!actorId) return;
     setEnviando(true);
     setError(null);
     try {
-      await apiPatch(`/ofertas/${oferta.id}/finalizar`, {}, actorId);
+      await apiPatch(`/ofertas/${oferta.id}/finalizar`, {});
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo finalizar la vigencia.');

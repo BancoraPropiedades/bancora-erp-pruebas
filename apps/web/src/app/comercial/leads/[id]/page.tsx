@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ApiError, apiGet } from '@/shared/lib/api/client';
-import type { Consulta, Lead, Usuario } from '@/shared/lib/api/types';
+import { ApiError } from '@/shared/lib/api/client';
+import { apiGetServidor } from '@/shared/lib/api/server';
+import type { Consulta, Lead } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatFecha, formatMonto } from '@/shared/lib/format';
 import { Badge, Card } from '@/shared/ui';
+import { AgenteAsignadoLabel } from './AgenteAsignadoLabel';
 import { LeadActions } from './LeadActions';
 import styles from './lead-detail.module.css';
 
@@ -13,16 +15,16 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
 
   let lead: Lead;
   try {
-    lead = await apiGet<Lead>(`/leads/${id}`);
+    lead = await apiGetServidor<Lead>(`/leads/${id}`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-  const [consultas, usuarios] = await Promise.all([
-    apiGet<Consulta[]>(`/consultas?leadId=${id}`),
-    apiGet<Usuario[]>('/usuarios'),
-  ]);
-  const agente = usuarios.find((u) => u.id === lead.agenteAsignadoId);
+  // `usuarios` ya no se resuelve acá (Server Component): `GET /usuarios`
+  // dejó de ser público (feat/auth-mvp, Fase 10) y la cookie `HttpOnly` de
+  // sesión solo la adjunta el navegador — `AgenteAsignadoLabel`/`LeadActions`
+  // lo resuelven ellos mismos del lado del cliente (`useUsuarios()`).
+  const consultas = await apiGetServidor<Consulta[]>(`/consultas?leadId=${id}`);
 
   return (
     <div>
@@ -45,7 +47,9 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
             <dt>Prioridad</dt>
             <dd>{lead.prioridad?.etiqueta ?? '—'}</dd>
             <dt>Agente asignado</dt>
-            <dd>{agente?.nombreCompleto ?? 'Sin asignar'}</dd>
+            <dd>
+              <AgenteAsignadoLabel usuarioId={lead.agenteAsignadoId} />
+            </dd>
             <dt>Creado</dt>
             <dd>{formatFecha(lead.createdAt)}</dd>
             {lead.motivoPerdida && (
@@ -63,7 +67,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
           </dl>
         </Card>
 
-        <LeadActions lead={lead} usuarios={usuarios} />
+        <LeadActions lead={lead} />
       </div>
 
       <Card title={`Consultas de este Lead (${consultas.length})`} className={styles.consultas}>
@@ -76,7 +80,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
               <span className={styles.rowMeta}>
                 <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
                 <span>{formatMonto(consulta.presupuestoMonto, consulta.presupuestoMoneda?.codigo)}</span>
-                <span>{formatFecha(consulta.fecha)}</span>
+                <span>{formatDia(consulta.fecha)}</span>
               </span>
             </li>
           ))}

@@ -1,0 +1,128 @@
+name: CI
+
+# Etapa 0 del roadmap de deploy (ver docs internos de la sesión): red de
+# seguridad mínima mientras seguimos construyendo módulos — typecheck,
+# lint y tests unitarios en cada push/PR. Desde la Etapa 4, un segundo
+# job corre los tests de integración contra un Postgres efímero (ver
+# `apps/api/jest.config.js`). El deploy llega en etapas posteriores.
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    env:
+      # Solo necesaria para que `prisma generate` no falle por falta de la
+      # variable — no se conecta a esta base en ningún paso de este workflow.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      STORAGE_ACCESS_KEY: ci
+      STORAGE_SECRET_KEY: ci
+      JWT_ACCESS_SECRET: ci_access_secret_placeholder_min_32_chars_ok
+      JWT_REFRESH_SECRET: ci_refresh_secret_placeholder_min_32_chars_ok
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Generar cliente de Prisma
+        run: pnpm db:generate
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Tests unitarios
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  # Etapa 4 (2026-09-24): tests de integración contra un Postgres real
+  # efímero — flujos de Auth, Comercial, Operación Inmobiliaria,
+  # Productividad y Financiero por HTTP real. Base nueva en cada corrida:
+  # migraciones + seed de desarrollo. Las integraciones externas (Google,
+  # Gemini, Anthropic) nunca se llaman — los tests las reemplazan por
+  # dobles, por eso sus claves acá son valores vacíos.
+  integracion:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      STORAGE_ACCESS_KEY: ci
+      STORAGE_SECRET_KEY: ci
+      JWT_ACCESS_SECRET: ci_access_secret_placeholder_min_32_chars_ok
+      JWT_REFRESH_SECRET: ci_refresh_secret_placeholder_min_32_chars_ok
+      TOKEN_ENCRYPTION_KEY: ci_token_encryption_placeholder_32_chars
+      GEMINI_API_KEY: ''
+      ANTHROPIC_API_KEY: ''
+      GOOGLE_CALENDAR_CLIENT_ID: ''
+      GOOGLE_CALENDAR_CLIENT_SECRET: ''
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Generar cliente de Prisma
+        run: pnpm db:generate
+
+      - name: Migraciones
+        run: pnpm --filter @bancora/api exec prisma migrate deploy
+
+      - name: Seed de desarrollo
+        run: pnpm db:seed
+
+      - name: Tests de integración
+        run: pnpm --filter @bancora/api test:integration
+
+      # El build tiene que poder arrancar tal cual lo hace producción
+      # (`pnpm start`), no solo compilar — 2026-09-29: el `start` apuntaba a
+      # un archivo que el build no generaba y CI no lo detectaba.
+      - name: Arranque desde el build + health check
+        env:
+          NODE_ENV: production
+          PORT: 3001
+        run: |
+          pnpm --filter @bancora/api build
+          pnpm --filter @bancora/api start > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3001/api/health; then exit 0; fi
+            sleep 2
+          done
+          cat api.log
+          exit 1

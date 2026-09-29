@@ -14,7 +14,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   // modelo de negocio (dominio Plataforma) — no es una excepción a
   // ignorar más adelante, es consecuencia directa de la decisión de
   // "persistencia mínima" vigente.
-   
+
   async onModuleInit(): Promise<void> {
     await this.$connect();
   }
@@ -22,5 +22,4 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
   }
-   
 }

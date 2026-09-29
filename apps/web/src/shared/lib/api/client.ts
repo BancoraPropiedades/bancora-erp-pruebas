@@ -5,11 +5,18 @@
  * proyecto todavía) — server components llaman `apiGet` directo en cada
  * request, y las islas de cliente usan `apiPost`/`apiPatch` para mutar.
  *
- * `X-Usuario-Id` es el mecanismo temporal que identifica quién escribe,
- * mientras no exista login real (ver `apps/api/src/infrastructure/auth/actor.decorator.ts`
- * y `useActor()` en `shared/lib/api/actor.tsx`).
+ * **Hardening (bloqueante 1, feat/auth-mvp):** la identidad de quien
+ * escribe ya no viaja en ningún header ni body que este archivo arme —
+ * `credentials: 'include'` le dice al navegador que adjunte la cookie
+ * `HttpOnly` de sesión sola (inaccesible para este código, por diseño).
+ * El backend resuelve el actor desde `request.user.sub`. Server Components
+ * (que corren en el proceso de Node de Next.js, sin la cookie del
+ * navegador) siguen sin poder autenticarse — por eso las pantallas que
+ * necesitan sesión (Financiero, resolución de nombres de Usuario) son
+ * Client Component y hacen este fetch desde el navegador.
  */
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+import { API_URL } from './config';
+import { refreshSession } from './session-store';
 
 export class ApiError extends Error {
   constructor(
@@ -31,12 +38,23 @@ async function parseError(response: Response): Promise<string> {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, permitirRefresh = true): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
+    credentials: 'include',
     cache: 'no-store',
   });
+
+  // Access token vencido/inválido: se intenta renovar una única vez (la
+  // cookie de refresh viaja sola) antes de propagar el error —
+  // transparente para el caller. Si el refresh también falla, la sesión
+  // se da por terminada (`refreshSession()` ya limpia el estado local).
+  if (response.status === 401 && permitirRefresh) {
+    const renovado = await refreshSession();
+    if (renovado) return request<T>(path, init, false);
+  }
+
   if (!response.ok) throw new ApiError(response.status, await parseError(response));
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -46,10 +64,10 @@ export function apiGet<T>(path: string): Promise<T> {
   return request<T>(path);
 }
 
-export function apiPost<T>(path: string, body: unknown, actorId: string): Promise<T> {
-  return request<T>(path, { method: 'POST', body: JSON.stringify(body), headers: { 'X-Usuario-Id': actorId } });
+export function apiPost<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, { method: 'POST', body: JSON.stringify(body) });
 }
 
-export function apiPatch<T>(path: string, body: unknown, actorId: string): Promise<T> {
-  return request<T>(path, { method: 'PATCH', body: JSON.stringify(body), headers: { 'X-Usuario-Id': actorId } });
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
 }

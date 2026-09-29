@@ -1,8 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { Cartera, CatalogoValor, MovimientoFinanciero } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -10,10 +8,21 @@ import styles from '../financiero.module.css';
 
 const HOY = () => new Date().toISOString().slice(0, 10);
 
-/** Alta de un ingreso o de un egreso sobre `cartera` — docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md sección L. */
-export function RegistrarMovimientoButton({ cartera, tipo }: { cartera: Cartera; tipo: 'INGRESO' | 'EGRESO' }) {
-  const router = useRouter();
-  const { actorId } = useActor();
+/**
+ * Alta de un ingreso o de un egreso sobre `cartera` —
+ * docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md sección L. `onRegistrado`
+ * reemplaza a `router.refresh()` (feat/auth-mvp) — ver nota en
+ * `NuevaCarteraButton`.
+ */
+export function RegistrarMovimientoButton({
+  cartera,
+  tipo,
+  onRegistrado,
+}: {
+  cartera: Cartera;
+  tipo: 'INGRESO' | 'EGRESO';
+  onRegistrado?: () => void;
+}) {
   const [abierto, setAbierto] = useState(false);
   const [categorias, setCategorias] = useState<CatalogoValor[]>([]);
   const [importe, setImporte] = useState('');
@@ -33,7 +42,7 @@ export function RegistrarMovimientoButton({ cartera, tipo }: { cartera: Cartera;
   const valido = importe.trim() !== '' && importeNumerico > 0 && monedaCodigo && fecha;
 
   async function registrar() {
-    if (!actorId || !valido) return;
+    if (!valido) return;
     setEnviando(true);
     setError(null);
     try {
@@ -49,12 +58,11 @@ export function RegistrarMovimientoButton({ cartera, tipo }: { cartera: Cartera;
           categoriaCodigo: categoriaCodigo || undefined,
           concepto: concepto.trim() || undefined,
         },
-        actorId,
       );
       setAbierto(false);
       setImporte('');
       setConcepto('');
-      router.refresh();
+      onRegistrado?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : `No se pudo registrar el ${tipo === 'INGRESO' ? 'ingreso' : 'egreso'}.`);
     } finally {

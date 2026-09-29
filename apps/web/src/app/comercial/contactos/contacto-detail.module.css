@@ -7,6 +7,12 @@
   font-size: 0.86rem;
   margin: 0.3rem 0 0;
 }
+.notas {
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  margin: 0.4rem 0 0;
+  max-width: 60ch;
+}
 .aviso {
   margin-top: 0.75rem;
   padding: 0.5rem 0.75rem;
@@ -43,7 +49,7 @@
   align-items: center;
   gap: 0.5rem;
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-xs);
   background: var(--bg-surface);
   padding: 0.5rem 0.75rem;
   font-size: 0.82rem;
@@ -52,6 +58,10 @@
 .leadCard:hover {
   border-color: var(--border-strong);
   text-decoration: none;
+}
+.leadCardMeta {
+  color: var(--text-faint);
+  font-size: 0.76rem;
 }
 .consultasList {
   display: flex;
@@ -132,8 +142,18 @@
   border-top: 1px solid var(--hairline);
   font-size: 0.85rem;
   color: var(--text-dim);
-  font-family: var(--font-accent);
-  font-style: italic;
+}
+/* Sin radio, sin sombra — mismo hairline fino arriba y abajo que el
+   resto de la app (revisión estética 2026-09-22: se retiró la regla
+   gruesa de 2px, se sentía tosca frente al resto de las tablas). */
+.ledger {
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--bg-surface);
+  padding: 0.2rem 1.1rem;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 .list {
   display: flex;
@@ -166,7 +186,6 @@
 .empty {
   padding: 0.5rem 0;
   color: var(--text-faint);
-  font-style: italic;
   font-size: 0.85rem;
 }
 .error {
@@ -202,4 +221,28 @@
   padding: 0.45rem 0.55rem;
   font-weight: 400;
   color: var(--text);
+}
+.form input:disabled {
+  color: var(--text-dim);
+  background: var(--bg-muted, var(--bg-surface));
+}
+
+@media (max-width: 780px) {
+  .sectionHeader {
+    flex-wrap: wrap;
+  }
+  .row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+  }
+  .rowMeta {
+    white-space: normal;
+  }
+  .dl {
+    grid-template-columns: 1fr 1fr;
+  }
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
 }

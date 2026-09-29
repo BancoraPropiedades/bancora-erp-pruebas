@@ -1,3 +1,28 @@
+/* Pestañas del Workspace (financiero/layout.tsx) — preexistían en el JSX
+   sin ningún estilo definido (tab bar invisible, solo texto plano). */
+.tabs {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.tab,
+.tabActive {
+  padding: 0.6rem 0.9rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab:hover {
+  color: var(--text);
+}
+.tabActive {
+  color: var(--accent-text, var(--text));
+  border-bottom-color: var(--accent-strong, var(--text));
+}
+
 .header {
   display: flex;
   align-items: flex-start;
@@ -12,6 +37,7 @@
 }
 .table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.86rem;
 }
@@ -25,6 +51,7 @@
   border-bottom: 1px solid var(--hairline);
 }
 .table td {
+  overflow-wrap: anywhere;
   padding: 0.6rem 0.6rem 0.6rem 0;
   border-bottom: 1px solid var(--hairline);
   vertical-align: middle;
@@ -34,13 +61,13 @@
 }
 .numeric {
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 .empty {
   text-align: center;
   color: var(--text-faint);
-  font-style: italic;
   padding: 1.5rem 0;
 }
 .form {

@@ -1,10 +1,7 @@
 /**
- * Forma del payload firmado dentro de un access token JWT.
- *
- * No depende de ninguna tabla de Usuario (no existe todavía). El login
- * real que emite este token se implementará junto con el dominio
- * Plataforma; este tipo fija de antemano el contrato que ese login
- * deberá cumplir.
+ * Forma del payload firmado dentro de un access token JWT. Deliberadamente
+ * mínimo — nunca lleva `nombreCompleto` ni ningún otro dato mutable del
+ * Usuario, solo lo estrictamente necesario para identificar y autorizar.
  */
 export interface JwtPayload {
   /** Identidad del Usuario (subject del token). */
@@ -14,5 +11,14 @@ export interface JwtPayload {
   roles: string[];
 }
 
-/** Usuario autenticado tal como queda disponible en el request (`@CurrentUser()`). */
-export type AuthenticatedUser = JwtPayload;
+/**
+ * Usuario autenticado tal como queda disponible en el request
+ * (`@CurrentUser()`/`@CurrentUserId()`). Superset de `JwtPayload`:
+ * `JwtStrategy.validate()` ya consulta el Usuario real en cada request
+ * (feat/auth-mvp) para verificar que siga activo, así que enriquecerlo
+ * con `nombreCompleto` acá es gratis — no agrega una consulta nueva — y
+ * evita que `GET /auth/me` necesite volver a pedirlo.
+ */
+export interface AuthenticatedUser extends JwtPayload {
+  nombreCompleto: string;
+}

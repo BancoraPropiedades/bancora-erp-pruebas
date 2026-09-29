@@ -1,9 +1,12 @@
+'use client';
+
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeftIcon, DollarSignIcon } from '@/shared/lib/icons';
 import { ApiError, apiGet } from '@/shared/lib/api/client';
 import type { Cartera, MovimientoFinanciero } from '@/shared/lib/api/types';
-import { formatFecha, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { Badge, Card, EmptyState } from '@/shared/ui';
 import { RegistrarMovimientoButton } from './RegistrarMovimientoButton';
@@ -29,21 +32,41 @@ function signo(movimiento: MovimientoFinanciero, carteraId: string): '+' | '−'
   return movimiento.carteraDestinoId === carteraId ? '+' : '−';
 }
 
-export default async function CarteraDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+/**
+ * Client Component (feat/auth-mvp) — mismo motivo que `app/financiero/page.tsx`:
+ * Financiero exige `@Roles(...)` real y la cookie `HttpOnly` de sesión
+ * solo la adjunta el navegador. Mismo JSX/CSS que el Server Component
+ * anterior, sin rediseño; solo cambia de dónde viene el dato.
+ */
+export default function CarteraDetailPage() {
+  const params = useParams<{ id: string }>();
+  const id = params.id;
 
-  let cartera: Cartera;
-  try {
-    cartera = await apiGet<Cartera>(`/financiero/carteras/${id}`);
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 404) notFound();
-    throw err;
-  }
+  const [cartera, setCartera] = useState<Cartera | null>(null);
+  const [movimientos, setMovimientos] = useState<MovimientoFinanciero[] | null>(null);
+  const [otrasCarteras, setOtrasCarteras] = useState<Cartera[]>([]);
+  const [noEncontrada, setNoEncontrada] = useState(false);
 
-  const movimientos = await apiGet<MovimientoFinanciero[]>(`/financiero/movimientos?carteraId=${id}`);
-  const otrasCarteras = (await apiGet<Cartera[]>('/financiero/carteras')).filter(
-    (c) => c.id !== id && c.estado === 'ACTIVA',
-  );
+  const recargar = useCallback(() => {
+    apiGet<Cartera>(`/financiero/carteras/${id}`)
+      .then(setCartera)
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 404) setNoEncontrada(true);
+      });
+    apiGet<MovimientoFinanciero[]>(`/financiero/movimientos?carteraId=${id}`)
+      .then(setMovimientos)
+      .catch(() => setMovimientos([]));
+    apiGet<Cartera[]>('/financiero/carteras')
+      .then((data) => setOtrasCarteras(data.filter((c) => c.id !== id && c.estado === 'ACTIVA')))
+      .catch(() => setOtrasCarteras([]));
+  }, [id]);
+
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
+
+  if (noEncontrada) notFound();
+  if (!cartera || movimientos === null) return null;
 
   return (
     <div>
@@ -69,9 +92,9 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
 
       {cartera.estado === 'ACTIVA' && (
         <div className={styles.actionsRow}>
-          <RegistrarMovimientoButton cartera={cartera} tipo="INGRESO" />
-          <RegistrarMovimientoButton cartera={cartera} tipo="EGRESO" />
-          <RegistrarTransferenciaButton cartera={cartera} otrasCarteras={otrasCarteras} />
+          <RegistrarMovimientoButton cartera={cartera} tipo="INGRESO" onRegistrado={recargar} />
+          <RegistrarMovimientoButton cartera={cartera} tipo="EGRESO" onRegistrado={recargar} />
+          <RegistrarTransferenciaButton cartera={cartera} otrasCarteras={otrasCarteras} onRegistrada={recargar} />
         </div>
       )}
 
@@ -84,6 +107,13 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
           />
         ) : (
           <table className={styles.table}>
+            <colgroup>
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '12%' }} />
+              <col />
+              <col style={{ width: '22%' }} />
+              <col style={{ width: '14%' }} />
+            </colgroup>
             <thead>
               <tr>
                 <th>Fecha</th>
@@ -105,7 +135,7 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
                     : (movimiento.categoria?.etiqueta ?? movimiento.contacto?.nombreCompleto ?? '—');
                 return (
                   <tr key={movimiento.id}>
-                    <td>{formatFecha(movimiento.fecha)}</td>
+                    <td>{formatDia(movimiento.fecha)}</td>
                     <td>
                       <Badge variant={VARIANTE_TIPO[movimiento.tipo]}>{ETIQUETA_TIPO[movimiento.tipo]}</Badge>
                     </td>
@@ -128,5 +158,3 @@ export default async function CarteraDetailPage({ params }: { params: Promise<{ 
     </div>
   );
 }
-
-export const dynamic = 'force-dynamic';

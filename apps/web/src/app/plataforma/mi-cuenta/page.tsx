@@ -1,0 +1,101 @@
+'use client';
+
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { API_URL } from '@/shared/lib/api/config';
+import { apiGet, apiPost } from '@/shared/lib/api/client';
+import type { EstadoGoogleCalendar } from '@/shared/lib/api/types';
+import { Badge, Button, Card } from '@/shared/ui';
+import { CambiarPasswordCard } from './CambiarPasswordCard';
+import styles from './mi-cuenta.module.css';
+
+/**
+ * "Mi cuenta" (2026-09-22) — primera pantalla real del dominio Plataforma:
+ * conexión personal con Google Calendar para sincronizar Tareas y Eventos
+ * de Agenda (BYOK a nivel app, ver env.schema.ts). Client Component: el
+ * estado depende de la sesión y `/integraciones/google-calendar/estado`
+ * requiere cookie de sesión, que un Server Component no tiene (mismo
+ * motivo que Financiero — ver `shared/lib/api/client.ts`).
+ *
+ * `useSearchParams()` exige un límite `Suspense` alrededor (requisito de
+ * Next.js App Router) — de ahí el wrapper de acá abajo.
+ */
+export default function MiCuentaPage() {
+  return (
+    <Suspense fallback={null}>
+      <MiCuentaContenido />
+    </Suspense>
+  );
+}
+
+function MiCuentaContenido() {
+  const searchParams = useSearchParams();
+  const resultado = searchParams.get('google'); // 'conectado' | 'error' | null, al volver del callback de Google
+  const [estado, setEstado] = useState<EstadoGoogleCalendar | null>(null);
+  const [desconectando, setDesconectando] = useState(false);
+
+  function recargar() {
+    apiGet<EstadoGoogleCalendar>('/integraciones/google-calendar/estado')
+      .then(setEstado)
+      .catch(() => setEstado({ conectado: false, googleEmail: null }));
+  }
+
+  useEffect(recargar, []);
+
+  async function desconectar() {
+    setDesconectando(true);
+    try {
+      await apiPost('/integraciones/google-calendar/desconectar', {});
+      recargar();
+    } finally {
+      setDesconectando(false);
+    }
+  }
+
+  if (estado === null) return null;
+
+  return (
+    <div>
+      <div className={styles.header}>
+        <div>
+          <h1>Mi cuenta</h1>
+          <p className={styles.subtitle}>Preferencias personales — nada de esto lo ve el resto del equipo.</p>
+        </div>
+      </div>
+
+      {resultado === 'conectado' && <p className={styles.avisoOk}>Tu Google Calendar quedó conectado.</p>}
+      {resultado === 'error' && (
+        <p className={styles.avisoError}>No se pudo completar la conexión con Google — probá de nuevo.</p>
+      )}
+
+      <Card title="Google Calendar">
+        <p className={styles.descripcion}>
+          Conectá tu cuenta de Google para que tus Tareas con vencimiento y tus Eventos de Agenda (visitas, firmas,
+          llamados, reuniones) aparezcan también en tu calendario personal. La sincronización va en un solo sentido:
+          lo que cambies acá se refleja en Google, nunca al revés.
+        </p>
+
+        {estado.conectado ? (
+          <div className={styles.estadoRow}>
+            <div>
+              <Badge variant="success">Conectado</Badge>
+              <span className={styles.email}>{estado.googleEmail}</span>
+            </div>
+            <Button variant="ghost" onClick={desconectar} disabled={desconectando}>
+              {desconectando ? 'Desconectando…' : 'Desconectar'}
+            </Button>
+          </div>
+        ) : (
+          <div className={styles.estadoRow}>
+            <Badge variant="neutral">Sin conectar</Badge>
+            <Button variant="primary" asChild>
+              <a href={`${API_URL}/integraciones/google-calendar/conectar`}>Conectar con Google Calendar</a>
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      <CambiarPasswordCard />
+    </div>
+  );
+}

@@ -12,6 +12,7 @@
 }
 .table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: 0.86rem;
 }
@@ -25,6 +26,7 @@
   border-bottom: 1px solid var(--hairline);
 }
 .table td {
+  overflow-wrap: anywhere;
   padding: 0.6rem 0.6rem 0.6rem 0;
   border-bottom: 1px solid var(--hairline);
   vertical-align: middle;
@@ -35,7 +37,6 @@
 .empty {
   text-align: center;
   color: var(--text-faint);
-  font-style: italic;
   padding: 1.5rem 0;
 }
 .form {

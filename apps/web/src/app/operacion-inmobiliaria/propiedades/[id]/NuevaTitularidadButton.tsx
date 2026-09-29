@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { Contacto, Titularidad } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -16,7 +15,6 @@ import styles from './propiedad-detail.module.css';
  */
 export function NuevaTitularidadButton({ propiedadId }: { propiedadId: string }) {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [contactos, setContactos] = useState<Contacto[]>([]);
   const [contactoId, setContactoId] = useState('');
@@ -31,14 +29,13 @@ export function NuevaTitularidadButton({ propiedadId }: { propiedadId: string })
   }, [abierto]);
 
   async function crear() {
-    if (!actorId || !contactoId || !porcentaje) return;
+    if (!contactoId || !porcentaje) return;
     setEnviando(true);
     setError(null);
     try {
       await apiPost<Titularidad>(
         '/titularidades',
         { propiedadId, contactoId, porcentaje: Number(porcentaje), vigenteDesde },
-        actorId,
       );
       setAbierto(false);
       setContactoId('');

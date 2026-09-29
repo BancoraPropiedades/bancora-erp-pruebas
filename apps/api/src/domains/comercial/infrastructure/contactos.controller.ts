@@ -1,13 +1,17 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { ActorId } from '@infrastructure/auth/actor.decorator';
-import { Public } from '@infrastructure/auth/public.decorator';
+import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
+import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { ContactosService } from '../application/contactos.service';
 import { ActualizarContactoDto } from './dto/actualizar-contacto.dto';
 import { CrearContactoDto } from './dto/crear-contacto.dto';
 
-/** Público en esta etapa (temporal, sin login real todavía — mismo motivo que en Plataforma/CatalogosController). */
+/**
+ * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
+ * antes las lecturas eran `@Public()` y exponían datos de clientes sin
+ * login; las pantallas que leen desde el servidor ahora reenvían la
+ * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
+ * negocio definida más allá de "estar autenticado".
+ */
 @Controller('contactos')
-@Public()
 export class ContactosController {
   constructor(private readonly contactos: ContactosService) {}
 
@@ -17,17 +21,26 @@ export class ContactosController {
   }
 
   @Get(':id')
-  obtener(@Param('id') id: string) {
+  obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.contactos.obtener(id);
   }
 
   @Post()
-  crear(@Body() dto: CrearContactoDto, @ActorId() actorId: string) {
+  crear(@Body() dto: CrearContactoDto, @CurrentUserId() actorId: string) {
     return this.contactos.crear(dto, actorId);
   }
 
   @Patch(':id')
-  actualizar(@Param('id') id: string, @Body() dto: ActualizarContactoDto, @ActorId() actorId: string) {
+  actualizar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarContactoDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.contactos.actualizar(id, dto, actorId);
+  }
+
+  @Post(':id/resumen-ia')
+  generarResumenIa(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
+    return this.contactos.generarResumenIa(id, actorId);
   }
 }

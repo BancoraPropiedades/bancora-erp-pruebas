@@ -73,6 +73,5 @@
 .empty {
   padding: 0.75rem 0;
   color: var(--text-faint);
-  font-style: italic;
   font-size: 0.85rem;
 }

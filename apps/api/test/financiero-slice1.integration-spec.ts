@@ -42,7 +42,10 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
     movimientos = moduleRef.get(MovimientosFinancierosService);
 
     const unUsuario = await prisma.usuario.findFirst();
-    if (!unUsuario) throw new Error('El seed no corrió — no hay ningún Usuario para usar como actor de los tests.');
+    if (!unUsuario)
+      throw new Error(
+        'El seed no corrió — no hay ningún Usuario para usar como actor de los tests.',
+      );
     actorId = unUsuario.id;
 
     const tipoDocumentoId = await prisma.catalogoValor.findFirstOrThrow({
@@ -62,7 +65,12 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
   afterAll(async () => {
     if (carterasCreadasIds.length > 0) {
       await prisma.movimientoFinanciero.deleteMany({
-        where: { OR: [{ carteraOrigenId: { in: carterasCreadasIds } }, { carteraDestinoId: { in: carterasCreadasIds } }] },
+        where: {
+          OR: [
+            { carteraOrigenId: { in: carterasCreadasIds } },
+            { carteraDestinoId: { in: carterasCreadasIds } },
+          ],
+        },
       });
       await prisma.cartera.deleteMany({ where: { id: { in: carterasCreadasIds } } });
     }
@@ -87,13 +95,25 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
 
     it('PERSONAL sin contactoId se rechaza', async () => {
       await expect(
-        carteras.crear({ ambito: AmbitoCartera.PERSONAL, tipoCodigo: 'caja', monedaCodigo: 'ARS', nombre: 'x' }, actorId),
+        carteras.crear(
+          { ambito: AmbitoCartera.PERSONAL, tipoCodigo: 'caja', monedaCodigo: 'ARS', nombre: 'x' },
+          actorId,
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('EMPRESARIAL con contactoId se rechaza', async () => {
       await expect(
-        carteras.crear({ ambito: AmbitoCartera.EMPRESARIAL, contactoId, tipoCodigo: 'caja', monedaCodigo: 'ARS', nombre: 'x' }, actorId),
+        carteras.crear(
+          {
+            ambito: AmbitoCartera.EMPRESARIAL,
+            contactoId,
+            tipoCodigo: 'caja',
+            monedaCodigo: 'ARS',
+            nombre: 'x',
+          },
+          actorId,
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -116,7 +136,10 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
     it('monto inválido (0) se rechaza', async () => {
       const cartera = await nuevaCarteraEmpresarial('Test — ingreso inválido');
       await expect(
-        movimientos.registrarIngreso({ carteraDestinoId: cartera.id, importe: 0, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId),
+        movimientos.registrarIngreso(
+          { carteraDestinoId: cartera.id, importe: 0, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+          actorId,
+        ),
       ).rejects.toThrow();
     });
 
@@ -142,10 +165,16 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
   describe('Egreso', () => {
     it('saldo insuficiente se rechaza y el saldo queda intacto', async () => {
       const cartera = await nuevaCarteraEmpresarial('Test — egreso saldo insuficiente');
-      await movimientos.registrarIngreso({ carteraDestinoId: cartera.id, importe: 100, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId);
+      await movimientos.registrarIngreso(
+        { carteraDestinoId: cartera.id, importe: 100, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+        actorId,
+      );
 
       await expect(
-        movimientos.registrarEgreso({ carteraOrigenId: cartera.id, importe: 200, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId),
+        movimientos.registrarEgreso(
+          { carteraOrigenId: cartera.id, importe: 200, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+          actorId,
+        ),
       ).rejects.toThrow(UnprocessableEntityException);
 
       const saldo = await carteras.calcularSaldo(cartera.id);
@@ -154,11 +183,20 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
 
     it('concurrencia real: dos egresos simultáneos que juntos exceden el saldo — exactamente uno se rechaza, el saldo nunca queda negativo', async () => {
       const cartera = await nuevaCarteraEmpresarial('Test — concurrencia egresos');
-      await movimientos.registrarIngreso({ carteraDestinoId: cartera.id, importe: 100000, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId);
+      await movimientos.registrarIngreso(
+        { carteraDestinoId: cartera.id, importe: 100000, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+        actorId,
+      );
 
       const resultados = await Promise.allSettled([
-        movimientos.registrarEgreso({ carteraOrigenId: cartera.id, importe: 80000, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId),
-        movimientos.registrarEgreso({ carteraOrigenId: cartera.id, importe: 80000, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId),
+        movimientos.registrarEgreso(
+          { carteraOrigenId: cartera.id, importe: 80000, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+          actorId,
+        ),
+        movimientos.registrarEgreso(
+          { carteraOrigenId: cartera.id, importe: 80000, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+          actorId,
+        ),
       ]);
 
       const exitosos = resultados.filter((r) => r.status === 'fulfilled');
@@ -176,10 +214,19 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
     it('mueve el importe de origen a destino en una única operación atómica', async () => {
       const origen = await nuevaCarteraEmpresarial('Test — transferencia origen');
       const destino = await nuevaCarteraEmpresarial('Test — transferencia destino');
-      await movimientos.registrarIngreso({ carteraDestinoId: origen.id, importe: 1000, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId);
+      await movimientos.registrarIngreso(
+        { carteraDestinoId: origen.id, importe: 1000, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+        actorId,
+      );
 
       await movimientos.registrarTransferencia(
-        { carteraOrigenId: origen.id, carteraDestinoId: destino.id, importe: 400, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+        {
+          carteraOrigenId: origen.id,
+          carteraDestinoId: destino.id,
+          importe: 400,
+          monedaCodigo: 'ARS',
+          fecha: '2026-09-07',
+        },
         actorId,
       );
 
@@ -191,7 +238,13 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
       const cartera = await nuevaCarteraEmpresarial('Test — transferencia misma cartera');
       await expect(
         movimientos.registrarTransferencia(
-          { carteraOrigenId: cartera.id, carteraDestinoId: cartera.id, importe: 100, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+          {
+            carteraOrigenId: cartera.id,
+            carteraDestinoId: cartera.id,
+            importe: 100,
+            monedaCodigo: 'ARS',
+            fecha: '2026-09-07',
+          },
           actorId,
         ),
       ).rejects.toThrow(BadRequestException);
@@ -200,11 +253,20 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
     it('con saldo insuficiente no deja ningún rastro (rollback completo)', async () => {
       const origen = await nuevaCarteraEmpresarial('Test — transferencia rollback origen');
       const destino = await nuevaCarteraEmpresarial('Test — transferencia rollback destino');
-      await movimientos.registrarIngreso({ carteraDestinoId: origen.id, importe: 100, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId);
+      await movimientos.registrarIngreso(
+        { carteraDestinoId: origen.id, importe: 100, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+        actorId,
+      );
 
       await expect(
         movimientos.registrarTransferencia(
-          { carteraOrigenId: origen.id, carteraDestinoId: destino.id, importe: 999, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+          {
+            carteraOrigenId: origen.id,
+            carteraDestinoId: destino.id,
+            importe: 999,
+            monedaCodigo: 'ARS',
+            fecha: '2026-09-07',
+          },
           actorId,
         ),
       ).rejects.toThrow(UnprocessableEntityException);
@@ -217,9 +279,18 @@ describe('Financiero Slice 1 — Cartera + Movimiento Financiero (integración r
   describe('Inmutabilidad y corrección', () => {
     it('corregir un Movimiento crea uno nuevo y deja el original exactamente intacto', async () => {
       const cartera = await nuevaCarteraEmpresarial('Test — corrección');
-      await movimientos.registrarIngreso({ carteraDestinoId: cartera.id, importe: 1000, monedaCodigo: 'ARS', fecha: '2026-09-07' }, actorId);
+      await movimientos.registrarIngreso(
+        { carteraDestinoId: cartera.id, importe: 1000, monedaCodigo: 'ARS', fecha: '2026-09-07' },
+        actorId,
+      );
       const original = await movimientos.registrarEgreso(
-        { carteraOrigenId: cartera.id, importe: 300, monedaCodigo: 'ARS', fecha: '2026-09-07', concepto: 'Gasto mal cargado' },
+        {
+          carteraOrigenId: cartera.id,
+          importe: 300,
+          monedaCodigo: 'ARS',
+          fecha: '2026-09-07',
+          concepto: 'Gasto mal cargado',
+        },
         actorId,
       );
 

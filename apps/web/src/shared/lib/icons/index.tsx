@@ -6,6 +6,10 @@ import { createIcon } from './create-icon';
  * nuevos acá a medida que se necesiten; nunca se mezcla con otra
  * familia visual.
  */
+export const HomeIcon = createIcon(
+  '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
+  'HomeIcon',
+);
 export const GridIcon = createIcon(
   '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   'GridIcon',
@@ -49,6 +53,10 @@ export const CalendarIcon = createIcon(
 export const FolderIcon = createIcon(
   '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   'FolderIcon',
+);
+export const PresentationIcon = createIcon(
+  '<rect x="3" y="3" width="18" height="13" rx="1.5"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="16" x2="12" y2="21"/><path d="M7 12l3-3 2.5 2 3.5-4"/>',
+  'PresentationIcon',
 );
 export const BarChartIcon = createIcon(
   '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',

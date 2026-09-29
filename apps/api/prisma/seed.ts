@@ -1,5 +1,9 @@
 /**
- * Seed de datos — Bancora ERP/CRM Inmobiliario.
+ * Seed de DESARROLLO — Bancora ERP/CRM Inmobiliario. Nunca contra
+ * producción: se niega a correr si `NODE_ENV=production` o si
+ * `DATABASE_URL` no apunta a una base local (ver `exigirBaseLocal`). En
+ * producción se usa `seed-catalogos.ts` (solo catálogos) y los Usuarios
+ * reales se crean con `scripts/crear-usuario.ts`.
  *
  * Etapa 3 (CRM): datos de desarrollo realistas para poder abrir el
  * prototipo y ver el módulo funcionando (autorización Etapa 3, punto 5).
@@ -13,185 +17,39 @@
  * guardado detrás de un chequeo: si ya existe algún Lead, se asume que el
  * seed ya corrió y no se vuelve a insertar.
  */
+import * as argon2 from 'argon2';
 import { DireccionMensaje, PrismaClient, TipoPersona } from '@prisma/client';
+import { sembrarCatalogos } from './catalogos';
+
+const HOSTS_LOCALES = ['localhost', '127.0.0.1', '::1', 'postgres'];
+
+/** Corta antes de tocar la base si no es un entorno de desarrollo/CI local. */
+function exigirBaseLocal(): void {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('[seed] NODE_ENV=production — el seed de desarrollo nunca corre en producción. Usá `db:seed:catalogos`.');
+  }
+  let host = '';
+  try {
+    host = new URL(process.env.DATABASE_URL ?? '').hostname;
+  } catch {
+    throw new Error('[seed] DATABASE_URL ausente o inválida.');
+  }
+  if (!HOSTS_LOCALES.includes(host)) {
+    throw new Error(`[seed] La base "${host}" no es local — el seed de desarrollo (usuarios de prueba + datos ficticios) solo corre contra ${HOSTS_LOCALES.join(', ')}.`);
+  }
+}
+
+exigirBaseLocal();
 
 const prisma = new PrismaClient();
 
-const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> = {
-  tipo_documento: [
-    { codigo: 'DNI', etiqueta: 'DNI' },
-    { codigo: 'CUIT', etiqueta: 'CUIT' },
-    { codigo: 'PASAPORTE', etiqueta: 'Pasaporte' },
-  ],
-  tipo_propiedad: [
-    { codigo: 'casa', etiqueta: 'Casa' },
-    { codigo: 'departamento', etiqueta: 'Departamento' },
-    { codigo: 'terreno', etiqueta: 'Terreno' },
-    { codigo: 'local_comercial', etiqueta: 'Local comercial' },
-    { codigo: 'oficina', etiqueta: 'Oficina' },
-  ],
-  moneda: [
-    { codigo: 'USD', etiqueta: 'Dólares' },
-    { codigo: 'ARS', etiqueta: 'Pesos argentinos' },
-  ],
-  origen_lead: [
-    { codigo: 'whatsapp', etiqueta: 'WhatsApp' },
-    { codigo: 'referido', etiqueta: 'Referido' },
-    { codigo: 'portal_inmobiliario', etiqueta: 'Portal inmobiliario' },
-    { codigo: 'visita_espontanea', etiqueta: 'Visita espontánea' },
-    { codigo: 'redes_sociales', etiqueta: 'Redes sociales' },
-  ],
-  // Códigos alineados 1:1 con ESTADO_LEAD (src/domains/plataforma/domain/catalogo-tipos.const.ts).
-  estado_lead: [
-    { codigo: 'nuevo', etiqueta: 'Nuevo' },
-    { codigo: 'contactado', etiqueta: 'Contactado' },
-    { codigo: 'calificando', etiqueta: 'Calificando' },
-    { codigo: 'activo', etiqueta: 'Activo' },
-    { codigo: 'propuesta', etiqueta: 'Propuesta' },
-    { codigo: 'negociacion', etiqueta: 'Negociación' },
-    { codigo: 'convertido', etiqueta: 'Convertido' },
-    { codigo: 'perdido', etiqueta: 'Perdido' },
-    { codigo: 'pausado', etiqueta: 'Pausado' },
-  ],
-  prioridad_lead: [
-    { codigo: 'baja', etiqueta: 'Baja' },
-    { codigo: 'media', etiqueta: 'Media' },
-    { codigo: 'alta', etiqueta: 'Alta' },
-  ],
-  motivo_perdida_lead: [
-    { codigo: 'presupuesto_insuficiente', etiqueta: 'Presupuesto insuficiente' },
-    { codigo: 'eligio_otra_propiedad', etiqueta: 'Eligió otra propiedad' },
-    { codigo: 'dejo_de_responder', etiqueta: 'Dejó de responder' },
-    { codigo: 'no_calificaba', etiqueta: 'No calificaba' },
-    { codigo: 'se_arrepintio', etiqueta: 'Se arrepintió' },
-  ],
-  // Códigos alineados 1:1 con ESTADO_CONSULTA.
-  estado_consulta: [
-    { codigo: 'nueva', etiqueta: 'Nueva' },
-    { codigo: 'en_analisis', etiqueta: 'En análisis' },
-    { codigo: 'activa', etiqueta: 'Activa' },
-    { codigo: 'satisfecha', etiqueta: 'Satisfecha' },
-    { codigo: 'cancelada', etiqueta: 'Cancelada' },
-    { codigo: 'archivada', etiqueta: 'Archivada' },
-  ],
-  operacion_buscada: [
-    { codigo: 'venta', etiqueta: 'Venta' },
-    { codigo: 'alquiler', etiqueta: 'Alquiler' },
-  ],
-  canal_comunicacion: [
-    { codigo: 'whatsapp', etiqueta: 'WhatsApp' },
-    { codigo: 'telefono', etiqueta: 'Teléfono' },
-    { codigo: 'email', etiqueta: 'Email' },
-    { codigo: 'presencial', etiqueta: 'Presencial' },
-  ],
-  tipo_adjunto_mensaje: [
-    { codigo: 'imagen', etiqueta: 'Imagen' },
-    { codigo: 'documento', etiqueta: 'Documento' },
-    { codigo: 'audio', etiqueta: 'Audio' },
-    { codigo: 'ubicacion', etiqueta: 'Ubicación' },
-  ],
-  operacion_oferta: [
-    { codigo: 'venta', etiqueta: 'Venta' },
-    { codigo: 'alquiler', etiqueta: 'Alquiler' },
-  ],
-  estado_publicacion_oferta: [
-    { codigo: 'borrador', etiqueta: 'Borrador' },
-    { codigo: 'publicada', etiqueta: 'Publicada' },
-    { codigo: 'pausada', etiqueta: 'Pausada' },
-    { codigo: 'retirada', etiqueta: 'Retirada' },
-  ],
-  caracteristica_propiedad: [
-    { codigo: 'pileta', etiqueta: 'Pileta' },
-    { codigo: 'parrilla', etiqueta: 'Parrilla' },
-    { codigo: 'cochera_cubierta', etiqueta: 'Cochera cubierta' },
-    { codigo: 'balcon', etiqueta: 'Balcón' },
-    { codigo: 'patio', etiqueta: 'Patio' },
-    { codigo: 'calefaccion', etiqueta: 'Calefacción' },
-    { codigo: 'vista_al_lago', etiqueta: 'Vista al lago' },
-    { codigo: 'amoblado', etiqueta: 'Amoblado' },
-    { codigo: 'apto_credito', etiqueta: 'Apto crédito' },
-    { codigo: 'seguridad_24hs', etiqueta: 'Seguridad 24hs' },
-  ],
-  tipo_fuente_importacion: [
-    { codigo: 'wasendly_whatsapp', etiqueta: 'WhatsApp (WASendly)' },
-    { codigo: 'csv_generico', etiqueta: 'CSV genérico' },
-    { codigo: 'manual', etiqueta: 'Carga manual' },
-  ],
-  clasificacion_importacion: [
-    { codigo: 'comercial', etiqueta: 'Comercial' },
-    { codigo: 'no_comercial', etiqueta: 'No comercial' },
-    { codigo: 'pendiente_revision', etiqueta: 'Pendiente de revisión' },
-  ],
-  // Vertical slice (docs/02_DATABASE_DESIGN.md v1.3 §31) — Contacto → Asignación de Rol → Titularidad → Contrato → Alquiler.
-  rol_contacto: [
-    { codigo: 'propietario', etiqueta: 'Propietario' },
-    { codigo: 'inquilino', etiqueta: 'Inquilino' },
-    { codigo: 'garante', etiqueta: 'Garante' },
-  ],
-  rol_en_contrato: [
-    { codigo: 'propietario', etiqueta: 'Propietario' },
-    { codigo: 'vendedor', etiqueta: 'Vendedor' },
-    { codigo: 'inquilino', etiqueta: 'Inquilino' },
-    { codigo: 'comprador', etiqueta: 'Comprador' },
-    { codigo: 'garante', etiqueta: 'Garante' },
-  ],
-  tipo_evento_contractual: [
-    { codigo: 'renovacion', etiqueta: 'Renovación' },
-    { codigo: 'modificacion', etiqueta: 'Modificación' },
-    { codigo: 'rescision', etiqueta: 'Rescisión' },
-  ],
-  indice_actualizacion: [
-    { codigo: 'icl', etiqueta: 'ICL (BCRA)' },
-    { codigo: 'ipc', etiqueta: 'IPC (INDEC)' },
-    { codigo: 'ninguno', etiqueta: 'Sin actualización' },
-  ],
-  // Financiero — Slice 1 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md).
-  tipo_cartera: [
-    { codigo: 'cuenta_bancaria', etiqueta: 'Cuenta bancaria' },
-    { codigo: 'caja', etiqueta: 'Caja' },
-    { codigo: 'otro', etiqueta: 'Otro' },
-  ],
-  // Mismo catálogo que usarán Gasto y Obligación Financiera en slices futuros (docs/02_DATABASE_DESIGN.md §23.5).
-  categoria_movimiento_financiero: [
-    { codigo: 'alquiler', etiqueta: 'Alquiler' },
-    { codigo: 'comision', etiqueta: 'Comisión' },
-    { codigo: 'deposito_garantia', etiqueta: 'Depósito en garantía' },
-    { codigo: 'servicios', etiqueta: 'Servicios' },
-    { codigo: 'impuestos', etiqueta: 'Impuestos' },
-    { codigo: 'mantenimiento', etiqueta: 'Mantenimiento' },
-    { codigo: 'gastos_operativos', etiqueta: 'Gastos operativos de Bancora' },
-    { codigo: 'otro', etiqueta: 'Otro' },
-  ],
-  centro_gasto: [
-    { codigo: 'administracion', etiqueta: 'Administración' },
-    { codigo: 'comercial', etiqueta: 'Comercial' },
-    { codigo: 'mantenimiento_propiedades', etiqueta: 'Mantenimiento de propiedades' },
-    { codigo: 'oficina', etiqueta: 'Oficina' },
-  ],
-};
-
-async function sembrarCatalogos(): Promise<Map<string, Map<string, string>>> {
-  const idsPorTipo = new Map<string, Map<string, string>>();
-  for (const [tipoCodigo, valores] of Object.entries(CATALOGOS)) {
-    const tipo = await prisma.catalogoTipo.upsert({
-      where: { codigo: tipoCodigo },
-      update: {},
-      create: { codigo: tipoCodigo },
-    });
-    const idsPorCodigo = new Map<string, string>();
-    for (const [orden, valor] of valores.entries()) {
-      const creado = await prisma.catalogoValor.upsert({
-        where: { catalogoTipoId_codigo: { catalogoTipoId: tipo.id, codigo: valor.codigo } },
-        update: { etiqueta: valor.etiqueta, orden },
-        create: { catalogoTipoId: tipo.id, codigo: valor.codigo, etiqueta: valor.etiqueta, orden },
-      });
-      idsPorCodigo.set(valor.codigo, creado.id);
-    }
-    idsPorTipo.set(tipoCodigo, idsPorCodigo);
-  }
-  console.log(`[seed] Catálogos: ${idsPorTipo.size} tipos.`);
-  return idsPorTipo;
-}
+/**
+ * Contraseña de desarrollo compartida por los 3 Usuarios sembrados
+ * (feat/auth-mvp). Exclusiva del entorno local — nunca se usa fuera de
+ * `pnpm db:seed`; se documenta en el informe de la tarea, no en ningún
+ * archivo versionado más allá de este comentario.
+ */
+const PASSWORD_DEV = 'bancora-dev-2026';
 
 async function sembrarUsuarios() {
   const datos = [
@@ -199,21 +57,22 @@ async function sembrarUsuarios() {
     { nombreCompleto: 'Diego Fernández', email: 'diego.fernandez@bancorapropiedades.com.ar', rolAcceso: 'agente' },
     { nombreCompleto: 'Valentina Rossi', email: 'valentina.rossi@bancorapropiedades.com.ar', rolAcceso: 'administrador' },
   ];
+  const passwordHash = await argon2.hash(PASSWORD_DEV);
   const usuarios = new Map<string, string>();
   for (const dato of datos) {
     const usuario = await prisma.usuario.upsert({
       where: { email: dato.email },
-      update: { nombreCompleto: dato.nombreCompleto, rolAcceso: dato.rolAcceso },
-      create: dato,
+      update: { nombreCompleto: dato.nombreCompleto, rolAcceso: dato.rolAcceso, passwordHash },
+      create: { ...dato, passwordHash },
     });
     usuarios.set(dato.email, usuario.id);
   }
-  console.log(`[seed] Usuarios: ${usuarios.size}.`);
+  console.log(`[seed] Usuarios: ${usuarios.size} (contraseña de desarrollo: "${PASSWORD_DEV}").`);
   return usuarios;
 }
 
 async function main(): Promise<void> {
-  const catalogos = await sembrarCatalogos();
+  const catalogos = await sembrarCatalogos(prisma);
   const usuarios = await sembrarUsuarios();
   const val = (tipo: string, codigo: string): string => {
     const id = catalogos.get(tipo)?.get(codigo);

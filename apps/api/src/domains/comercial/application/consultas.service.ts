@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import type { Prisma } from '@prisma/client';
 import { AuditService } from '@infrastructure/audit/audit.service';
+import { GeminiService } from '@infrastructure/gemini/gemini.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS, ESTADO_CONSULTA } from '@domains/plataforma/domain/catalogo-tipos.const';
 import {
@@ -51,6 +52,7 @@ export class ConsultasService {
     private readonly prisma: PrismaService,
     private readonly catalogos: CatalogosService,
     private readonly audit: AuditService,
+    private readonly gemini: GeminiService,
   ) {}
 
   async crear(dto: CrearConsultaDto, actorId: string) {
@@ -232,6 +234,80 @@ export class ConsultasService {
       occurredAt: new Date(),
     });
     return consulta;
+  }
+
+  /**
+   * Sugiere los campos estructurados de una Consulta a partir de texto
+   * libre — nunca persiste nada, solo devuelve la sugerencia para que el
+   * agente la revise (y eventualmente confirme al crear la Consulta por
+   * la vía normal, que la marca HUMAN_CONFIRMED). Los códigos de catálogo
+   * que Gemini devuelva se validan contra los valores reales — uno
+   * inventado se descarta en vez de propagarse.
+   */
+  async extraerDesdeTexto(detalle: string) {
+    const [canales, operaciones, monedas, caracteristicas] = await Promise.all([
+      this.catalogos.listarPorTipo(CATALOGO_TIPOS.CANAL_COMUNICACION),
+      this.catalogos.listarPorTipo(CATALOGO_TIPOS.OPERACION_BUSCADA),
+      this.catalogos.listarPorTipo(CATALOGO_TIPOS.MONEDA),
+      this.catalogos.listarPorTipo(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD),
+    ]);
+
+    const listarOpciones = (valores: { codigo: string; etiqueta: string }[]) =>
+      valores.map((v) => `${v.codigo} (${v.etiqueta})`).join(', ');
+
+    const prompt = [
+      'Sos un asistente que ayuda a un agente inmobiliario en Bariloche, Argentina',
+      'a cargar una Consulta de un cliente a partir de una descripción libre.',
+      'Extraé SOLO los datos que estén explícita o razonablemente implícitos en',
+      'el texto. Si un dato no aparece, usá null — nunca inventes.',
+      '',
+      `Canales de comunicación válidos: ${listarOpciones(canales)}`,
+      `Operaciones buscadas válidas: ${listarOpciones(operaciones)}`,
+      `Monedas válidas: ${listarOpciones(monedas)}`,
+      `Características de propiedad válidas: ${listarOpciones(caracteristicas)}`,
+      '',
+      'Para los campos de catálogo (canalOrigenCodigo, operacionBuscadaCodigo,',
+      'presupuestoMonedaCodigo, caracteristicasCodigos) usá EXACTAMENTE el código',
+      '(la parte antes del paréntesis) de una de las opciones listadas arriba,',
+      'nunca un valor inventado.',
+      '',
+      'Devolvé un objeto JSON con esta forma exacta:',
+      '{"canalOrigenCodigo": string|null, "operacionBuscadaCodigo": string|null,',
+      '"ubicacionBuscada": string|null, "presupuestoMonto": number|null,',
+      '"presupuestoMonedaCodigo": string|null, "ambientes": number|null,',
+      '"dormitorios": number|null, "banos": number|null, "superficieM2": number|null,',
+      '"cochera": boolean|null, "caracteristicasCodigos": string[]}',
+      '',
+      `Texto del cliente: "${detalle}"`,
+    ].join('\n');
+
+    const sugerido = await this.gemini.generarJSON<Record<string, unknown>>(prompt);
+
+    const codigosDe = (valores: { codigo: string }[]) => new Set(valores.map((v) => v.codigo));
+    const canalesValidos = codigosDe(canales);
+    const operacionesValidas = codigosDe(operaciones);
+    const monedasValidas = codigosDe(monedas);
+    const caracteristicasValidas = codigosDe(caracteristicas);
+
+    const comoTexto = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+    const comoNumero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    const comoCodigo = (v: unknown, validos: Set<string>) => (typeof v === 'string' && validos.has(v) ? v : null);
+
+    return {
+      canalOrigenCodigo: comoCodigo(sugerido.canalOrigenCodigo, canalesValidos),
+      operacionBuscadaCodigo: comoCodigo(sugerido.operacionBuscadaCodigo, operacionesValidas),
+      ubicacionBuscada: comoTexto(sugerido.ubicacionBuscada),
+      presupuestoMonto: comoNumero(sugerido.presupuestoMonto),
+      presupuestoMonedaCodigo: comoCodigo(sugerido.presupuestoMonedaCodigo, monedasValidas),
+      ambientes: comoNumero(sugerido.ambientes),
+      dormitorios: comoNumero(sugerido.dormitorios),
+      banos: comoNumero(sugerido.banos),
+      superficieM2: comoNumero(sugerido.superficieM2),
+      cochera: typeof sugerido.cochera === 'boolean' ? sugerido.cochera : null,
+      caracteristicasCodigos: Array.isArray(sugerido.caracteristicasCodigos)
+        ? sugerido.caracteristicasCodigos.filter((c): c is string => typeof c === 'string' && caracteristicasValidas.has(c))
+        : [],
+    };
   }
 
   private provenienciaDesdeDto(dto: object, actorId: string): ProvenienciaCampos {

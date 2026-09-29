@@ -45,3 +45,13 @@ coverage/
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Prototipo HTML estático previo a la app real (referencia visual local,
+# fuera del repo desde 2026-09-29 — sigue en el historial de git).
+prototype/
+Bancora-Gestion-Prototipo.zip
+
+# Service worker que genera @ducanh2912/next-pwa en cada build
+apps/web/public/sw.js
+apps/web/public/swe-worker-*.js
+apps/web/public/workbox-*.js

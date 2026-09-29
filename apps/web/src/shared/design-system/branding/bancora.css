@@ -17,6 +17,16 @@
   --bancora-cream-deep: #f5eee2;
   --bancora-paper: #fbf6ec;
   --bancora-stone: #b8b4a9;
+  /* Revisión estética 2026-09-22: el crema dominaba el fondo de toda la
+     app (--bg-app es literalmente el background de <body>) y "no dejaba
+     ver bien" — poco contraste contra las superficies blancas. Se
+     reemplaza por tintas de --bancora-stone hacia blanco: un piso gris
+     profesional y coherente con la marca (piedra), no un gris genérico
+     de SaaS. Las superficies (--bg-surface) siguen blancas — la
+     jerarquía pasa a ser "papel sobre piedra", con más contraste real
+     entre contenido y fondo que antes.  */
+  --bancora-stone-pale: #eae9e5;
+  --bancora-stone-veil: #dddbd5;
   --bancora-anthracite: #2e2e2e;
   --bancora-ink: #1a1a1a;
   --bancora-gold: #dca13b;
@@ -31,9 +41,9 @@
   --bancora-duststeel-soft: #e5ecee;
 
   /* ---- Mapeo a los tokens semánticos del Design System ---- */
-  --bg-app: var(--bancora-paper);
+  --bg-app: var(--bancora-stone-pale);
   --bg-surface: #ffffff;
-  --bg-sunken: var(--bancora-cream-deep);
+  --bg-sunken: var(--bancora-stone-veil);
   --bg-rail: var(--bancora-ink);
   --bg-rail-active: rgba(220, 161, 59, 0.14);
   --bg-hover: rgba(46, 46, 46, 0.045);
@@ -61,17 +71,23 @@
   --danger-soft: var(--bancora-terracotta-soft);
   --info: var(--bancora-duststeel);
   --info-soft: var(--bancora-duststeel-soft);
-  --neutral-soft: var(--bancora-cream-deep);
+  --neutral-soft: var(--bancora-stone-veil);
 
   --shadow-sm: 0 1px 2px rgba(26, 26, 26, 0.05);
   --shadow-md: 0 10px 28px rgba(26, 26, 26, 0.09);
   --shadow-lg: 0 26px 64px rgba(26, 26, 26, 0.2);
   --shadow-rail: 10px 0 32px rgba(0, 0, 0, 0.14);
 
-  --font-heading: 'Raleway', 'Trebuchet MS', sans-serif;
-  --font-body: 'Source Sans Pro', 'Segoe UI', system-ui, sans-serif;
+  /* Cargadas vía next/font/google en app/layout.tsx (--font-raleway et al) —
+     ese `var(...)` de adentro es lo que realmente resuelve la tipografía
+     real; el resto de la lista sigue de fallback si alguna vez faltara.
+     Revisión 2026-09-22: se retira Playfair Display/--font-accent — su
+     único uso era texto en cursiva, que ya no forma parte de la
+     identidad. Dos familias (Raleway para títulos, Source Sans Pro para
+     cuerpo) en vez de tres, ambas rectas — más sobrio y profesional. */
+  --font-heading: var(--font-raleway), 'Raleway', 'Trebuchet MS', sans-serif;
+  --font-body: var(--font-source-sans), 'Source Sans Pro', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  --font-accent: 'Playfair Display', Georgia, serif;
 }
 
 :root[data-theme='dark'] {

@@ -3,8 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { ActorProvider } from '@/shared/lib/api/actor';
-import { ActorBar } from '@/shared/ui';
 import styles from './comercial.module.css';
 
 const TABS = [
@@ -14,15 +12,13 @@ const TABS = [
 
 /**
  * Workspace Comercial — CRM (docs/00_PROJECT_VISION.md §8.1, módulo 14).
- * `ActorProvider` envuelve todo el Workspace: cualquier pantalla de acá
- * puede escribir (crear Lead, cambiar estado, confirmar un campo) y
- * necesita saber "actuando como quién" (ver `shared/lib/api/actor.tsx`).
+ * La identidad de quien escribe viene de la sesión real (`useSession()`,
+ * feat/auth-mvp) — ya no hace falta envolver el Workspace en nada acá.
  */
 export default function ComercialLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   return (
-    <ActorProvider>
-      <ActorBar />
+    <>
       <nav className={styles.tabs}>
         {TABS.map((tab) => (
           <Link
@@ -35,6 +31,6 @@ export default function ComercialLayout({ children }: { children: ReactNode }) {
         ))}
       </nav>
       {children}
-    </ActorProvider>
+    </>
   );
 }

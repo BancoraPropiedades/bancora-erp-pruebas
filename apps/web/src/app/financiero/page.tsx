@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
 import { DollarSignIcon } from '@/shared/lib/icons';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Cartera } from '@/shared/lib/api/types';
@@ -11,11 +14,31 @@ import styles from './financiero.module.css';
 /**
  * Tesorería — Slice 1 del dominio Financiero
  * (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md): Cartera + Movimiento
- * Financiero. Reemplaza el EmptyState genérico que tenía esta ruta —
- * Cobranzas/Liquidaciones siguen sin implementar y no se anticipan acá.
+ * Financiero.
+ *
+ * Client Component (feat/auth-mvp): Financiero es el primer dominio con
+ * `@Roles(...)` real — ya no hay ningún endpoint `@Public()` acá — y la
+ * cookie `HttpOnly` de sesión solo la adjunta el navegador en un fetch
+ * hecho desde él mismo (`credentials: 'include'`, ver `client.ts`), nunca
+ * en un fetch server-side del proceso de Next.js. Antes de esta tarea era
+ * un Server Component con `apiGet` directo; el fetch se movió a un
+ * `useEffect` para correr en el navegador — mismo JSX/CSS que antes, sin
+ * rediseño (docs — "no rediseñar todavía").
  */
-export default async function FinancieroPage() {
-  const carteras = await apiGet<Cartera[]>('/financiero/carteras');
+export default function FinancieroPage() {
+  const [carteras, setCarteras] = useState<Cartera[] | null>(null);
+
+  const recargar = useCallback(() => {
+    apiGet<Cartera[]>('/financiero/carteras')
+      .then(setCarteras)
+      .catch(() => setCarteras([]));
+  }, []);
+
+  useEffect(() => {
+    recargar();
+  }, [recargar]);
+
+  if (carteras === null) return null;
 
   if (carteras.length === 0) {
     return (
@@ -25,7 +48,7 @@ export default async function FinancieroPage() {
             <h1>Tesorería</h1>
             <p className={styles.subtitle}>Carteras y Movimientos Financieros — el saldo siempre se calcula, nunca se guarda.</p>
           </div>
-          <NuevaCarteraButton />
+          <NuevaCarteraButton onCreada={recargar} />
         </div>
         <EmptyState
           icon={DollarSignIcon}
@@ -47,7 +70,7 @@ export default async function FinancieroPage() {
           <h1>Tesorería</h1>
           <p className={styles.subtitle}>Carteras y Movimientos Financieros — el saldo siempre se calcula, nunca se guarda.</p>
         </div>
-        <NuevaCarteraButton />
+        <NuevaCarteraButton onCreada={recargar} />
       </div>
 
       <StatStrip>
@@ -59,6 +82,14 @@ export default async function FinancieroPage() {
 
       <Card>
         <table className={styles.table}>
+          <colgroup>
+            <col />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '12%' }} />
+            <col style={{ width: '20%' }} />
+            <col style={{ width: '11%' }} />
+            <col style={{ width: '15%' }} />
+          </colgroup>
           <thead>
             <tr>
               <th>Cartera</th>
@@ -92,5 +123,3 @@ export default async function FinancieroPage() {
     </div>
   );
 }
-
-export const dynamic = 'force-dynamic';

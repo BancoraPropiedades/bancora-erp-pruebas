@@ -2,9 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPatch } from '@/shared/lib/api/client';
-import type { CatalogoValor, Lead, Usuario } from '@/shared/lib/api/types';
+import type { CatalogoValor, Lead } from '@/shared/lib/api/types';
+import { useUsuarios } from '@/shared/lib/api/useUsuarios';
 import { Button, Card } from '@/shared/ui';
 import styles from '../leads.module.css';
 
@@ -12,10 +12,15 @@ import styles from '../leads.module.css';
  * Cambiar estado / asignar agente de un Lead. La transición válida la
  * valida `apps/api` (docs/02_DATABASE_DESIGN.md §29.13 punto 21) — acá no
  * se duplica esa regla, solo se muestra el error si el backend la rechaza.
+ *
+ * Resuelve sus propios Usuarios (`useUsuarios()`) en vez de recibirlos
+ * como prop del Server Component padre — `GET /usuarios` ya no es
+ * público (feat/auth-mvp) y la cookie `HttpOnly` de sesión solo la
+ * adjunta el navegador.
  */
-export function LeadActions({ lead, usuarios }: { lead: Lead; usuarios: Usuario[] }) {
+export function LeadActions({ lead }: { lead: Lead }) {
   const router = useRouter();
-  const { actorId } = useActor();
+  const { usuarios } = useUsuarios();
   const [estados, setEstados] = useState<CatalogoValor[]>([]);
   const [motivos, setMotivos] = useState<CatalogoValor[]>([]);
   const [estadoCodigo, setEstadoCodigo] = useState(lead.estado.codigo);
@@ -30,14 +35,12 @@ export function LeadActions({ lead, usuarios }: { lead: Lead; usuarios: Usuario[
   }, []);
 
   async function cambiarEstado() {
-    if (!actorId) return;
     setEnviando(true);
     setError(null);
     try {
       await apiPatch(
         `/leads/${lead.id}/estado`,
         { estadoCodigo, motivoPerdidaCodigo: estadoCodigo === 'perdido' ? motivoCodigo : undefined },
-        actorId,
       );
       router.refresh();
     } catch (err) {
@@ -48,11 +51,11 @@ export function LeadActions({ lead, usuarios }: { lead: Lead; usuarios: Usuario[
   }
 
   async function asignarAgente() {
-    if (!actorId || !agenteId) return;
+    if (!agenteId) return;
     setEnviando(true);
     setError(null);
     try {
-      await apiPatch(`/leads/${lead.id}/agente`, { agenteAsignadoId: agenteId }, actorId);
+      await apiPatch(`/leads/${lead.id}/agente`, { agenteAsignadoId: agenteId });
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo asignar el agente.');

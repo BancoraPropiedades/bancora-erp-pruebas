@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -11,7 +10,6 @@ import styles from './contactos.module.css';
 /** Alta de Contacto (docs/02_DATABASE_DESIGN.md §5) — vertical slice Contacto → Asignación de Rol → Titularidad → Contrato → Alquiler (docs/02_DATABASE_DESIGN.md v1.3 §31). */
 export function NuevoContactoButton() {
   const router = useRouter();
-  const { actorId } = useActor();
   const [abierto, setAbierto] = useState(false);
   const [tiposDocumento, setTiposDocumento] = useState<CatalogoValor[]>([]);
   const [tipoPersona, setTipoPersona] = useState<'FISICA' | 'JURIDICA'>('FISICA');
@@ -20,6 +18,10 @@ export function NuevoContactoButton() {
   const [nombreCompleto, setNombreCompleto] = useState('');
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
+  const [direccionCalle, setDireccionCalle] = useState('');
+  const [direccionAltura, setDireccionAltura] = useState('');
+  const [direccionBarrio, setDireccionBarrio] = useState('');
+  const [notas, setNotas] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,15 +31,22 @@ export function NuevoContactoButton() {
   }, [abierto]);
 
   async function crear() {
-    if (!actorId || !tipoDocumentoCodigo || !numeroDocumento || !nombreCompleto) return;
+    if (!tipoDocumentoCodigo || !numeroDocumento || !nombreCompleto) return;
     setEnviando(true);
     setError(null);
     try {
-      const contacto = await apiPost<Contacto>(
-        '/contactos',
-        { tipoPersona, tipoDocumentoCodigo, numeroDocumento, nombreCompleto, email: email || undefined, telefono: telefono || undefined },
-        actorId,
-      );
+      const contacto = await apiPost<Contacto>('/contactos', {
+        tipoPersona,
+        tipoDocumentoCodigo,
+        numeroDocumento,
+        nombreCompleto,
+        email: email || undefined,
+        telefono: telefono || undefined,
+        direccionCalle: direccionCalle || undefined,
+        direccionAltura: direccionAltura || undefined,
+        direccionBarrio: direccionBarrio || undefined,
+        notas: notas || undefined,
+      });
       setAbierto(false);
       router.push(`/comercial/contactos/${contacto.id}`);
       router.refresh();
@@ -94,6 +103,24 @@ export function NuevoContactoButton() {
                 <input value={telefono} onChange={(e) => setTelefono(e.target.value)} />
               </label>
             </div>
+            <div className={styles.formGrid}>
+              <label>
+                Calle (opcional)
+                <input value={direccionCalle} onChange={(e) => setDireccionCalle(e.target.value)} />
+              </label>
+              <label>
+                Altura (opcional)
+                <input value={direccionAltura} onChange={(e) => setDireccionAltura(e.target.value)} />
+              </label>
+            </div>
+            <label>
+              Barrio (opcional)
+              <input value={direccionBarrio} onChange={(e) => setDireccionBarrio(e.target.value)} />
+            </label>
+            <label>
+              Notas (opcional)
+              <textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
+            </label>
             {error && <p className={styles.error}>{error}</p>}
           </div>
         </DialogBody>

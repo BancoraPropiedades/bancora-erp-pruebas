@@ -1,0 +1,119 @@
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '@infrastructure/persistence/prisma.service';
+import { AuditService } from '@infrastructure/audit/audit.service';
+import { SecretCipherService } from '@infrastructure/crypto/secret-cipher.service';
+import { GoogleCalendarApiService } from '@infrastructure/google-calendar/google-calendar-api.service';
+import type { EnvConfig } from '@infrastructure/config/env.schema';
+import { firmarState, verificarState } from '../domain/google-calendar-state';
+
+/**
+ * Caso de uso: conexión de un Usuario con su propio Google Calendar
+ * (2026-09-22, BYOK a nivel app — ver comentario en env.schema.ts). Dueño
+ * de `GoogleCalendarConexion`; `GoogleCalendarSyncService` (dominio
+ * Productividad) consume `obtenerAccessTokenValido` para sincronizar
+ * Tareas/Eventos de Agenda, nunca lee la tabla directo.
+ */
+@Injectable()
+export class GoogleCalendarConexionesService {
+  private readonly logger = new Logger(GoogleCalendarConexionesService.name);
+  private readonly secretoState: string;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cipher: SecretCipherService,
+    private readonly googleApi: GoogleCalendarApiService,
+    private readonly audit: AuditService,
+    config: ConfigService<EnvConfig, true>,
+  ) {
+    this.secretoState = config.get('TOKEN_ENCRYPTION_KEY', { infer: true });
+  }
+
+  /** URL de autorización de Google a la que redirigir al navegador (`GET conectar`). */
+  iniciarConexion(): string {
+    return this.googleApi.construirUrlAutorizacion(firmarState(this.secretoState));
+  }
+
+  async completarConexion(usuarioId: string, code: string | undefined, state: string | undefined): Promise<void> {
+    if (!verificarState(this.secretoState, state)) {
+      throw new BadRequestException('El enlace de autorización de Google venció o no es válido — probá conectar de nuevo.');
+    }
+    if (!code) {
+      throw new BadRequestException('Google no devolvió un código de autorización.');
+    }
+
+    const tokens = await this.googleApi.intercambiarCodigo(code);
+    if (!tokens.refreshToken) {
+      // No debería pasar (pedimos access_type=offline + prompt=consent),
+      // pero si Google no lo manda no hay nada persistible — mejor un
+      // error claro que guardar una conexión que va a fallar en la
+      // primera sincronización.
+      throw new BadRequestException('Google no otorgó permiso permanente — probá conectar de nuevo.');
+    }
+
+    await this.prisma.googleCalendarConexion.upsert({
+      where: { usuarioId },
+      create: {
+        usuarioId,
+        googleEmail: tokens.email,
+        refreshTokenCifrado: this.cipher.cifrar(tokens.refreshToken),
+        scope: tokens.scope,
+      },
+      update: {
+        googleEmail: tokens.email,
+        refreshTokenCifrado: this.cipher.cifrar(tokens.refreshToken),
+        scope: tokens.scope,
+      },
+    });
+    this.audit.record({
+      actorId: usuarioId,
+      actorType: 'user',
+      action: 'google_calendar.conectado',
+      entityType: 'GoogleCalendarConexion',
+      entityId: usuarioId,
+      after: { googleEmail: tokens.email },
+      occurredAt: new Date(),
+    });
+  }
+
+  async desconectar(usuarioId: string): Promise<void> {
+    await this.prisma.googleCalendarConexion.deleteMany({ where: { usuarioId } });
+    // Los eventos ya creados en el Google Calendar del usuario quedan
+    // como están — desconectar no los borra, solo corta la sincronización
+    // futura (mismo criterio que "un usuario sin conexión no sincroniza").
+    this.audit.record({
+      actorId: usuarioId,
+      actorType: 'user',
+      action: 'google_calendar.desconectado',
+      entityType: 'GoogleCalendarConexion',
+      entityId: usuarioId,
+      occurredAt: new Date(),
+    });
+  }
+
+  async obtenerEstado(usuarioId: string): Promise<{ conectado: boolean; googleEmail: string | null }> {
+    const conexion = await this.prisma.googleCalendarConexion.findUnique({ where: { usuarioId } });
+    return { conectado: Boolean(conexion), googleEmail: conexion?.googleEmail ?? null };
+  }
+
+  /**
+   * Usado por `GoogleCalendarSyncService`: `null` si el Usuario no conectó
+   * su Google (no es un error, es el caso normal de la mayoría). Si el
+   * refresh falla (ej. el usuario revocó el acceso desde su cuenta de
+   * Google), se limpia la conexión rota en vez de seguir fallando cada vez.
+   */
+  async obtenerAccessTokenValido(usuarioId: string): Promise<string | null> {
+    const conexion = await this.prisma.googleCalendarConexion.findUnique({ where: { usuarioId } });
+    if (!conexion) return null;
+
+    try {
+      const refreshToken = this.cipher.descifrar(conexion.refreshTokenCifrado);
+      const { accessToken } = await this.googleApi.refrescarToken(refreshToken);
+      return accessToken;
+    } catch (error) {
+      this.logger.warn(`No se pudo renovar el acceso a Google Calendar del usuario ${usuarioId} — se limpia la conexión.`, error);
+      await this.prisma.googleCalendarConexion.deleteMany({ where: { usuarioId } });
+      return null;
+    }
+  }
+}

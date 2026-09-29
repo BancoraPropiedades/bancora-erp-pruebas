@@ -1,9 +1,19 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
-import { CATALOGO_TIPOS, ESTADO_LEAD, type EstadoLeadCodigo } from '@domains/plataforma/domain/catalogo-tipos.const';
-import { esEstadoCerrado, validarMotivoPerdida, validarTransicionLead } from '../domain/lead-transiciones';
+import {
+  CATALOGO_TIPOS,
+  ESTADO_LEAD,
+  type EstadoLeadCodigo,
+} from '@domains/plataforma/domain/catalogo-tipos.const';
+import {
+  esEstadoCerrado,
+  MotivoPerdidaRequeridoError,
+  TransicionLeadInvalidaError,
+  validarMotivoPerdida,
+  validarTransicionLead,
+} from '../domain/lead-transiciones';
 import type { AsignarAgenteLeadDto } from '../infrastructure/dto/asignar-agente-lead.dto';
 import type { CambiarEstadoLeadDto } from '../infrastructure/dto/cambiar-estado-lead.dto';
 import type { CrearLeadDto } from '../infrastructure/dto/crear-lead.dto';
@@ -37,7 +47,9 @@ export class LeadsService {
     const [origenId, estadoId, prioridadId] = await Promise.all([
       this.catalogos.obtenerId(CATALOGO_TIPOS.ORIGEN_LEAD, dto.origenCodigo),
       this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_LEAD, ESTADO_LEAD.NUEVO),
-      dto.prioridadCodigo ? this.catalogos.obtenerId(CATALOGO_TIPOS.PRIORIDAD_LEAD, dto.prioridadCodigo) : Promise.resolve(undefined),
+      dto.prioridadCodigo
+        ? this.catalogos.obtenerId(CATALOGO_TIPOS.PRIORIDAD_LEAD, dto.prioridadCodigo)
+        : Promise.resolve(undefined),
     ]);
     const lead = await this.prisma.lead.create({
       data: {
@@ -120,8 +132,19 @@ export class LeadsService {
     const motivoPerdidaId = dto.motivoPerdidaCodigo
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MOTIVO_PERDIDA_LEAD, dto.motivoPerdidaCodigo)
       : null;
-    validarTransicionLead(desde, hacia);
-    validarMotivoPerdida(hacia, motivoPerdidaId);
+    // Errores de dominio → 400 (antes llegaban como 500, 2026-09-24).
+    try {
+      validarTransicionLead(desde, hacia);
+      validarMotivoPerdida(hacia, motivoPerdidaId);
+    } catch (error) {
+      if (
+        error instanceof TransicionLeadInvalidaError ||
+        error instanceof MotivoPerdidaRequeridoError
+      ) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
 
     const estadoId = await this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_LEAD, hacia);
     const actualizado = await this.prisma.lead.update({

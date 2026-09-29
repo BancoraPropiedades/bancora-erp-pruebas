@@ -1,0 +1,146 @@
+import type { INestApplication } from '@nestjs/common';
+import { OperacionInmobiliariaModule } from '@domains/operacion-inmobiliaria/operacion-inmobiliaria.module';
+import type { PrismaService } from '@infrastructure/persistence/prisma.service';
+import { anonimo, crearAppHttp, type Navegador, sesion, usuariosSeed } from './helpers/app-http';
+
+/**
+ * Etapa 4 (2026-09-24) — Operación Inmobiliaria por HTTP real: listado,
+ * búsqueda y ficha de Propiedad; ciclo de una Oferta (alta, edición de
+ * precio, fin de vigencia). Trabaja sobre una Propiedad ya sembrada y
+ * borra solo las Ofertas que crea (`codigoReferencia` con el prefijo del run).
+ */
+describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP real)', () => {
+  const RUN = `TEST-OI-${Date.now()}`;
+
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let agente: Navegador;
+  let propiedad: { id: string; direccionCalle: string };
+  let ofertaId: string;
+
+  beforeAll(async () => {
+    ({ app, prisma } = await crearAppHttp([OperacionInmobiliariaModule]));
+    const { agente: usuarioAgente } = await usuariosSeed(prisma);
+    agente = await sesion(app, usuarioAgente.email);
+
+    const unaPropiedad = await prisma.propiedad.findFirst({
+      where: { deletedAt: null },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (!unaPropiedad)
+      throw new Error('No hay ninguna Propiedad sembrada — este test necesita al menos una.');
+    propiedad = unaPropiedad;
+  }, 30_000);
+
+  afterAll(async () => {
+    const ofertas = await prisma.oferta.findMany({
+      where: { codigoReferencia: { startsWith: RUN } },
+      select: { id: true },
+    });
+    const ids = ofertas.map((o) => o.id);
+    await prisma.ofertaCaracteristica.deleteMany({ where: { ofertaId: { in: ids } } });
+    await prisma.oferta.deleteMany({ where: { id: { in: ids } } });
+    await prisma.$disconnect();
+    await app.close();
+  });
+
+  describe('Sin sesión no se lee nada', () => {
+    it.each([
+      '/api/propiedades',
+      '/api/ofertas',
+      '/api/contratos?propiedadId=11111111-1111-4111-8111-111111111111',
+      '/api/titularidades?propiedadId=11111111-1111-4111-8111-111111111111',
+    ])('GET %s → 401', async (ruta) => {
+      expect((await anonimo(app).get(ruta)).status).toBe(401);
+    });
+  });
+
+  describe('Propiedades', () => {
+    it('listado con tipo de propiedad', async () => {
+      const res = await agente.get('/api/propiedades');
+      expect(res.status).toBe(200);
+      expect(res.body.length).toBeGreaterThan(0);
+      expect(res.body[0].tipoPropiedad).toBeDefined();
+    });
+
+    it('búsqueda por calle sin distinguir mayúsculas', async () => {
+      const res = await agente
+        .get('/api/propiedades')
+        .query({ q: propiedad.direccionCalle.toUpperCase() });
+      expect(res.body.map((p: { id: string }) => p.id)).toContain(propiedad.id);
+    });
+
+    it('ficha de Propiedad; id inexistente → 404; id mal formado → 400', async () => {
+      const ficha = await agente.get(`/api/propiedades/${propiedad.id}`);
+      expect(ficha.status).toBe(200);
+      expect(Array.isArray(ficha.body.ofertas)).toBe(true);
+
+      expect(
+        (await agente.get('/api/propiedades/11111111-1111-4111-8111-111111111111')).status,
+      ).toBe(404);
+      expect((await agente.get('/api/propiedades/no-es-un-id')).status).toBe(400);
+    });
+  });
+
+  describe('Ofertas', () => {
+    it('sin sesión no se puede publicar una Oferta', async () => {
+      const res = await anonimo(app).post('/api/ofertas').send({});
+      expect(res.status).toBe(401);
+    });
+
+    it('alta de Oferta de alquiler sobre la Propiedad', async () => {
+      const res = await agente.post('/api/ofertas').send({
+        propiedadId: propiedad.id,
+        operacionCodigo: 'alquiler',
+        precio: 900000,
+        monedaCodigo: 'ARS',
+        estadoPublicacionCodigo: 'publicada',
+        codigoReferencia: `${RUN}-A`,
+        vigenteDesde: '2026-09-01',
+      });
+      expect(res.status).toBe(201);
+      ofertaId = res.body.id;
+    });
+
+    it('un código de catálogo inexistente se rechaza (no 500)', async () => {
+      const res = await agente.post('/api/ofertas').send({
+        propiedadId: propiedad.id,
+        operacionCodigo: 'permuta-inventada',
+        precio: 1,
+        monedaCodigo: 'ARS',
+        estadoPublicacionCodigo: 'publicada',
+        codigoReferencia: `${RUN}-B`,
+        vigenteDesde: '2026-09-01',
+      });
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(res.status).toBeLessThan(500);
+    });
+
+    it('aparece en la ficha de la Propiedad y en el listado de vigentes', async () => {
+      const ficha = await agente.get(`/api/propiedades/${propiedad.id}`);
+      expect(ficha.body.ofertas.map((o: { id: string }) => o.id)).toContain(ofertaId);
+
+      const vigentes = await agente
+        .get('/api/ofertas')
+        .query({ propiedadId: propiedad.id, soloVigentes: 'true' });
+      expect(vigentes.body.map((o: { id: string }) => o.id)).toContain(ofertaId);
+    });
+
+    it('edición de precio', async () => {
+      const res = await agente.patch(`/api/ofertas/${ofertaId}`).send({ precio: 950000 });
+      expect(res.status).toBe(200);
+      const ficha = await agente.get(`/api/ofertas/${ofertaId}`);
+      expect(Number(ficha.body.precio)).toBe(950000);
+    });
+
+    it('al finalizar la vigencia deja de figurar entre las vigentes', async () => {
+      const res = await agente.patch(`/api/ofertas/${ofertaId}/finalizar`);
+      expect(res.status).toBe(200);
+
+      const vigentes = await agente
+        .get('/api/ofertas')
+        .query({ propiedadId: propiedad.id, soloVigentes: 'true' });
+      expect(vigentes.body.map((o: { id: string }) => o.id)).not.toContain(ofertaId);
+    });
+  });
+});

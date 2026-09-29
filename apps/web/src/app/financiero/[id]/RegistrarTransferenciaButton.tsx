@@ -1,8 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { useActor } from '@/shared/lib/api/actor';
 import { apiPost } from '@/shared/lib/api/client';
 import type { Cartera, MovimientoFinanciero } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -10,10 +8,22 @@ import styles from '../financiero.module.css';
 
 const HOY = () => new Date().toISOString().slice(0, 10);
 
-/** Alta de una transferencia desde `cartera` hacia otra Cartera activa — una única operación atómica (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md sección E/L). */
-export function RegistrarTransferenciaButton({ cartera, otrasCarteras }: { cartera: Cartera; otrasCarteras: Cartera[] }) {
-  const router = useRouter();
-  const { actorId } = useActor();
+/**
+ * Alta de una transferencia desde `cartera` hacia otra Cartera activa —
+ * una única operación atómica
+ * (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md sección E/L).
+ * `onRegistrada` reemplaza a `router.refresh()` (feat/auth-mvp) — ver
+ * nota en `NuevaCarteraButton`.
+ */
+export function RegistrarTransferenciaButton({
+  cartera,
+  otrasCarteras,
+  onRegistrada,
+}: {
+  cartera: Cartera;
+  otrasCarteras: Cartera[];
+  onRegistrada?: () => void;
+}) {
   const [abierto, setAbierto] = useState(false);
   const [carteraDestinoId, setCarteraDestinoId] = useState('');
   const [importe, setImporte] = useState('');
@@ -26,7 +36,7 @@ export function RegistrarTransferenciaButton({ cartera, otrasCarteras }: { carte
   const valido = carteraDestinoId && importe.trim() !== '' && importeNumerico > 0 && fecha;
 
   async function registrar() {
-    if (!actorId || !valido) return;
+    if (!valido) return;
     setEnviando(true);
     setError(null);
     try {
@@ -40,12 +50,11 @@ export function RegistrarTransferenciaButton({ cartera, otrasCarteras }: { carte
           fecha,
           concepto: concepto.trim() || undefined,
         },
-        actorId,
       );
       setAbierto(false);
       setImporte('');
       setConcepto('');
-      router.refresh();
+      onRegistrada?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo registrar la transferencia.');
     } finally {
