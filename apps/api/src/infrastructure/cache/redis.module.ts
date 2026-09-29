@@ -26,9 +26,13 @@ const logger = new Logger('RedisModule');
     {
       provide: REDIS_CLIENT,
       inject: [ConfigService],
-      useFactory: (config: ConfigService<EnvConfig, true>) => {
+      useFactory: (config: ConfigService<EnvConfig, true>): Redis | null => {
+        // Sin REDIS_HOST no hay cliente: evita reintentos infinitos y un
+        // warning cada 10 s en los logs de producción, donde Redis no se provisiona.
+        const host = config.get('REDIS_HOST', { infer: true });
+        if (!host) return null;
         const client = new Redis({
-          host: config.get('REDIS_HOST', { infer: true }),
+          host,
           port: config.get('REDIS_PORT', { infer: true }),
           password: config.get('REDIS_PASSWORD', { infer: true }),
           lazyConnect: false,

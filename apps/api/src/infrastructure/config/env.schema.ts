@@ -14,7 +14,8 @@ export const envSchema = z.object({
 
   DATABASE_URL: z.string().url(),
 
-  REDIS_HOST: z.string().default('localhost'),
+  /** Opcional: sin Redis configurado (producción v1) la API no crea el cliente — hoy solo lo usa `/health`. */
+  REDIS_HOST: z.string().optional(),
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
   REDIS_PASSWORD: z.string().optional(),
 

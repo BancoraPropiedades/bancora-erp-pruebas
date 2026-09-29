@@ -9,7 +9,7 @@ interface HealthReport {
   timestamp: string;
   dependencies: {
     database: 'ok';
-    redis: 'ok' | 'unavailable';
+    redis: 'ok' | 'unavailable' | 'disabled';
   };
 }
 
@@ -28,7 +28,7 @@ interface HealthReport {
 export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
-    @Inject(REDIS_CLIENT) private readonly redis: Redis,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis | null,
   ) {}
 
   @Public()
@@ -40,10 +40,12 @@ export class HealthController {
       throw new ServiceUnavailableException('La base de datos no responde', { cause: error });
     }
 
-    let redisStatus: 'ok' | 'unavailable' = 'unavailable';
+    let redisStatus: 'ok' | 'unavailable' | 'disabled' = this.redis ? 'unavailable' : 'disabled';
     try {
-      await this.redis.ping();
-      redisStatus = 'ok';
+      if (this.redis) {
+        await this.redis.ping();
+        redisStatus = 'ok';
+      }
     } catch {
       // No bloqueante — ver comentario de clase.
     }
