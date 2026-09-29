@@ -109,3 +109,20 @@ jobs:
 
       - name: Tests de integración
         run: pnpm --filter @bancora/api test:integration
+
+      # El build tiene que poder arrancar tal cual lo hace producción
+      # (`pnpm start`), no solo compilar — 2026-09-29: el `start` apuntaba a
+      # un archivo que el build no generaba y CI no lo detectaba.
+      - name: Arranque desde el build + health check
+        env:
+          NODE_ENV: production
+          PORT: 3001
+        run: |
+          pnpm --filter @bancora/api build
+          pnpm --filter @bancora/api start > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3001/api/health; then exit 0; fi
+            sleep 2
+          done
+          cat api.log
+          exit 1
