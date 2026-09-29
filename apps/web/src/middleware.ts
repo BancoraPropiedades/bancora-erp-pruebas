@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { ACCESS_TOKEN_COOKIE, API_URL, REFRESH_TOKEN_COOKIE } from '@/shared/lib/api/config';
+import { ACCESS_TOKEN_COOKIE, API_INTERNAL_URL, REFRESH_TOKEN_COOKIE } from '@/shared/lib/api/config';
 
 /** Se renueva un poco antes del vencimiento real, para que no venza a mitad del render. */
 const MARGEN_SEGUNDOS = 30;
@@ -27,7 +27,7 @@ export async function middleware(request: NextRequest) {
 
   let respuesta: Response;
   try {
-    respuesta = await fetch(`${API_URL}/auth/refresh`, {
+    respuesta = await fetch(`${API_INTERNAL_URL}/auth/refresh`, {
       method: 'POST',
       headers: { Cookie: `${REFRESH_TOKEN_COOKIE}=${refresh}` },
       cache: 'no-store',
@@ -76,6 +76,9 @@ function redirigirALogin(request: NextRequest) {
 }
 
 export const config = {
-  // Todo menos /login, los assets de Next y cualquier archivo estático (con extensión).
-  matcher: ['/((?!login|_next/static|_next/image|.*\\..*).*)'],
+  // Todo menos /login, /api (el proxy hacia la API: login y refresh pasan
+  // por ahí todavía sin sesión — si el middleware los interceptara,
+  // redirigiría a /login y el login sería imposible), los assets de Next
+  // y cualquier archivo estático (con extensión).
+  matcher: ['/((?!api(?:/|$)|login|_next/static|_next/image|.*\\..*).*)'],
 };

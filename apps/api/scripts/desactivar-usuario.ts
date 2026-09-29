@@ -5,7 +5,7 @@
  * no puede iniciar sesión. Se reactiva con `usuario:crear` (restablecer).
  *
  * Uso local:        pnpm --filter @bancora/api usuario:desactivar
- * Uso producción:   railway run --service api pnpm --filter @bancora/api usuario:desactivar
+ * Uso producción:   DATABASE_URL="<URL del Session pooler de Supabase>" pnpm --filter @bancora/api usuario:desactivar
  */
 import { PrismaClient } from '@prisma/client';
 import { preguntar } from './consola';

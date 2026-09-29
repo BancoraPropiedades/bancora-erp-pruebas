@@ -8,7 +8,7 @@
  * reactivarlo si estaba desactivado), con confirmación explícita.
  *
  * Uso local:        pnpm --filter @bancora/api usuario:crear
- * Uso producción:   railway run --service api pnpm --filter @bancora/api usuario:crear
+ * Uso producción:   DATABASE_URL="<URL del Session pooler de Supabase>" pnpm --filter @bancora/api usuario:crear
  */
 import * as argon2 from 'argon2';
 import { PrismaClient } from '@prisma/client';
