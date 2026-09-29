@@ -16,7 +16,10 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "db:seed:catalogos": "tsx prisma/seed-catalogos.ts",
+    "usuario:crear": "tsx scripts/crear-usuario.ts",
+    "usuario:desactivar": "tsx scripts/desactivar-usuario.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.716.0",
