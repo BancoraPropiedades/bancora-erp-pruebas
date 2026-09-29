@@ -19,11 +19,12 @@ setDefaultResultOrder('ipv4first');
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
 
-  // En producción la API corre detrás del proxy de Railway: sin esto,
-  // `req.ip` es la IP del proxy para todos los requests y el límite de
-  // intentos de login (LoginThrottlerGuard) no distingue clientes.
-  // Un salto de confianza (el proxy de Railway), no `true`: no se confía
-  // en lo que el cliente pueda inyectar en X-Forwarded-For.
+  // En producción la API corre detrás del proxy de Render: `req.ip` es la
+  // dirección que ese proxy vio. Un solo salto de confianza, no `true`: no
+  // se confía en lo que el cliente pueda inyectar en X-Forwarded-For (quien
+  // llame directo a Render no puede falsificar su IP para esquivar el límite
+  // de intentos). A través del proxy de Vercel todos llegan con la IP de
+  // Vercel, y LoginThrottlerGuard limita por cuenta (IP + email) igual.
   app.set('trust proxy', 1);
 
   // Logging estructurado (docs/01_SYSTEM_ARCHITECTURE.md §14) reemplaza al logger por defecto de Nest.

@@ -48,7 +48,8 @@ cp apps/web/.env.example apps/web/.env
 pnpm db:generate
 pnpm db:migrate
 
-# 5. Sembrar datos de desarrollo (catálogos + usuarios de prueba)
+# 5. Sembrar datos de desarrollo (catálogos + usuarios de prueba + datos ficticios)
+#    Solo corre contra una base local: se niega con NODE_ENV=production.
 pnpm db:seed
 
 # 6. Levantar API y Web en modo desarrollo
@@ -66,6 +67,14 @@ pnpm dev
 - `pnpm --filter @bancora/api test:integration` — tests de integración (necesitan Postgres real, `pnpm docker:up` primero).
 - `pnpm typecheck` / `pnpm lint` / `pnpm build` — mismo chequeo que corre en CI (`.github/workflows/ci.yml`) en cada push/PR.
 
+## Producción: seeds y usuarios
+
+- `pnpm --filter @bancora/api db:seed:catalogos` — **único seed apto para producción**: solo catálogos, idempotente (lo corre el build de Render).
+- `pnpm --filter @bancora/api usuario:crear` — alta de un Usuario real (o restablecer su contraseña): pide email, nombre, rol y contraseña oculta; guarda solo el hash.
+- `pnpm --filter @bancora/api usuario:desactivar` — baja lógica de un Usuario.
+- Cada Usuario cambia su propia contraseña desde **Plataforma → Mi cuenta**.
+- `pnpm db:seed` (datos de demo) **nunca** contra producción.
+
 ## Estado del proyecto
 
-Auth (cookies HttpOnly + JWT), Inicio, Comercial (Contactos/Leads/Consultas/Conversaciones) y Financiero Slices 1-3 (Cartera/Movimiento, Cobranza, Gasto) están implementados y funcionando con datos reales. Operación Inmobiliaria tiene fichas de Propiedad/Oferta pero todavía no páginas de listado; Productividad y Plataforma son placeholders. Sin deploy todavía — el proyecto corre solo en local.
+Línea de base: auditoría integral del 2026-09-29. Funcionan con datos reales: Auth (cookies HttpOnly + JWT, límite de intentos, cambio de contraseña), Inicio, Comercial (Contactos, Leads, Consultas), Productividad (Tareas, Agenda, Google Calendar) y Tesorería (Carteras, Movimientos, Cobranzas, Gastos). Operación Inmobiliaria tiene listados y fichas de Propiedades/Ofertas, alta de Titularidad/Contrato/Alquiler, pero **todavía no alta/edición de Propiedad ni alta de Oferta desde la UI**. No existen aún Obligaciones, Liquidaciones, Reservas, Documentos ni Reportes. Despliegue: Vercel (web, con proxy `/api`) + Render (API) + Supabase (PostgreSQL) — ver `docs/DEPLOYMENT.md`.
