@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import type { EnvConfig } from '@infrastructure/config/env.schema';
-import { CurrentUser } from '@infrastructure/auth/current-user.decorator';
+import { CurrentUser, CurrentUserId } from '@infrastructure/auth/current-user.decorator';
+import { LoginThrottlerGuard } from '@infrastructure/auth/login-throttler.guard';
 import {
   ACCESS_TOKEN_COOKIE,
   REFRESH_TOKEN_COOKIE,
@@ -13,6 +14,7 @@ import {
 import { Public } from '@infrastructure/auth/public.decorator';
 import type { AuthenticatedUser } from '@infrastructure/auth/types';
 import { AuthService } from '../application/auth.service';
+import { CambiarPasswordDto } from './dto/cambiar-password.dto';
 import { LoginDto } from './dto/login.dto';
 
 /**
@@ -35,6 +37,7 @@ export class AuthController {
   ) {}
 
   @Public()
+  @UseGuards(LoginThrottlerGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
@@ -93,6 +96,15 @@ export class AuthController {
     return {
       usuario: { id: user.sub, nombreCompleto: user.nombreCompleto, email: user.email, rolAcceso: user.roles[0] },
     };
+  }
+
+  /** Cambio de la contraseña propia — mismo límite de intentos que el login (verifica una contraseña). */
+  @UseGuards(LoginThrottlerGuard)
+  @Post('cambiar-password')
+  @HttpCode(HttpStatus.OK)
+  async cambiarPassword(@CurrentUserId() usuarioId: string, @Body() dto: CambiarPasswordDto) {
+    await this.auth.cambiarPassword(usuarioId, dto.passwordActual, dto.passwordNueva);
+    return { ok: true };
   }
 
   private setearCookiesDeSesion(res: Response, accessToken: string, refreshToken: string): void {

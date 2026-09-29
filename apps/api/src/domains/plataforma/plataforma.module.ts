@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from '@infrastructure/auth/auth.module';
 import { AuditModule } from '@infrastructure/audit/audit.module';
 import { CryptoModule } from '@infrastructure/crypto/crypto.module';
@@ -29,7 +30,19 @@ import { UsuariosController } from './infrastructure/usuarios.controller';
  * duplicar la tabla, mismo criterio que `CatalogosService`.
  */
 @Module({
-  imports: [AuthModule, AuditModule, CryptoModule, GoogleCalendarModule],
+  imports: [
+    AuthModule,
+    AuditModule,
+    CryptoModule,
+    GoogleCalendarModule,
+    // Límite de intentos de login/cambio de contraseña (LoginThrottlerGuard,
+    // aplicado solo a esos endpoints): 10 por minuto y 30 por 15 minutos,
+    // por IP + cuenta.
+    ThrottlerModule.forRoot([
+      { name: 'corto', ttl: 60_000, limit: 10 },
+      { name: 'largo', ttl: 15 * 60_000, limit: 30 },
+    ]),
+  ],
   providers: [CatalogosService, UsuariosService, AuthService, GoogleCalendarConexionesService],
   controllers: [CatalogosController, UsuariosController, AuthController, GoogleCalendarController],
   exports: [CatalogosService, UsuariosService, GoogleCalendarConexionesService],

@@ -2,6 +2,7 @@ import { setDefaultResultOrder } from 'node:dns';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -16,7 +17,14 @@ import type { EnvConfig } from './infrastructure/config/env.schema';
 setDefaultResultOrder('ipv4first');
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true });
+
+  // En producción la API corre detrás del proxy de Railway: sin esto,
+  // `req.ip` es la IP del proxy para todos los requests y el límite de
+  // intentos de login (LoginThrottlerGuard) no distingue clientes.
+  // Un salto de confianza (el proxy de Railway), no `true`: no se confía
+  // en lo que el cliente pueda inyectar en X-Forwarded-For.
+  app.set('trust proxy', 1);
 
   // Logging estructurado (docs/01_SYSTEM_ARCHITECTURE.md §14) reemplaza al logger por defecto de Nest.
   app.useLogger(app.get(Logger));

@@ -1,4 +1,5 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { AuditService } from '@infrastructure/audit/audit.service';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
@@ -56,6 +57,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<EnvConfig, true>,
+    private readonly audit: AuditService,
   ) {}
 
   async login(dto: LoginDto): Promise<{ tokens: TokensFirmados; usuario: UsuarioPublico }> {
@@ -104,6 +106,35 @@ export class AuthService {
 
     const nuevoPayload: JwtPayload = { sub: usuario.id, email: usuario.email, roles: [usuario.rolAcceso] };
     return { accessToken: this.jwt.sign(nuevoPayload) };
+  }
+
+  /**
+   * Cambio de la contraseña propia. Exige la contraseña actual (una sesión
+   * robada o un equipo desbloqueado no alcanzan para cambiarla) y guarda
+   * solo el hash argon2. Las sesiones ya abiertas en otros dispositivos
+   * siguen vigentes hasta que venzan — misma limitación documentada arriba
+   * (no hay tabla de sesiones).
+   */
+  async cambiarPassword(usuarioId: string, passwordActual: string, passwordNueva: string): Promise<void> {
+    const usuario = await this.prisma.usuario.findUnique({ where: { id: usuarioId } });
+    if (!usuario || usuario.deletedAt || !usuario.passwordHash) {
+      throw new UnauthorizedException('El Usuario ya no está activo.');
+    }
+    if (!(await argon2.verify(usuario.passwordHash, passwordActual))) {
+      throw new BadRequestException('La contraseña actual no es correcta.');
+    }
+    if (passwordNueva === passwordActual) {
+      throw new BadRequestException('La contraseña nueva tiene que ser distinta de la actual.');
+    }
+    await this.prisma.usuario.update({ where: { id: usuarioId }, data: { passwordHash: await argon2.hash(passwordNueva) } });
+    this.audit.record({
+      actorId: usuarioId,
+      actorType: 'user',
+      action: 'usuario.password_cambiada',
+      entityType: 'Usuario',
+      entityId: usuarioId,
+      occurredAt: new Date(),
+    });
   }
 
   private firmarRefreshToken(payload: JwtPayload): string {

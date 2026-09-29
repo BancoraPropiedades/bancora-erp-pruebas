@@ -276,4 +276,69 @@ describe('Auth MVP — login, roles, identidad, cookies (integración HTTP real)
       expect(posterior.status).toBe(401);
     });
   });
+
+  describe('Límite de intentos de login', () => {
+    it('tras 10 intentos por minuto contra la misma cuenta responde 429, sin afectar a otras cuentas', async () => {
+      const email = 'fuerza-bruta@bancorapropiedades.com.ar';
+      for (let intento = 0; intento < 10; intento++) {
+        const res = await login(nuevoAgente(), email, 'incorrecta');
+        expect(res.status).toBe(401);
+      }
+      const bloqueado = await login(nuevoAgente(), email, 'incorrecta');
+      expect(bloqueado.status).toBe(429);
+
+      // Otra cuenta desde la misma IP sigue pudiendo entrar.
+      const otra = await login(nuevoAgente(), agenteEmail);
+      expect(otra.status).toBe(200);
+    });
+  });
+
+  describe('POST /auth/cambiar-password', () => {
+    const PASSWORD_NUEVA = 'otra-clave-de-prueba-2026';
+
+    it('sin sesión responde 401', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/auth/cambiar-password')
+        .send({ passwordActual: PASSWORD_DEV, passwordNueva: PASSWORD_NUEVA });
+      expect(res.status).toBe(401);
+    });
+
+    it('rechaza una contraseña actual incorrecta o una nueva demasiado corta (400)', async () => {
+      const agente = nuevoAgente();
+      await login(agente, agenteEmail);
+
+      const actualMal = await agente
+        .post('/api/auth/cambiar-password')
+        .send({ passwordActual: 'no-es-esta', passwordNueva: PASSWORD_NUEVA });
+      expect(actualMal.status).toBe(400);
+
+      const corta = await agente
+        .post('/api/auth/cambiar-password')
+        .send({ passwordActual: PASSWORD_DEV, passwordNueva: 'corta' });
+      expect(corta.status).toBe(400);
+    });
+
+    it('con la contraseña actual correcta la cambia: la vieja deja de servir y la nueva entra', async () => {
+      const agente = nuevoAgente();
+      await login(agente, agenteEmail);
+      try {
+        const cambio = await agente
+          .post('/api/auth/cambiar-password')
+          .send({ passwordActual: PASSWORD_DEV, passwordNueva: PASSWORD_NUEVA });
+        expect(cambio.status).toBe(200);
+
+        expect((await login(nuevoAgente(), agenteEmail)).status).toBe(401);
+        expect((await login(nuevoAgente(), agenteEmail, PASSWORD_NUEVA)).status).toBe(200);
+      } finally {
+        // Deja el Usuario del seed como estaba para el resto de los tests.
+        const restaurar = nuevoAgente();
+        const res = await login(restaurar, agenteEmail, PASSWORD_NUEVA);
+        if (res.status === 200) {
+          await restaurar
+            .post('/api/auth/cambiar-password')
+            .send({ passwordActual: PASSWORD_NUEVA, passwordNueva: PASSWORD_DEV });
+        }
+      }
+    });
+  });
 });
