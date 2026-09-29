@@ -126,3 +126,28 @@ jobs:
           done
           cat api.log
           exit 1
+
+      # Mismo mecanismo que producción (Vercel + Render con URLs gratuitas):
+      # el navegador llama a /api en el dominio de la web y el rewrite de
+      # next.config.mjs lo reenvía a la API, así la cookie de sesión queda en
+      # el dominio de la web. Usa la API que dejó corriendo el paso anterior.
+      - name: Proxy web → API (login, cookie y página del servidor)
+        env:
+          NEXT_PUBLIC_API_URL: /api
+          API_INTERNAL_URL: http://localhost:3001/api
+        run: |
+          curl -fsS http://localhost:3001/api/health > /dev/null
+          pnpm --filter @bancora/web build
+          pnpm --filter @bancora/web start > web.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS -o /dev/null http://localhost:3000/login && break; sleep 2; done
+
+          ADMIN=$(psql "$DATABASE_URL" -tAc "select email from usuarios where rol_acceso='administrador' limit 1")
+          curl -sS -D headers.txt -o /dev/null -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$ADMIN\",\"password\":\"bancora-dev-2026\"}" http://localhost:3000/api/auth/login
+          grep -qi '^set-cookie: bancora_access_token=' headers.txt || { cat headers.txt web.log; exit 1; }
+          COOKIE=$(grep -i '^set-cookie:' headers.txt | sed -E 's/^[Ss]et-[Cc]ookie: ([^;]*).*/\1/' | paste -sd ';' -)
+
+          con=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $COOKIE" http://localhost:3000/comercial/contactos)
+          sin=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/comercial/contactos)
+          echo "con sesión: $con | sin sesión: $sin"
+          test "$con" = 200 && test "$sin" = 307 || { cat web.log; exit 1; }
