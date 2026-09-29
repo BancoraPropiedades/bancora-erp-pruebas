@@ -6,6 +6,7 @@ import { API_URL } from '@/shared/lib/api/config';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { EstadoGoogleCalendar } from '@/shared/lib/api/types';
 import { Badge, Button, Card } from '@/shared/ui';
+import { CambiarPasswordCard } from './CambiarPasswordCard';
 import styles from './mi-cuenta.module.css';
 
 /**
@@ -93,6 +94,8 @@ function MiCuentaContenido() {
           </div>
         )}
       </Card>
+
+      <CambiarPasswordCard />
     </div>
   );
 }
