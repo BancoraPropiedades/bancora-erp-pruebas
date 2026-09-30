@@ -1,6 +1,12 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "rootDir": "./src" },
+  "compilerOptions": {
+    "rootDir": "./src",
+    // Sin incremental: con rootDir=src el .tsbuildinfo quedaba fuera de dist/;
+    // `deleteOutDir` borraba dist/ pero no ese archivo, y la compilación
+    // siguiente creía estar al día y no emitía nada (dist/ vacío).
+    "incremental": false
+  },
   "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist", "src/**/*.spec.ts"]
 }
