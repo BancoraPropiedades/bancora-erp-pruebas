@@ -4,13 +4,13 @@ import type { Propiedad } from '@/shared/lib/api/types';
 import { BuildingIcon } from '@/shared/lib/icons';
 import { Badge, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
+import { NuevaPropiedadButton } from './PropiedadFormButton';
 
 /**
  * Listado + búsqueda de Propiedades — la ficha de detalle
  * (`propiedades/[id]`) ya existía, sin ruta de listado (Etapa 2 del
- * roadmap, mismo gap que tenía Contactos). `PropiedadesService.listar`
- * solo tiene lectura todavía (sin alta/edición, ver comentario del
- * service): acá tampoco hay botón de "Nueva Propiedad".
+ * roadmap, mismo gap que tenía Contactos). Alta desde acá (2026-09-30);
+ * la edición está en la ficha.
  */
 export default async function PropiedadesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
@@ -23,6 +23,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
           <h1>Propiedades</h1>
           <p className={styles.subtitle}>Identidad física del inmueble — base de Ofertas, Titularidad y Contrato.</p>
         </div>
+        <NuevaPropiedadButton />
       </div>
 
       <form className={styles.searchRow}>
@@ -33,7 +34,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
         <EmptyState
           icon={BuildingIcon}
           title={q ? `Sin resultados para "${q}"` : 'Todavía no hay Propiedades'}
-          description={q ? 'Probá con otra calle, barrio o zona.' : 'Las Propiedades se cargan hoy directo en la base — el alta desde la UI es una etapa futura.'}
+          description={q ? 'Probá con otra calle, barrio o zona.' : 'Cargá la primera con el botón "Nueva propiedad".'}
         />
       ) : (
         <table className={styles.table}>
@@ -59,6 +60,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                 <td>
                   <Link href={`/operacion-inmobiliaria/propiedades/${propiedad.id}`}>
                     {propiedad.direccionCalle} {propiedad.direccionAltura}
+                    {propiedad.direccionUnidad ? `, ${propiedad.direccionUnidad}` : ''}
                   </Link>
                 </td>
                 <td>{propiedad.tipoPropiedad.etiqueta}</td>

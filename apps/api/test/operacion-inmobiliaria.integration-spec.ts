@@ -40,6 +40,7 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
     const ids = ofertas.map((o) => o.id);
     await prisma.ofertaCaracteristica.deleteMany({ where: { ofertaId: { in: ids } } });
     await prisma.oferta.deleteMany({ where: { id: { in: ids } } });
+    await prisma.propiedad.deleteMany({ where: { direccionCalle: { startsWith: RUN } } });
     await prisma.$disconnect();
     await app.close();
   });
@@ -79,6 +80,80 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
         (await agente.get('/api/propiedades/11111111-1111-4111-8111-111111111111')).status,
       ).toBe(404);
       expect((await agente.get('/api/propiedades/no-es-un-id')).status).toBe(400);
+    });
+  });
+
+  describe('Alta y edición de Propiedad', () => {
+    let nuevaId: string;
+
+    it('sin sesión no se puede dar de alta', async () => {
+      const res = await anonimo(app)
+        .post('/api/propiedades')
+        .send({ tipoPropiedadCodigo: 'departamento', direccionCalle: `${RUN} Mitre`, direccionAltura: '100' });
+      expect(res.status).toBe(401);
+    });
+
+    it('alta de departamento con todos los datos operativos', async () => {
+      const res = await agente.post('/api/propiedades').send({
+        tipoPropiedadCodigo: 'departamento',
+        direccionCalle: `${RUN} Mitre`,
+        direccionAltura: '100',
+        direccionUnidad: '3° B',
+        direccionBarrio: 'Centro',
+        ambientes: 3,
+        dormitorios: 2,
+        banos: 1,
+        m2Cubiertos: 65.5,
+        expensasMonto: 85000,
+        expensasMonedaCodigo: 'ARS',
+        servicios: 'Agua, gas natural, luz',
+        ubicacionLlaves: 'Portería, a nombre de Bancora',
+        instruccionesAcceso: 'Timbre 3B, avisar al encargado',
+        notasInternas: 'Propietario prefiere WhatsApp',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.direccionUnidad).toBe('3° B');
+      expect(res.body.expensasMoneda.codigo).toBe('ARS');
+      expect(Number(res.body.expensasMonto)).toBe(85000);
+      nuevaId = res.body.id;
+    });
+
+    it('alta de terreno solo con dirección y metros', async () => {
+      const res = await agente.post('/api/propiedades').send({
+        tipoPropiedadCodigo: 'terreno',
+        direccionCalle: `${RUN} Ruta 40`,
+        direccionAltura: 's/n',
+        m2Totales: 1200,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.tipoPropiedad.codigo).toBe('terreno');
+    });
+
+    it('rechaza datos inválidos (400): expensas sin moneda, ambientes negativos, sin calle', async () => {
+      const base = { tipoPropiedadCodigo: 'casa', direccionCalle: `${RUN} X`, direccionAltura: '1' };
+      expect((await agente.post('/api/propiedades').send({ ...base, expensasMonto: 1000 })).status).toBe(400);
+      expect((await agente.post('/api/propiedades').send({ ...base, ambientes: -1 })).status).toBe(400);
+      expect((await agente.post('/api/propiedades').send({ ...base, direccionCalle: '' })).status).toBe(400);
+    });
+
+    it('edición: cambia un campo, vacía otro con null y no deja vaciar la calle', async () => {
+      const res = await agente
+        .patch(`/api/propiedades/${nuevaId}`)
+        .send({ ubicacionLlaves: 'Inmobiliaria, llavero 12', notasInternas: null });
+      expect(res.status).toBe(200);
+      expect(res.body.ubicacionLlaves).toBe('Inmobiliaria, llavero 12');
+      expect(res.body.notasInternas).toBeNull();
+      expect(res.body.direccionUnidad).toBe('3° B');
+
+      const vaciarCalle = await agente.patch(`/api/propiedades/${nuevaId}`).send({ direccionCalle: null });
+      expect(vaciarCalle.status).toBe(400);
+    });
+
+    it('quitar las expensas limpia también la moneda', async () => {
+      const res = await agente.patch(`/api/propiedades/${nuevaId}`).send({ expensasMonto: null });
+      expect(res.status).toBe(200);
+      expect(res.body.expensasMonto).toBeNull();
+      expect(res.body.expensasMoneda).toBeNull();
     });
   });
 

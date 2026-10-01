@@ -135,6 +135,7 @@ model CatalogoValor {
   conversacionesPorCanal           Conversacion[]               @relation("ConversacionCanal")
   mensajesPorTipoAdjunto           Mensaje[]                    @relation("MensajeTipoAdjunto")
   propiedadesPorTipo               Propiedad[]                  @relation("PropiedadTipo")
+  propiedadesPorExpensasMoneda     Propiedad[]                  @relation("PropiedadExpensasMoneda")
   ofertasPorOperacion              Oferta[]                     @relation("OfertaOperacion")
   ofertasPorMoneda                 Oferta[]                     @relation("OfertaMoneda")
   ofertasPorEstadoPublicacion      Oferta[]                     @relation("OfertaEstadoPublicacion")
@@ -412,6 +413,20 @@ model Propiedad {
   ambientes       Int?
   cocheras        Int?
   descripcion     String?
+  /// Datos operativos (2026-09-30, requerimientos del cliente): todos
+  /// opcionales — un terreno no tiene unidad, expensas ni llaves. Unidad =
+  /// piso/departamento ("3° B"), aparte de calle/altura.
+  direccionUnidad     String?        @map("direccion_unidad")
+  expensasMonto       Decimal?       @map("expensas_monto") @db.Decimal(14, 2)
+  expensasMonedaId    String?        @map("expensas_moneda_id") @db.Uuid
+  expensasMoneda      CatalogoValor? @relation("PropiedadExpensasMoneda", fields: [expensasMonedaId], references: [id])
+  /// Servicios con los que cuenta (agua, gas, luz, internet...) — texto libre.
+  servicios           String?
+  /// Dónde están las llaves y cómo entrar — información operativa interna.
+  ubicacionLlaves     String?        @map("ubicacion_llaves")
+  instruccionesAcceso String?        @map("instrucciones_acceso")
+  /// Notas internas del equipo (distintas de `descripcion`, que es el texto comercial).
+  notasInternas       String?        @map("notas_internas")
   deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
