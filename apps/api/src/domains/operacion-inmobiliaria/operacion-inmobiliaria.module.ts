@@ -2,14 +2,17 @@ import { Module } from '@nestjs/common';
 import { ComercialModule } from '@domains/comercial/comercial.module';
 import { PlataformaModule } from '@domains/plataforma/plataforma.module';
 import { AuditModule } from '@infrastructure/audit/audit.module';
+import { GLASSPROP_FEED_CLIENT, HttpGlasspropFeedClient } from '@infrastructure/feed-glassprop/glassprop-feed.client';
 import { StorageModule } from '@infrastructure/storage/storage.module';
 import { AlquileresService } from './application/alquileres.service';
 import { ContratosService } from './application/contratos.service';
+import { ImportacionFeedService } from './application/importacion-feed.service';
 import { OfertasService } from './application/ofertas.service';
 import { PropiedadImagenesService } from './application/propiedad-imagenes.service';
 import { PropiedadesService } from './application/propiedades.service';
 import { TitularidadesService } from './application/titularidades.service';
 import { ContratosController } from './infrastructure/contratos.controller';
+import { ImportacionFeedController } from './infrastructure/importacion-feed.controller';
 import { OfertasController } from './infrastructure/ofertas.controller';
 import { PropiedadImagenesController } from './infrastructure/propiedad-imagenes.controller';
 import { PropiedadesController } from './infrastructure/propiedades.controller';
@@ -35,8 +38,12 @@ import { TitularidadesController } from './infrastructure/titularidades.controll
  */
 @Module({
   imports: [PlataformaModule, ComercialModule, AuditModule, StorageModule],
-  providers: [PropiedadesService, PropiedadImagenesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
-  controllers: [PropiedadesController, PropiedadImagenesController, OfertasController, TitularidadesController, ContratosController],
+  providers: [
+    { provide: GLASSPROP_FEED_CLIENT, useClass: HttpGlasspropFeedClient },
+    ImportacionFeedService,
+    PropiedadesService,
+    PropiedadImagenesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
+  controllers: [PropiedadesController, PropiedadImagenesController, ImportacionFeedController, OfertasController, TitularidadesController, ContratosController],
   exports: [PropiedadesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
 })
 export class OperacionInmobiliariaModule {}

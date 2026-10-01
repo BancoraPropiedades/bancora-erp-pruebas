@@ -439,6 +439,12 @@ model Propiedad {
   instruccionesAcceso String?        @map("instrucciones_acceso")
   /// Notas internas del equipo (distintas de `descripcion`, que es el texto comercial).
   notasInternas       String?        @map("notas_internas")
+  /// Identificador en un sistema externo (ej. "glassprop:3954" — el feed web).
+  /// Único: evita duplicar al importar de nuevo.
+  referenciaExterna   String?        @unique @map("referencia_externa")
+  /// Coordenadas para el mapa (pueden ser aproximadas si la dirección no se publica).
+  latitud             Decimal?       @db.Decimal(9, 6)
+  longitud            Decimal?       @db.Decimal(9, 6)
   estado              EstadoPropiedad @default(DISPONIBLE)
   estadoActualizadoEn DateTime?      @map("estado_actualizado_en") @db.Timestamptz(6)
   deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
