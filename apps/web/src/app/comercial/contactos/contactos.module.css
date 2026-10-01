@@ -11,9 +11,13 @@
   margin: 0.35rem 0 0;
 }
 .searchRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-bottom: 1rem;
 }
-.searchRow input {
+.searchRow input,
+.searchRow select {
   width: 100%;
   max-width: 320px;
   border: 1px solid var(--border);
@@ -22,6 +26,9 @@
   padding: 0.45rem 0.65rem;
   font-size: 0.86rem;
   color: var(--text);
+}
+.searchRow select {
+  width: auto;
 }
 /* Un listado de identidad es un libro de registro, no una tarjeta
    flotante — sin radio, sin sombra. Revisión estética 2026-09-22: la
@@ -79,6 +86,22 @@
   text-align: center;
   color: var(--text-faint);
   padding: 1.5rem 0;
+}
+.paginacion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+.paginacion nav {
+  display: flex;
+  gap: 1rem;
+}
+.paginacionInactiva {
+  opacity: 0.4;
 }
 .limiteAviso {
   margin-top: 0.75rem;
