@@ -36,4 +36,12 @@ describe('S3StorageService — errores del proveedor', () => {
     const servicio = servicioQueFallaCon(Object.assign(new Error('no existe'), { name: 'NoSuchKey' }));
     await expect(servicio.download('no-existe.jpg')).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it('un AggregateError (conexión imposible) informa el código interno y el destino', async () => {
+    const interno = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:9000'), { code: 'ECONNREFUSED' });
+    const servicio = servicioQueFallaCon(new AggregateError([interno], ''));
+    await expect(servicio.upload({ key: 'a.jpg', body: Buffer.from('x'), contentType: 'image/jpeg' })).rejects.toThrow(
+      /código: ECONNREFUSED, destino: localhost:9000/,
+    );
+  });
 });

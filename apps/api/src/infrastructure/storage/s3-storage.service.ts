@@ -21,6 +21,8 @@ export class S3StorageService implements StorageService {
   private readonly logger = new Logger(S3StorageService.name);
   private readonly client: S3Client;
   private readonly bucket: string;
+  /** Host:puerto del endpoint (no es secreto) — se incluye en los errores para diagnosticar la configuración. */
+  private readonly destino: string;
 
   constructor(config: ConfigService<EnvConfig, true>) {
     const endpoint = config.get('STORAGE_ENDPOINT', { infer: true });
@@ -28,8 +30,10 @@ export class S3StorageService implements StorageService {
     const useSSL = config.get('STORAGE_USE_SSL', { infer: true });
 
     this.bucket = config.get('STORAGE_BUCKET', { infer: true });
+    const endpointUrl = config.get('STORAGE_URL', { infer: true }) ?? `${useSSL ? 'https' : 'http'}://${endpoint}:${port}`;
+    this.destino = new URL(endpointUrl).host;
     this.client = new S3Client({
-      endpoint: config.get('STORAGE_URL', { infer: true }) ?? `${useSSL ? 'https' : 'http'}://${endpoint}:${port}`,
+      endpoint: endpointUrl,
       region: config.get('STORAGE_REGION', { infer: true }),
       forcePathStyle: true, // requerido por MinIO y por Supabase Storage
       credentials: {
@@ -90,13 +94,17 @@ export class S3StorageService implements StorageService {
    * proveedor, en vez de un 500 mudo. Nunca incluye claves.
    */
   private falla(operacion: string, key: string, error: unknown): never {
-    const e = error as { name?: string; code?: string; message?: string; $metadata?: { httpStatusCode?: number } };
-    const codigo = e.name && e.name !== 'Error' ? e.name : (e.code ?? 'desconocido');
+    type ErrorProveedor = { name?: string; code?: string; message?: string; $metadata?: { httpStatusCode?: number }; errors?: ErrorProveedor[] };
+    const e = error as ErrorProveedor;
+    // Node junta en un AggregateError los intentos de conexión fallidos (IPv6 e IPv4):
+    // el código útil (ej. ECONNREFUSED) está en los errores internos.
+    const interno = e.name === 'AggregateError' ? e.errors?.[0] : undefined;
+    const codigo = interno?.code ?? (e.name && e.name !== 'Error' ? e.name : (e.code ?? 'desconocido'));
     this.logger.error(
-      `Almacenamiento: no se pudo ${operacion} "${key}" en el bucket "${this.bucket}" — ${codigo} (HTTP ${e.$metadata?.httpStatusCode ?? '-'}): ${e.message ?? ''}`,
+      `Almacenamiento: no se pudo ${operacion} "${key}" en el bucket "${this.bucket}" de ${this.destino} — ${codigo} (HTTP ${e.$metadata?.httpStatusCode ?? '-'}): ${interno?.message ?? e.message ?? ''}`,
     );
     throw new ServiceUnavailableException(
-      `No se pudo ${operacion} el archivo en el almacenamiento (código: ${codigo}). Revisá la configuración de Storage.`,
+      `No se pudo ${operacion} el archivo en el almacenamiento (código: ${codigo}, destino: ${this.destino}). Revisá la configuración de Storage.`,
     );
   }
 }
