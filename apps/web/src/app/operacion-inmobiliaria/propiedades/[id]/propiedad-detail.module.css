@@ -204,3 +204,60 @@
   color: var(--info);
   font-size: 0.82rem;
 }
+
+/* Galería de fotos (2026-10-01). */
+.galeria {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.9rem;
+}
+.foto {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.foto img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  background: var(--bg-sunken);
+}
+.portadaBadge {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+}
+.fotoAcciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.portadaResumen {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  background: var(--bg-sunken);
+}
+.portadaPie {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+.portadaBoton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}

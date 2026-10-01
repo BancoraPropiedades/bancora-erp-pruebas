@@ -5,11 +5,13 @@ import { useState } from 'react';
 import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { CalendarIcon, CreditCardIcon, DollarSignIcon, FolderIcon, GridIcon, UsersIcon } from '@/shared/lib/icons';
+import { urlFotoPropiedad } from '@/shared/lib/fotos';
+import { CalendarIcon, CreditCardIcon, DollarSignIcon, FolderIcon, UsersIcon } from '@/shared/lib/icons';
 import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
 import { NuevaOfertaButton } from '../../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
+import { GaleriaPropiedad } from './GaleriaPropiedad';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
 import { NuevoContratoButton } from './NuevoContratoButton';
 import styles from './propiedad-detail.module.css';
@@ -38,12 +40,6 @@ const TABS = [
  * representa algo real de la operación, no pertenece al sistema").
  */
 const NO_IMPLEMENTADO: Record<string, { icon: typeof UsersIcon; title: string; description: string }> = {
-  galeria: {
-    icon: GridIcon,
-    title: 'Sin fotos cargadas',
-    description:
-      'La carga de imágenes de una Propiedad es parte del dominio Documentos/Archivos (docs/00_6_DATA_PHILOSOPHY.md §10), que todavía no está implementado.',
-  },
   gastos: {
     icon: DollarSignIcon,
     title: 'Gastos no implementado',
@@ -80,6 +76,8 @@ export function PropiedadDetail({
   const [tab, setTab] = useState<string>(tabInicial ?? 'resumen');
   const direccion = `${propiedad.direccionCalle} ${propiedad.direccionAltura}`;
   const esTerreno = propiedad.tipoPropiedad.codigo === 'terreno';
+  const portadaId = propiedad.imagenes?.[0]?.id;
+  const cantidadFotos = propiedad._count?.imagenes ?? 0;
   const ofertas = propiedad.ofertas ?? [];
   const noImplementado = NO_IMPLEMENTADO[tab];
   const titularesVigentes = titularidades.filter((t) => !t.vigenteHasta);
@@ -109,6 +107,17 @@ export function PropiedadDetail({
 
       {tab === 'resumen' && (
         <div className={styles.grid}>
+          {portadaId && (
+            <Card className={styles.full}>
+              <button type="button" className={styles.portadaBoton} onClick={() => setTab('galeria')} title="Ver galería">
+                {/* eslint-disable-next-line @next/next/no-img-element -- la API sirve la foto ya optimizada y con sesión */}
+                <img src={urlFotoPropiedad(propiedad.id, portadaId)} alt={`Portada de ${direccion}`} className={styles.portadaResumen} />
+              </button>
+              <p className={styles.portadaPie}>
+                {cantidadFotos > 1 ? `${cantidadFotos} fotos — ` : ''}tocá la imagen para ver la galería
+              </p>
+            </Card>
+          )}
           <Card title="Composición">
             <dl className={styles.dl}>
               <dt>Dormitorios</dt>
@@ -176,6 +185,8 @@ export function PropiedadDetail({
           )}
         </div>
       )}
+
+      {tab === 'galeria' && <GaleriaPropiedad propiedadId={propiedad.id} />}
 
       {tab === 'caracteristicas' && (
         <Card>

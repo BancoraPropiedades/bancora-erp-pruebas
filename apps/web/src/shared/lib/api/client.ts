@@ -41,7 +41,8 @@ async function parseError(response: Response): Promise<string> {
 async function request<T>(path: string, init?: RequestInit, permitirRefresh = true): Promise<T> {
   const response = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    // Con FormData (subida de archivos) el navegador arma el Content-Type con el boundary.
+    headers: init?.body instanceof FormData ? { ...init?.headers } : { 'Content-Type': 'application/json', ...init?.headers },
     credentials: 'include',
     cache: 'no-store',
   });
@@ -70,4 +71,13 @@ export function apiPost<T>(path: string, body: unknown): Promise<T> {
 
 export function apiPatch<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+export function apiDelete<T = void>(path: string): Promise<T> {
+  return request<T>(path, { method: 'DELETE' });
+}
+
+/** Subida multipart (ej. fotos): el cuerpo es un FormData, no JSON. */
+export function apiPostFormulario<T>(path: string, formulario: FormData): Promise<T> {
+  return request<T>(path, { method: 'POST', body: formulario });
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { apiGetServidor } from '@/shared/lib/api/server';
+import { urlFotoPropiedad } from '@/shared/lib/fotos';
 import type { Propiedad } from '@/shared/lib/api/types';
 import { BuildingIcon } from '@/shared/lib/icons';
 import { Badge, EmptyState } from '@/shared/ui';
@@ -39,6 +40,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
       ) : (
         <table className={styles.table}>
           <colgroup>
+            <col style={{ width: '72px' }} />
             <col />
             <col style={{ width: '13%' }} />
             <col style={{ width: '18%' }} />
@@ -47,6 +49,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
           </colgroup>
           <thead>
             <tr>
+              <th aria-label="Foto" />
               <th>Dirección</th>
               <th>Tipo</th>
               <th>Barrio / Zona</th>
@@ -57,6 +60,14 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
           <tbody>
             {propiedades.map((propiedad) => (
               <tr key={propiedad.id}>
+                <td>
+                  {propiedad.imagenes?.[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- la API sirve la foto ya optimizada y con sesión
+                    <img className={styles.miniatura} src={urlFotoPropiedad(propiedad.id, propiedad.imagenes[0].id)} alt="" loading="lazy" />
+                  ) : (
+                    <span className={styles.miniaturaVacia} />
+                  )}
+                </td>
                 <td>
                   <Link href={`/operacion-inmobiliaria/propiedades/${propiedad.id}`}>
                     {propiedad.direccionCalle} {propiedad.direccionAltura}
