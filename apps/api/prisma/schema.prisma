@@ -432,6 +432,7 @@ model Propiedad {
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   ofertas       Oferta[]
+  imagenes      PropiedadImagen[]
   titularidades Titularidad[]
   contratos     Contrato[]
   movimientosFinancieros MovimientoFinanciero[]
@@ -441,6 +442,29 @@ model Propiedad {
 
   @@index([direccionBarrio, direccionZona])
   @@map("propiedades")
+}
+
+/// Foto de una Propiedad (2026-10-01, galería). El archivo vive en el
+/// almacenamiento S3 (MinIO en desarrollo, Supabase Storage en producción) bajo
+/// `storageKey`; acá solo queda la referencia. La portada es la de menor
+/// `orden` — un solo campo, sin un "esPortada" que pueda desincronizarse.
+/// Las fotos se borran de verdad (fila + archivo): no son registro de negocio.
+model PropiedadImagen {
+  id             String    @id @default(uuid()) @db.Uuid
+  propiedadId    String    @map("propiedad_id") @db.Uuid
+  propiedad      Propiedad @relation(fields: [propiedadId], references: [id])
+  storageKey     String    @unique @map("storage_key")
+  nombreOriginal String    @map("nombre_original")
+  mimeType       String    @map("mime_type")
+  tamanoBytes    Int       @map("tamano_bytes")
+  ancho          Int?
+  alto           Int?
+  orden          Int
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy      String?   @map("created_by") @db.Uuid
+
+  @@index([propiedadId, orden])
+  @@map("propiedad_imagenes")
 }
 
 /// Oferta — comercialización vigente de una Propiedad (docs/01_5_DOMAIN_MODEL.md

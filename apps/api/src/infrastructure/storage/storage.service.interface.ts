@@ -1,3 +1,5 @@
+import type { Readable } from 'node:stream';
+
 /** Resultado de subir un objeto al almacenamiento. */
 export interface StoredObject {
   key: string;
@@ -23,6 +25,9 @@ export interface StorageService {
   }): Promise<StoredObject>;
 
   getSignedDownloadUrl(key: string, expiresInSeconds?: number): Promise<string>;
+
+  /** Lee un objeto como stream (para servirlo a través de la API, con sesión). */
+  download(key: string): Promise<{ body: Readable; contentType?: string; sizeBytes?: number }>;
 
   delete(key: string): Promise<void>;
 }

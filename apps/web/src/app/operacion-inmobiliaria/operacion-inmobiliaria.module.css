@@ -141,3 +141,14 @@
   color: var(--text-faint);
   font-size: 0.85rem;
 }
+/* Miniatura de portada en el listado de propiedades (2026-10-01). */
+.miniatura,
+.miniaturaVacia {
+  display: block;
+  width: 56px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline);
+  background: var(--bg-sunken);
+  object-fit: cover;
+}

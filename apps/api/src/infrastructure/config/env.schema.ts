@@ -21,7 +21,21 @@ export const envSchema = z.object({
 
   STORAGE_ENDPOINT: z.string().default('localhost'),
   STORAGE_PORT: z.coerce.number().int().positive().default(9000),
-  STORAGE_USE_SSL: z.coerce.boolean().default(false),
+  /**
+   * `z.coerce.boolean()` convertía el texto "false" en true (Boolean("false")):
+   * con STORAGE_USE_SSL=false la API habría hablado HTTPS con MinIO. Se
+   * interpreta explícitamente (2026-10-01).
+   */
+  STORAGE_USE_SSL: z
+    .string()
+    .optional()
+    .transform((v) => ['true', '1', 'yes'].includes((v ?? '').trim().toLowerCase())),
+  /**
+   * URL completa del endpoint S3 (ej. Supabase Storage:
+   * "https://<ref>.supabase.co/storage/v1/s3"). Si está definida reemplaza a
+   * STORAGE_ENDPOINT/PORT/USE_SSL, que solo alcanzan para host:puerto (MinIO).
+   */
+  STORAGE_URL: z.string().url().optional(),
   STORAGE_ACCESS_KEY: z.string(),
   STORAGE_SECRET_KEY: z.string(),
   STORAGE_BUCKET: z.string().default('bancora-documentos'),

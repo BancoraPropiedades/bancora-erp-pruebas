@@ -7,9 +7,14 @@ import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const'
 import type { ActualizarPropiedadDto } from '../infrastructure/dto/actualizar-propiedad.dto';
 import type { CrearPropiedadDto } from '../infrastructure/dto/crear-propiedad.dto';
 
+/** Solo el id de la primera foto (la portada): la galería completa se pide aparte. */
+const INCLUDE_PORTADA = { orderBy: { orden: 'asc' as const }, take: 1, select: { id: true } };
+
 const INCLUDE_DETALLE = {
   tipoPropiedad: true,
   expensasMoneda: true,
+  imagenes: INCLUDE_PORTADA,
+  _count: { select: { imagenes: true } },
   ofertas: { include: { operacion: true, moneda: true, estadoPublicacion: true } },
 } as const;
 
@@ -65,7 +70,7 @@ export class PropiedadesService {
             }
           : {}),
       },
-      include: { tipoPropiedad: true, _count: { select: { ofertas: true } } },
+      include: { tipoPropiedad: true, imagenes: INCLUDE_PORTADA, _count: { select: { ofertas: true, imagenes: true } } },
       orderBy: { createdAt: 'desc' },
     });
   }

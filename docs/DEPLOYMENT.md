@@ -49,7 +49,7 @@ Variables de entorno:
 | `API_PUBLIC_URL` | `https://<web>.vercel.app/api` (a través del proxy) |
 | `CORS_ORIGIN` | `https://<web>.vercel.app` |
 | `COOKIE_SAME_SITE` | `lax` |
-| `STORAGE_ACCESS_KEY` / `STORAGE_SECRET_KEY` | cualquier valor (obligatorias, sin uso hoy) |
+| `STORAGE_URL`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY` | ver sección 8 (fotos de propiedades en Supabase Storage) |
 | `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | vacías si no se usan (deben existir) |
 
 No definir `COOKIE_DOMAIN` ni `REDIS_HOST`. `PORT` lo pone Render.
@@ -101,6 +101,30 @@ En Google Cloud, agregar como Authorized redirect URI
 `https://<web>.vercel.app/api/integraciones/google-calendar/callback` y cargar
 `GOOGLE_CALENDAR_CLIENT_ID`/`SECRET` en Render. Con la app de OAuth en modo
 "Prueba" la conexión vence cada 7 días.
+
+## 8. Fotos de propiedades (Supabase Storage)
+
+Las fotos se guardan en Supabase Storage por su interfaz S3 (el mismo código
+que usa MinIO en desarrollo). Plan gratuito: 1 GB; las fotos se achican en el
+navegador antes de subir (~0,1–1 MB cada una).
+
+1. Supabase → **Storage → New bucket**: nombre `bancora-archivos`, **Public
+   bucket desactivado** (las fotos solo se sirven a usuarios con sesión, a
+   través de la API).
+2. Supabase → **Storage → S3 Configuration** (o *Settings → Storage*): copiar el
+   **Endpoint** (`https://<ref>.supabase.co/storage/v1/s3`) y la **Region**, y
+   crear un **S3 access key** (Access key ID + Secret access key).
+3. Render → Environment:
+
+| Variable | Valor |
+|---|---|
+| `STORAGE_URL` | el Endpoint del paso 2 |
+| `STORAGE_REGION` | la Region del paso 2 (ej. `sa-east-1`) |
+| `STORAGE_BUCKET` | `bancora-archivos` |
+| `STORAGE_ACCESS_KEY` | Access key ID |
+| `STORAGE_SECRET_KEY` | Secret access key |
+
+Sin estas variables la app funciona, pero subir una foto da error.
 
 ## Limitaciones conocidas de los planes gratuitos
 

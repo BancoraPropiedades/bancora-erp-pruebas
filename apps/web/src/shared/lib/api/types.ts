@@ -164,7 +164,22 @@ export interface Propiedad {
   notasInternas: string | null;
   createdAt: string;
   ofertas?: Oferta[];
-  _count?: { ofertas: number };
+  /** Solo la portada (primera foto); la galería completa se pide con `GET /propiedades/:id/imagenes`. */
+  imagenes?: { id: string }[];
+  _count?: { ofertas: number; imagenes?: number };
+}
+
+export interface PropiedadImagen {
+  id: string;
+  nombreOriginal: string;
+  mimeType: string;
+  tamanoBytes: number;
+  ancho: number | null;
+  alto: number | null;
+  orden: number;
+  createdAt: string;
+  /** Relativa a la base de la API — usar `urlFotoPropiedad` para mostrarla. */
+  archivoPath: string;
 }
 
 export interface Titularidad {
