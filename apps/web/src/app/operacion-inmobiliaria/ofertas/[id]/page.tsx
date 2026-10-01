@@ -30,6 +30,7 @@ export default async function OfertaDetailPage({ params }: { params: Promise<{ i
         <div>
           <h1>
             {oferta.propiedad?.direccionCalle} {oferta.propiedad?.direccionAltura}
+            {oferta.propiedad?.direccionUnidad ? `, ${oferta.propiedad.direccionUnidad}` : ''}
           </h1>
           <p className={styles.subtitle}>
             {oferta.operacion.etiqueta} · {oferta.codigoReferencia ?? 'sin código'}
@@ -53,10 +54,26 @@ export default async function OfertaDetailPage({ params }: { params: Promise<{ i
                 <dd>{formatDia(oferta.vigenteHasta)}</dd>
               </>
             )}
+            {oferta.noNegociables && (
+              <>
+                <dt>No negociables</dt>
+                <dd>{oferta.noNegociables}</dd>
+              </>
+            )}
             {oferta.condicionesComerciales && (
               <>
                 <dt>Condiciones</dt>
                 <dd>{oferta.condicionesComerciales}</dd>
+              </>
+            )}
+            {oferta.linkPublicacion && (
+              <>
+                <dt>Publicación</dt>
+                <dd>
+                  <a href={oferta.linkPublicacion} target="_blank" rel="noopener noreferrer">
+                    Abrir link ↗
+                  </a>
+                </dd>
               </>
             )}
           </dl>
