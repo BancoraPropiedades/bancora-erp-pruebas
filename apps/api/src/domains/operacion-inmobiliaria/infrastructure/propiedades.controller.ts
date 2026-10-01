@@ -2,7 +2,9 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from 
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { PropiedadesService } from '../application/propiedades.service';
 import { ActualizarPropiedadDto } from './dto/actualizar-propiedad.dto';
+import { CambiarEstadoPropiedadDto } from './dto/cambiar-estado-propiedad.dto';
 import { CrearPropiedadDto } from './dto/crear-propiedad.dto';
+import { ListarPropiedadesQuery } from './dto/listar-propiedades.query';
 
 /**
  * Requiere sesión real en todos los métodos — sin `@Roles(...)`: cualquier
@@ -15,8 +17,8 @@ export class PropiedadesController {
   constructor(private readonly propiedades: PropiedadesService) {}
 
   @Get()
-  listar(@Query('q') q?: string) {
-    return this.propiedades.listar(q);
+  listar(@Query() filtros: ListarPropiedadesQuery) {
+    return this.propiedades.listar(filtros);
   }
 
   @Get(':id')
@@ -27,6 +29,15 @@ export class PropiedadesController {
   @Post()
   crear(@Body() dto: CrearPropiedadDto, @CurrentUserId() actorId: string) {
     return this.propiedades.crear(dto, actorId);
+  }
+
+  @Patch(':id/estado')
+  cambiarEstado(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CambiarEstadoPropiedadDto,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.propiedades.cambiarEstado(id, dto.estado, actorId);
   }
 
   @Patch(':id')

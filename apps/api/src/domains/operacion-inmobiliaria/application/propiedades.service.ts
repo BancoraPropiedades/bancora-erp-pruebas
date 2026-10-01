@@ -1,11 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { type EstadoPropiedad, Prisma } from '@prisma/client';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
 import type { ActualizarPropiedadDto } from '../infrastructure/dto/actualizar-propiedad.dto';
 import type { CrearPropiedadDto } from '../infrastructure/dto/crear-propiedad.dto';
+import type { ListarPropiedadesQuery } from '../infrastructure/dto/listar-propiedades.query';
 
 /** Solo el id de la primera foto (la portada): la galería completa se pide aparte. */
 const INCLUDE_PORTADA = { orderBy: { orden: 'asc' as const }, take: 1, select: { id: true } };
@@ -56,10 +57,11 @@ export class PropiedadesService {
     private readonly audit: AuditService,
   ) {}
 
-  listar(q?: string) {
+  listar({ q, estado }: ListarPropiedadesQuery = {}) {
     return this.prisma.propiedad.findMany({
       where: {
         deletedAt: null,
+        ...(estado ? { estado } : {}),
         ...(q
           ? {
               OR: [
@@ -114,6 +116,28 @@ export class PropiedadesService {
       entityId: id,
       before: Object.fromEntries(Object.keys(dto).map((k) => [k, (actual as Record<string, unknown>)[k] ?? null])),
       after: { ...dto },
+      occurredAt: new Date(),
+    });
+    return propiedad;
+  }
+
+  /** Cambio de estado comercial — registra cuándo cambió y deja el antes/después en la auditoría. */
+  async cambiarEstado(id: string, estado: EstadoPropiedad, actorId: string) {
+    const actual = await this.obtener(id);
+    if (actual.estado === estado) return actual;
+    const propiedad = await this.prisma.propiedad.update({
+      where: { id },
+      data: { estado, estadoActualizadoEn: new Date() },
+      include: INCLUDE_DETALLE,
+    });
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'propiedad.estado_cambiado',
+      entityType: 'Propiedad',
+      entityId: id,
+      before: { estado: actual.estado },
+      after: { estado },
       occurredAt: new Date(),
     });
     return propiedad;
