@@ -238,6 +238,8 @@ export interface Oferta {
   estadoPublicacion: CatalogoValor;
   codigoReferencia: string | null;
   condicionesComerciales: string | null;
+  noNegociables: string | null;
+  linkPublicacion: string | null;
   vigenteDesde: string;
   vigenteHasta: string | null;
   caracteristicas: OfertaCaracteristica[];

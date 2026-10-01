@@ -218,4 +218,62 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
       expect(vigentes.body.map((o: { id: string }) => o.id)).not.toContain(ofertaId);
     });
   });
+  describe('Oferta con datos comerciales (no negociables, link, características)', () => {
+    let propiedadVentaId: string;
+    let ofertaVentaId: string;
+
+    beforeAll(async () => {
+      const res = await agente.post('/api/propiedades').send({
+        tipoPropiedadCodigo: 'casa',
+        direccionCalle: `${RUN} Elflein`,
+        direccionAltura: '500',
+      });
+      propiedadVentaId = res.body.id;
+    });
+
+    it('alta de venta con amoblado, mascotas y apto crédito', async () => {
+      const res = await agente.post('/api/ofertas').send({
+        propiedadId: propiedadVentaId,
+        operacionCodigo: 'venta',
+        precio: 185000,
+        monedaCodigo: 'USD',
+        estadoPublicacionCodigo: 'publicada',
+        codigoReferencia: `${RUN}-V`,
+        vigenteDesde: '2026-09-30',
+        noNegociables: 'Precio en dólares billete',
+        linkPublicacion: 'https://www.zonaprop.com.ar/propiedades/ejemplo-123.html',
+        caracteristicasCodigos: ['amoblado', 'acepta_mascotas', 'apto_credito'],
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.noNegociables).toBe('Precio en dólares billete');
+      expect(res.body.linkPublicacion).toContain('zonaprop');
+      const codigos = res.body.caracteristicas.map((c: { caracteristica: { codigo: string } }) => c.caracteristica.codigo);
+      expect(codigos.sort()).toEqual(['acepta_mascotas', 'amoblado', 'apto_credito']);
+      ofertaVentaId = res.body.id;
+    });
+
+    it('un link que no es URL http(s) se rechaza (400)', async () => {
+      const res = await agente.patch(`/api/ofertas/${ofertaVentaId}`).send({ linkPublicacion: 'zonaprop sin protocolo' });
+      expect(res.status).toBe(400);
+    });
+
+    it('edición: reemplaza características, vacía no negociables y cambia el link', async () => {
+      const res = await agente.patch(`/api/ofertas/${ofertaVentaId}`).send({
+        caracteristicasCodigos: ['acepta_mascotas'],
+        noNegociables: null,
+        linkPublicacion: 'https://drive.google.com/ficha',
+      });
+      expect(res.status).toBe(200);
+      expect(res.body.noNegociables).toBeNull();
+      expect(res.body.linkPublicacion).toBe('https://drive.google.com/ficha');
+      expect(res.body.caracteristicas.map((c: { caracteristica: { codigo: string } }) => c.caracteristica.codigo)).toEqual(['acepta_mascotas']);
+      expect(Number(res.body.precio)).toBe(185000);
+    });
+
+    it('una Oferta finalizada ya no se puede editar (409)', async () => {
+      expect((await agente.patch(`/api/ofertas/${ofertaVentaId}/finalizar`)).status).toBe(200);
+      const res = await agente.patch(`/api/ofertas/${ofertaVentaId}`).send({ precio: 1 });
+      expect(res.status).toBe(409);
+    });
+  });
 });

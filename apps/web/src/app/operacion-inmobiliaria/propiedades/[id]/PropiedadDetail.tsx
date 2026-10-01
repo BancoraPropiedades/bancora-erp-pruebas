@@ -1,11 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { CalendarIcon, CreditCardIcon, DollarSignIcon, FolderIcon, GridIcon, UsersIcon } from '@/shared/lib/icons';
 import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
+import { NuevaOfertaButton } from '../../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
@@ -124,12 +126,16 @@ export function PropiedadDetail({
             </dl>
           </Card>
           <Card title={`Ofertas (${ofertas.length})`}>
+            <div className={styles.sectionHeader}>
+              <span />
+              <NuevaOfertaButton propiedadId={propiedad.id} esTerreno={esTerreno} />
+            </div>
             <ul className={styles.list}>
               {ofertas.map((oferta) => (
                 <li key={oferta.id} className={styles.row}>
-                  <span className={styles.rowTitle}>
+                  <Link href={`/operacion-inmobiliaria/ofertas/${oferta.id}`} className={styles.rowTitle}>
                     {oferta.operacion.etiqueta} — {formatMonto(oferta.precio, oferta.moneda.codigo)}
-                  </span>
+                  </Link>
                   <Badge variant={oferta.vigenteHasta ? 'neutral' : varianteEstado(oferta.estadoPublicacion.codigo)}>
                     {oferta.vigenteHasta ? 'Finalizada' : oferta.estadoPublicacion.etiqueta}
                   </Badge>

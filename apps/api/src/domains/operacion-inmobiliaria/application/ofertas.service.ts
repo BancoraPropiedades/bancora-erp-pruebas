@@ -15,6 +15,12 @@ const INCLUDE_OFERTA = {
   caracteristicas: { include: { caracteristica: true } },
 } as const;
 
+/** Texto opcional: `undefined` no toca el campo; vacío o solo espacios se guarda como `null`. */
+function texto(valor: string | null | undefined): string | null | undefined {
+  if (valor === undefined || valor === null) return valor;
+  return valor.trim() || null;
+}
+
 /**
  * Caso de uso: Oferta — comercialización vigente de una Propiedad
  * (docs/01_5_DOMAIN_MODEL.md v1.4; docs/02_DATABASE_DESIGN.md §29.6,
@@ -49,8 +55,10 @@ export class OfertasService {
           precio: dto.precio,
           monedaId,
           estadoPublicacionId,
-          codigoReferencia: dto.codigoReferencia,
-          condicionesComerciales: dto.condicionesComerciales,
+          codigoReferencia: texto(dto.codigoReferencia),
+          condicionesComerciales: texto(dto.condicionesComerciales),
+          noNegociables: texto(dto.noNegociables),
+          linkPublicacion: texto(dto.linkPublicacion),
           vigenteDesde: new Date(dto.vigenteDesde),
           createdBy: actorId,
           updatedBy: actorId,
@@ -97,19 +105,37 @@ export class OfertasService {
   }
 
   async actualizar(id: string, dto: ActualizarOfertaDto, actorId: string) {
-    await this.obtener(id);
+    const actual = await this.obtener(id);
+    if (actual.vigenteHasta) {
+      throw new ConflictException('Esta Oferta ya finalizó su vigencia — no admite más ediciones.');
+    }
     const estadoPublicacionId = dto.estadoPublicacionCodigo
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_PUBLICACION_OFERTA, dto.estadoPublicacionCodigo)
       : undefined;
-    const oferta = await this.prisma.oferta.update({
-      where: { id },
-      data: {
-        precio: dto.precio,
-        estadoPublicacionId,
-        condicionesComerciales: dto.condicionesComerciales,
-        updatedBy: actorId,
-      },
-      include: INCLUDE_OFERTA,
+    const caracteristicaIds = dto.caracteristicasCodigos
+      ? await Promise.all(dto.caracteristicasCodigos.map((c) => this.catalogos.obtenerId(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD, c)))
+      : undefined;
+
+    const oferta = await this.prisma.$transaction(async (tx) => {
+      if (caracteristicaIds) {
+        await tx.ofertaCaracteristica.deleteMany({ where: { ofertaId: id } });
+        await tx.ofertaCaracteristica.createMany({
+          data: caracteristicaIds.map((caracteristicaId) => ({ ofertaId: id, caracteristicaId, createdBy: actorId })),
+        });
+      }
+      return tx.oferta.update({
+        where: { id },
+        data: {
+          precio: dto.precio,
+          estadoPublicacionId,
+          codigoReferencia: texto(dto.codigoReferencia),
+          condicionesComerciales: texto(dto.condicionesComerciales),
+          noNegociables: texto(dto.noNegociables),
+          linkPublicacion: texto(dto.linkPublicacion),
+          updatedBy: actorId,
+        },
+        include: INCLUDE_OFERTA,
+      });
     });
     this.audit.record({
       actorId,
@@ -117,6 +143,8 @@ export class OfertasService {
       action: 'oferta.actualizada',
       entityType: 'Oferta',
       entityId: id,
+      before: { precio: actual.precio, estadoPublicacion: actual.estadoPublicacion.codigo },
+      after: { ...dto },
       occurredAt: new Date(),
     });
     return oferta;
