@@ -149,6 +149,9 @@ export function mapearPropiedadFeed(feed: FeedPropiedad, atributos: Map<number, 
     .filter(Boolean)
     .join('\n');
 
+  // El feed publica direcciones aproximadas del tipo "Mitre al 1000": la parte "al 1000" es la altura.
+  const aproximada = !feed.street ? /^(.+?)\s+(al\s+\d+)$/i.exec(titulo) : null;
+
   const linkPublicacion = `${FEED_SITIO}/property/${feed.id}`;
   const ofertas = feed.property_operation
     .map((op): OfertaMapeada | null => {
@@ -176,8 +179,8 @@ export function mapearPropiedadFeed(feed: FeedPropiedad, atributos: Map<number, 
     titulo,
     tipoPropiedadCodigo: tipo,
     datos: {
-      direccionCalle: titulo.slice(0, 200),
-      direccionAltura: feed.street && feed.number ? String(feed.number) : 's/n',
+      direccionCalle: (aproximada ? aproximada[1]! : titulo).slice(0, 200),
+      direccionAltura: feed.street && feed.number ? String(feed.number) : aproximada ? aproximada[2]!.toLowerCase() : 's/n',
       direccionUnidad: [feed.floor, feed.apartment].filter(Boolean).join(' ') || null,
       direccionBarrio: feed.neighborhood?.trim() || null,
       direccionZona: feed.city?.trim() || null,

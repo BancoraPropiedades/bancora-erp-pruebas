@@ -125,6 +125,11 @@ describe('mapearPropiedadFeed', () => {
     expect(mapearPropiedadFeed(propiedad(), ATRIBUTOS, fecha).fotos.map((f) => f.id)).toEqual([10, 11, 12]);
   });
 
+  it('una dirección aproximada "Calle al 1000" separa calle y altura', () => {
+    const m = mapearPropiedadFeed(propiedad({ fake_address: 'Mitre al 1000' }), ATRIBUTOS, fecha);
+    expect([m.datos.direccionCalle, m.datos.direccionAltura]).toEqual(['Mitre', 'al 1000']);
+  });
+
   it('superficies en hectáreas se pasan a m²', () => {
     const m = mapearPropiedadFeed(
       propiedad({
