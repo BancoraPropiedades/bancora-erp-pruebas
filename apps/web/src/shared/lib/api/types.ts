@@ -165,6 +165,10 @@ export interface Propiedad {
   instruccionesAcceso: string | null;
   notasInternas: string | null;
   estado: EstadoPropiedad;
+  /** Ej. "glassprop:3954" si vino del feed web. */
+  referenciaExterna?: string | null;
+  latitud?: string | null;
+  longitud?: string | null;
   estadoActualizadoEn: string | null;
   createdAt: string;
   ofertas?: Oferta[];
