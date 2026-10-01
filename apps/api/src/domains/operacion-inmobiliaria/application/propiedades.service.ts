@@ -1,16 +1,55 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AuditService } from '@infrastructure/audit/audit.service';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
+import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
+import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
+import type { ActualizarPropiedadDto } from '../infrastructure/dto/actualizar-propiedad.dto';
+import type { CrearPropiedadDto } from '../infrastructure/dto/crear-propiedad.dto';
+
+const INCLUDE_DETALLE = {
+  tipoPropiedad: true,
+  expensasMoneda: true,
+  ofertas: { include: { operacion: true, moneda: true, estadoPublicacion: true } },
+} as const;
+
+/** Campos de texto/número que se copian tal cual del DTO (los de catálogo se resuelven aparte). */
+const CAMPOS_DIRECTOS = [
+  'direccionCalle',
+  'direccionAltura',
+  'direccionUnidad',
+  'direccionBarrio',
+  'direccionZona',
+  'm2Cubiertos',
+  'm2Totales',
+  'dormitorios',
+  'banos',
+  'ambientes',
+  'cocheras',
+  'descripcion',
+  'expensasMonto',
+  'servicios',
+  'ubicacionLlaves',
+  'instruccionesAcceso',
+  'notasInternas',
+] as const;
+
+/** Columnas NOT NULL: en una edición pueden omitirse, nunca vaciarse. */
+const OBLIGATORIOS = ['tipoPropiedadCodigo', 'direccionCalle', 'direccionAltura'] as const;
 
 /**
- * Caso de uso: lectura de Propiedad (docs/02_DATABASE_DESIGN.md §6,
- * ampliada v1.2 con composición física). Implementación mínima: sin
- * alta/edición todavía — el módulo Propiedades completo (fotos, estado,
- * Titularidad) es una etapa futura; acá solo se lee lo que el CRM necesita
- * para construir Ofertas y mostrarlas.
+ * Caso de uso: Propiedad (docs/02_DATABASE_DESIGN.md §6) — identidad física
+ * del inmueble más sus datos operativos (2026-09-30: unidad, expensas,
+ * servicios, llaves, acceso, notas internas). El valor y las condiciones
+ * comerciales viven en la Oferta, no acá.
  */
 @Injectable()
 export class PropiedadesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalogos: CatalogosService,
+    private readonly audit: AuditService,
+  ) {}
 
   listar(q?: string) {
     return this.prisma.propiedad.findMany({
@@ -32,14 +71,80 @@ export class PropiedadesService {
   }
 
   async obtener(id: string) {
-    const propiedad = await this.prisma.propiedad.findUnique({
-      where: { id },
-      include: {
-        tipoPropiedad: true,
-        ofertas: { include: { operacion: true, moneda: true, estadoPublicacion: true } },
-      },
-    });
+    const propiedad = await this.prisma.propiedad.findUnique({ where: { id }, include: INCLUDE_DETALLE });
     if (!propiedad || propiedad.deletedAt) throw new NotFoundException(`Propiedad ${id} no existe.`);
     return propiedad;
+  }
+
+  async crear(dto: CrearPropiedadDto, actorId: string) {
+    const datos = await this.armarDatos(dto, null);
+    const propiedad = await this.prisma.propiedad.create({
+      data: datos as Prisma.PropiedadUncheckedCreateInput,
+      include: INCLUDE_DETALLE,
+    });
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'propiedad.creada',
+      entityType: 'Propiedad',
+      entityId: propiedad.id,
+      after: { ...dto },
+      occurredAt: new Date(),
+    });
+    return propiedad;
+  }
+
+  async actualizar(id: string, dto: ActualizarPropiedadDto, actorId: string) {
+    const actual = await this.obtener(id);
+    for (const campo of OBLIGATORIOS) {
+      if (dto[campo] === null) throw new BadRequestException(`"${campo}" no puede quedar vacío.`);
+    }
+    const datos = await this.armarDatos(dto, actual);
+    const propiedad = await this.prisma.propiedad.update({ where: { id }, data: datos, include: INCLUDE_DETALLE });
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'propiedad.actualizada',
+      entityType: 'Propiedad',
+      entityId: id,
+      before: Object.fromEntries(Object.keys(dto).map((k) => [k, (actual as Record<string, unknown>)[k] ?? null])),
+      after: { ...dto },
+      occurredAt: new Date(),
+    });
+    return propiedad;
+  }
+
+  /**
+   * Traduce el DTO a columnas: resuelve los catálogos y valida que las
+   * expensas tengan moneda. `actual` es la Propiedad existente en una
+   * edición (para validar contra los valores que no cambian).
+   */
+  private async armarDatos(
+    dto: CrearPropiedadDto | ActualizarPropiedadDto,
+    actual: { expensasMonto: Prisma.Decimal | null; expensasMonedaId: string | null } | null,
+  ): Promise<Prisma.PropiedadUncheckedUpdateInput> {
+    const datos: Record<string, unknown> = {};
+    for (const campo of CAMPOS_DIRECTOS) {
+      const valor = dto[campo];
+      if (valor !== undefined) datos[campo] = typeof valor === 'string' ? valor.trim() || null : valor;
+    }
+
+    if (dto.tipoPropiedadCodigo) {
+      datos.tipoPropiedadId = await this.catalogos.obtenerId(CATALOGO_TIPOS.TIPO_PROPIEDAD, dto.tipoPropiedadCodigo);
+    }
+    if (dto.expensasMonedaCodigo !== undefined) {
+      datos.expensasMonedaId = dto.expensasMonedaCodigo
+        ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, dto.expensasMonedaCodigo)
+        : null;
+    }
+
+    const montoFinal = dto.expensasMonto !== undefined ? dto.expensasMonto : actual?.expensasMonto ?? null;
+    const monedaFinal = datos.expensasMonedaId !== undefined ? datos.expensasMonedaId : actual?.expensasMonedaId ?? null;
+    if (montoFinal !== null && monedaFinal === null) {
+      throw new BadRequestException('Indicá la moneda de las expensas.');
+    }
+    if (montoFinal === null && monedaFinal !== null) datos.expensasMonedaId = null;
+
+    return datos;
   }
 }
