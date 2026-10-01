@@ -5,7 +5,8 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { Injectable } from '@nestjs/common';
+import type { Readable } from 'node:stream';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EnvConfig } from '../config/env.schema';
 import type { StorageService, StoredObject } from './storage.service.interface';
@@ -62,6 +63,16 @@ export class S3StorageService implements StorageService {
   async getSignedDownloadUrl(key: string, expiresInSeconds = 900): Promise<string> {
     const command = new GetObjectCommand({ Bucket: this.bucket, Key: key });
     return getSignedUrl(this.client, command, { expiresIn: expiresInSeconds });
+  }
+
+  async download(key: string): Promise<{ body: Readable; contentType?: string; sizeBytes?: number }> {
+    try {
+      const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      return { body: res.Body as Readable, contentType: res.ContentType, sizeBytes: res.ContentLength };
+    } catch (error) {
+      if ((error as { name?: string }).name === 'NoSuchKey') throw new NotFoundException('El archivo no existe en el almacenamiento.');
+      throw error;
+    }
   }
 
   async delete(key: string): Promise<void> {
