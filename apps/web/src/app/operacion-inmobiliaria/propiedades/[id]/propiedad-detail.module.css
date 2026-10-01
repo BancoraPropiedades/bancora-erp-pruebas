@@ -173,6 +173,14 @@
   font-weight: 400;
   color: var(--text);
 }
+/* `.form label` / `.formSection label` (columna) le ganaban por especificidad:
+   las casillas quedaban apiladas, con el texto debajo. */
+.form .checkboxRow,
+.formSection .checkboxRow {
+  flex-direction: row;
+  font-weight: 400;
+  color: var(--text);
+}
 .multiRow {
   display: flex;
   gap: 0.5rem;
