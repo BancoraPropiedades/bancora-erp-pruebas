@@ -9,16 +9,16 @@ import styles from './dashboard.module.css';
 const ESTADOS_CERRADOS = new Set(['convertido', 'perdido']);
 
 export default async function ComercialPage() {
-  const [leads, consultas, contactos] = await Promise.all([
+  const [leads, consultas, contactosRecientes, { total: totalContactos }] = await Promise.all([
     apiGetServidor<Lead[]>('/leads'),
     apiGetServidor<Consulta[]>('/consultas'),
-    apiGetServidor<Contacto[]>('/contactos'),
+    apiGetServidor<Contacto[]>('/contactos?orden=recientes&porPagina=8'),
+    apiGetServidor<{ total: number }>('/contactos/total'),
   ]);
 
   const leadsActivos = leads.filter((lead) => !ESTADOS_CERRADOS.has(lead.estado.codigo) && lead.estado.codigo !== 'pausado');
   const leadsPausados = leads.filter((lead) => lead.estado.codigo === 'pausado');
   const consultasSinLead = consultas.filter((consulta) => !consulta.leadId);
-  const contactosRecientes = [...contactos].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   return (
     <div>
@@ -26,7 +26,7 @@ export default async function ComercialPage() {
       <p className={styles.subtitle}>Contactos, Leads, Consultas y Conversaciones — CRM (docs/00_PROJECT_VISION.md, módulo 14).</p>
 
       <StatStrip>
-        <Stat value={contactos.length} label="Contactos" />
+        <Stat value={totalContactos} label="Contactos" />
         <Stat value={leadsActivos.length} label="Leads activos" />
         <Stat value={leadsPausados.length} label="Leads pausados" />
         <Stat value={consultas.length} label="Consultas totales" />
@@ -46,7 +46,7 @@ export default async function ComercialPage() {
                 </span>
               </li>
             ))}
-            {contactos.length === 0 && <li className={styles.empty}>Sin Contactos todavía.</li>}
+            {contactosRecientes.length === 0 && <li className={styles.empty}>Sin Contactos todavía.</li>}
           </ul>
           <Link href="/comercial/contactos" className={styles.verTodos}>
             Ver todos los Contactos →

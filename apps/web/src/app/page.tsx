@@ -56,12 +56,14 @@ interface ActividadItem {
  * simplemente no participa; no se inventa para rellenar la pantalla.
  */
 export default async function InicioPage() {
-  const [leads, consultas, ofertas, contactos, propiedades] = await Promise.all([
+  const [leads, consultas, ofertas, contactos, propiedades, { total: totalContactos }] = await Promise.all([
     apiGetServidor<Lead[]>('/leads'),
     apiGetServidor<Consulta[]>('/consultas'),
     apiGetServidor<Oferta[]>('/ofertas'),
-    apiGetServidor<Contacto[]>('/contactos'),
+    // Solo los últimos dados de alta: alimentan la actividad reciente; el total viene aparte.
+    apiGetServidor<Contacto[]>('/contactos?orden=recientes&porPagina=20'),
     apiGetServidor<Propiedad[]>('/propiedades'),
+    apiGetServidor<{ total: number }>('/contactos/total'),
   ]);
 
   const hoyISO = hoyISOArgentina();
@@ -271,7 +273,7 @@ export default async function InicioPage() {
           <Stat value={consultasAbiertas.length} label="Consultas abiertas" />
         </Link>
         <Link href="/comercial/contactos" className={styles.statLink}>
-          <Stat value={contactos.length} label="Contactos" />
+          <Stat value={totalContactos} label="Contactos" />
         </Link>
         <Link href="/operacion-inmobiliaria" className={styles.statLink}>
           <Stat value={propiedades.length} label="Propiedades cargadas" />
