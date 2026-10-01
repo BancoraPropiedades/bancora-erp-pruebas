@@ -36,6 +36,7 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
     });
     const ids = contactos.map((c) => c.id);
     await prisma.consulta.deleteMany({ where: { contactoId: { in: ids } } });
+    await prisma.asignacionRol.deleteMany({ where: { contactoId: { in: ids } } });
     await prisma.lead.deleteMany({ where: { contactoId: { in: ids } } });
     await prisma.contacto.deleteMany({ where: { id: { in: ids } } });
     await prisma.$disconnect();
@@ -214,6 +215,62 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
       const consulta = delContacto.body.find((c: { id: string }) => c.id === consultaId);
       expect(consulta).toBeDefined();
       expect(consulta.leadId).toBe(leadId);
+    });
+  });
+  describe('Roles de Contacto y listado paginado', () => {
+    const prefijo = `${RUN}-R`;
+    const ids: string[] = [];
+    const asignaciones: Record<string, string> = {};
+
+    beforeAll(async () => {
+      for (const letra of ['A', 'B', 'C']) {
+        const res = await agente.post('/api/contactos').send({
+          tipoPersona: 'FISICA',
+          tipoDocumentoCodigo: 'DNI',
+          numeroDocumento: `${prefijo}${letra}`,
+          nombreCompleto: `Rol ${letra} ${RUN}`,
+        });
+        ids.push(res.body.id);
+      }
+    });
+
+    it('el catálogo incluye los roles nuevos (cliente, colega, proveedor…)', async () => {
+      const res = await agente.get('/api/catalogos/rol_contacto');
+      const codigos = res.body.map((v: { codigo: string }) => v.codigo);
+      expect(codigos).toEqual(expect.arrayContaining(['cliente', 'comprador', 'vendedor', 'proveedor', 'colega']));
+    });
+
+    it('asigna roles nuevos y filtra el listado por rol vigente (con total)', async () => {
+      for (const [i, rolCodigo] of ['cliente', 'cliente', 'colega'].entries()) {
+        const res = await agente.post('/api/asignaciones-rol').send({ contactoId: ids[i], rolCodigo });
+        expect(res.status).toBe(201);
+        if (i === 0) asignaciones.clienteA = res.body.id;
+      }
+      const clientes = await agente.get('/api/contactos').query({ q: prefijo, rol: 'cliente' });
+      expect(clientes.body.map((c: { id: string }) => c.id).sort()).toEqual([ids[0], ids[1]].sort());
+      const total = await agente.get('/api/contactos/total').query({ q: prefijo, rol: 'cliente' });
+      expect(total.body).toEqual({ total: 2 });
+    });
+
+    it('pagina en orden alfabético estable', async () => {
+      const p1 = await agente.get('/api/contactos').query({ q: prefijo, porPagina: 2, pagina: 1 });
+      const p2 = await agente.get('/api/contactos').query({ q: prefijo, porPagina: 2, pagina: 2 });
+      expect(p1.body.map((c: { id: string }) => c.id)).toEqual([ids[0], ids[1]]);
+      expect(p2.body.map((c: { id: string }) => c.id)).toEqual([ids[2]]);
+    });
+
+    it('rechaza parámetros de paginación inválidos (400)', async () => {
+      expect((await agente.get('/api/contactos').query({ porPagina: 500 })).status).toBe(400);
+      expect((await agente.get('/api/contactos').query({ pagina: 0 })).status).toBe(400);
+    });
+
+    it('quitar un rol (cerrar la asignación) lo saca del filtro y lo deja en el historial', async () => {
+      const res = await agente.post(`/api/asignaciones-rol/${asignaciones.clienteA}/cerrar`);
+      expect(res.status).toBe(201);
+      const clientes = await agente.get('/api/contactos').query({ q: prefijo, rol: 'cliente' });
+      expect(clientes.body.map((c: { id: string }) => c.id)).toEqual([ids[1]]);
+      const historial = await agente.get('/api/asignaciones-rol').query({ contactoId: ids[0] });
+      expect(historial.body[0].vigenteHasta).not.toBeNull();
     });
   });
 });

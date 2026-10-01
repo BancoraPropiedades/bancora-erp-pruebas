@@ -122,6 +122,14 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     { codigo: 'propietario', etiqueta: 'Propietario' },
     { codigo: 'inquilino', etiqueta: 'Inquilino' },
     { codigo: 'garante', etiqueta: 'Garante' },
+    // Roles de referencia de docs/00_PROJECT_VISION.md §5.2 (2026-10-01, módulo 1c).
+    { codigo: 'cliente', etiqueta: 'Cliente / Prospecto' },
+    { codigo: 'comprador', etiqueta: 'Comprador' },
+    { codigo: 'vendedor', etiqueta: 'Vendedor' },
+    { codigo: 'proveedor', etiqueta: 'Proveedor' },
+    { codigo: 'colega', etiqueta: 'Colega' },
+    { codigo: 'escribano', etiqueta: 'Escribano' },
+    { codigo: 'arquitecto', etiqueta: 'Arquitecto' },
   ],
   rol_en_contrato: [
     { codigo: 'propietario', etiqueta: 'Propietario' },

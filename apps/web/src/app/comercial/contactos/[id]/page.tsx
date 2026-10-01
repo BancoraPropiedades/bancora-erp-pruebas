@@ -10,6 +10,7 @@ import { ConsultaCard } from '../ConsultaCard';
 import { NuevaConsultaButton } from '../NuevaConsultaButton';
 import { NuevoLeadButton } from '../../leads/NuevoLeadButton';
 import { AsignarRolButton } from './AsignarRolButton';
+import { QuitarRolButton } from './QuitarRolButton';
 import { EditarContactoButton } from './EditarContactoButton';
 import { GenerarResumenIaButton } from './GenerarResumenIaButton';
 import styles from '../contacto-detail.module.css';
@@ -105,6 +106,7 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
                   desde {formatDia(rol.vigenteDesde)}
                   {rol.vigenteHasta ? ` hasta ${formatDia(rol.vigenteHasta)}` : ''}
                 </span>
+                {!rol.vigenteHasta && <QuitarRolButton asignacionId={rol.id} rolEtiqueta={rol.rol.etiqueta} />}
               </span>
             </li>
           ))}
