@@ -141,6 +141,8 @@ export interface Mensaje {
   identificadorExterno: string | null;
 }
 
+export type EstadoPropiedad = 'DISPONIBLE' | 'RESERVADA' | 'ALQUILADA' | 'VENDIDA' | 'RETIRADA';
+
 export interface Propiedad {
   id: string;
   tipoPropiedad: CatalogoValor;
@@ -162,6 +164,8 @@ export interface Propiedad {
   ubicacionLlaves: string | null;
   instruccionesAcceso: string | null;
   notasInternas: string | null;
+  estado: EstadoPropiedad;
+  estadoActualizadoEn: string | null;
   createdAt: string;
   ofertas?: Oferta[];
   /** Solo la portada (primera foto); la galería completa se pide con `GET /propiedades/:id/imagenes`. */

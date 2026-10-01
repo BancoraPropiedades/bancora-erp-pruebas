@@ -261,3 +261,14 @@
   background: none;
   cursor: pointer;
 }
+.headerAcciones {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.estadoBloque {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}

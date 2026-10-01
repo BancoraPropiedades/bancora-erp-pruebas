@@ -11,6 +11,7 @@ import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
 import { NuevaOfertaButton } from '../../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
+import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
 import { NuevoContratoButton } from './NuevoContratoButton';
@@ -100,7 +101,10 @@ export function PropiedadDetail({
             {!propiedad.direccionBarrio && propiedad.direccionZona ? ` · ${propiedad.direccionZona}` : ''}
           </p>
         </div>
-        <EditarPropiedadButton propiedad={propiedad} />
+        <div className={styles.headerAcciones}>
+          <EstadoPropiedadSelector propiedad={propiedad} />
+          <EditarPropiedadButton propiedad={propiedad} />
+        </div>
       </div>
 
       <Tabs tabs={[...TABS]} active={tab} onChange={setTab} />
