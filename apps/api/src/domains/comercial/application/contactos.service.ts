@@ -41,7 +41,7 @@ export class ContactosService {
     return this.prisma.contacto.findMany({
       where: this.filtro(filtros),
       include: { tipoDocumento: true, asignacionesRol: INCLUDE_ROLES_VIGENTES },
-      orderBy: [{ nombreCompleto: 'asc' }, { id: 'asc' }],
+      orderBy: filtros.orden === 'recientes' ? [{ createdAt: 'desc' }, { id: 'asc' }] : [{ nombreCompleto: 'asc' }, { id: 'asc' }],
       skip: ((filtros.pagina ?? 1) - 1) * porPagina,
       take: porPagina,
     });

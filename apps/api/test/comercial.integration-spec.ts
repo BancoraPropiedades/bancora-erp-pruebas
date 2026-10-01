@@ -259,6 +259,12 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
       expect(p2.body.map((c: { id: string }) => c.id)).toEqual([ids[2]]);
     });
 
+    it('orden=recientes devuelve primero los últimos dados de alta', async () => {
+      const res = await agente.get('/api/contactos').query({ q: prefijo, orden: 'recientes' });
+      expect(res.body.map((c: { id: string }) => c.id)).toEqual([ids[2], ids[1], ids[0]]);
+      expect((await agente.get('/api/contactos').query({ orden: 'cualquiera' })).status).toBe(400);
+    });
+
     it('rechaza parámetros de paginación inválidos (400)', async () => {
       expect((await agente.get('/api/contactos').query({ porPagina: 500 })).status).toBe(400);
       expect((await agente.get('/api/contactos').query({ pagina: 0 })).status).toBe(400);

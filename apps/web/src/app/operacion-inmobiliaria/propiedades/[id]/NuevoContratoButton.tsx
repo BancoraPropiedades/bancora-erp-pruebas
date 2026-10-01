@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
-import type { CatalogoValor, Contacto, Contrato, Titularidad } from '@/shared/lib/api/types';
+import type { CatalogoValor, Contrato, Titularidad } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from './propiedad-detail.module.css';
 
@@ -19,7 +20,6 @@ import styles from './propiedad-detail.module.css';
 export function NuevoContratoButton({ propiedadId, titularesVigentes }: { propiedadId: string; titularesVigentes: Titularidad[] }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
-  const [contactos, setContactos] = useState<Contacto[]>([]);
   const [tipoContrato, setTipoContrato] = useState<'LOCACION' | 'VENTA'>('LOCACION');
   const [propietariosSeleccionados, setPropietariosSeleccionados] = useState<Set<string>>(new Set());
   const [contraparteId, setContraparteId] = useState('');
@@ -36,7 +36,6 @@ export function NuevoContratoButton({ propiedadId, titularesVigentes }: { propie
 
   useEffect(() => {
     if (!abierto) return;
-    apiGet<Contacto[]>('/contactos').then(setContactos).catch(() => setContactos([]));
     apiGet<CatalogoValor[]>('/catalogos/moneda').then(setMonedas).catch(() => setMonedas([]));
     setPropietariosSeleccionados(new Set(titularesVigentes.map((t) => t.contacto.id)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,23 +125,18 @@ export function NuevoContratoButton({ propiedadId, titularesVigentes }: { propie
 
             <div className={styles.formSection}>
               <span className={styles.formSectionTitle}>{tipoContrato === 'LOCACION' ? 'Inquilino' : 'Comprador'}</span>
-              <select value={contraparteId} onChange={(e) => setContraparteId(e.target.value)}>
-                <option value="">Elegir Contacto…</option>
-                {contactos.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombreCompleto}
-                  </option>
-                ))}
-              </select>
+              <ContactoSelector
+                value={contraparteId}
+                onChange={(id) => setContraparteId(id)}
+                excluirIds={[...propietariosSeleccionados, ...(garanteId ? [garanteId] : [])]}
+              />
               <span className={styles.formSectionTitle}>Garante (opcional)</span>
-              <select value={garanteId} onChange={(e) => setGaranteId(e.target.value)}>
-                <option value="">Sin garante</option>
-                {contactos.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombreCompleto}
-                  </option>
-                ))}
-              </select>
+              <ContactoSelector
+                value={garanteId}
+                onChange={(id) => setGaranteId(id)}
+                excluirIds={[...propietariosSeleccionados, ...(contraparteId ? [contraparteId] : [])]}
+                textoQuitar="Quitar"
+              />
             </div>
 
             <div className={styles.formGrid}>

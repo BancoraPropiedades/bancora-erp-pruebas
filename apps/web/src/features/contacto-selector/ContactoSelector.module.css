@@ -1,0 +1,89 @@
+.selector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 400;
+}
+
+.campo {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Mismo aspecto que los inputs de los formularios donde se usa. */
+.campo input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.55rem;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.seleccionado {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  padding: 0.45rem 0.55rem;
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.cambiar {
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.opcion:hover,
+.opcionActiva {
+  background: var(--bg-hover);
+}
+
+.opcionDetalle {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.estado {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}

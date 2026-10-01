@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import { useUsuarios } from '@/shared/lib/api/useUsuarios';
-import type { CatalogoValor, Contacto, EventoAgenda, Propiedad } from '@/shared/lib/api/types';
+import type { CatalogoValor, EventoAgenda, Propiedad } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from '../productividad.module.css';
 
@@ -44,7 +45,6 @@ export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInici
   const [duracionMinutos, setDuracionMinutos] = useState(60);
   const [estado, setEstado] = useState<'CONFIRMADO' | 'TENTATIVO'>('CONFIRMADO');
   const [tiposEvento, setTiposEvento] = useState<CatalogoValor[]>([]);
-  const [contactos, setContactos] = useState<Contacto[]>([]);
   const [propiedades, setPropiedades] = useState<Propiedad[]>([]);
 
   const [tipoEventoCodigo, setTipoEventoCodigo] = useState('');
@@ -68,7 +68,6 @@ export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInici
   useEffect(() => {
     if (!abierto) return;
     apiGet<CatalogoValor[]>('/catalogos/tipo_evento_agenda').then(setTiposEvento).catch(() => setTiposEvento([]));
-    apiGet<Contacto[]>('/contactos').then(setContactos).catch(() => setContactos([]));
     apiGet<Propiedad[]>('/propiedades').then(setPropiedades).catch(() => setPropiedades([]));
   }, [abierto]);
 
@@ -169,14 +168,7 @@ export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInici
             <div className={styles.formGrid}>
               <label>
                 Contacto (opcional)
-                <select value={contactoId} onChange={(e) => setContactoId(e.target.value)}>
-                  <option value="">Sin Contacto asociado</option>
-                  {contactos.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombreCompleto}
-                    </option>
-                  ))}
-                </select>
+                <ContactoSelector value={contactoId} onChange={(id) => setContactoId(id)} textoQuitar="Quitar" />
               </label>
               <label>
                 Propiedad (opcional)

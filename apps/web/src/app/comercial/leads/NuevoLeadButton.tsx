@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
-import type { CatalogoValor, Contacto, Lead } from '@/shared/lib/api/types';
+import type { CatalogoValor, Lead } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from './leads.module.css';
 
@@ -19,7 +20,6 @@ interface NuevoLeadButtonProps {
 export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, triggerVariant = 'primary' }: NuevoLeadButtonProps = {}) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
-  const [contactos, setContactos] = useState<Contacto[]>([]);
   const [origenes, setOrigenes] = useState<CatalogoValor[]>([]);
   const [prioridades, setPrioridades] = useState<CatalogoValor[]>([]);
   const [contactoId, setContactoId] = useState(contactoIdFijo ?? '');
@@ -27,11 +27,6 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
   const [prioridadCodigo, setPrioridadCodigo] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!abierto || contactoIdFijo) return;
-    apiGet<Contacto[]>('/contactos').then(setContactos).catch(() => setContactos([]));
-  }, [abierto, contactoIdFijo]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -74,14 +69,7 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
             ) : (
               <label>
                 Contacto
-                <select value={contactoId} onChange={(e) => setContactoId(e.target.value)}>
-                  <option value="">Elegir…</option>
-                  {contactos.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombreCompleto}
-                    </option>
-                  ))}
-                </select>
+                <ContactoSelector value={contactoId} onChange={(id) => setContactoId(id)} />
               </label>
             )}
             <label>

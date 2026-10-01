@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 /** Tope de resultados por página (y valor por defecto, el mismo que tenía el listado antes de paginarse). */
 export const POR_PAGINA_DEFECTO = 50;
@@ -21,6 +21,11 @@ export class ListarContactosQuery {
   @IsString()
   @MaxLength(40)
   rol?: string;
+
+  /** "nombre" (alfabético, por defecto) o "recientes" (los últimos dados de alta primero). */
+  @IsOptional()
+  @IsIn(['nombre', 'recientes'])
+  orden?: 'nombre' | 'recientes';
 
   @IsOptional()
   @Type(() => Number)
