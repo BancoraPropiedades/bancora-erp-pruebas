@@ -3,6 +3,7 @@ import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { ContactosService } from '../application/contactos.service';
 import { ActualizarContactoDto } from './dto/actualizar-contacto.dto';
 import { CrearContactoDto } from './dto/crear-contacto.dto';
+import { ListarContactosQuery } from './dto/listar-contactos.query';
 
 /**
  * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
@@ -16,8 +17,14 @@ export class ContactosController {
   constructor(private readonly contactos: ContactosService) {}
 
   @Get()
-  listar(@Query('q') q?: string) {
-    return this.contactos.listar(q);
+  listar(@Query() filtros: ListarContactosQuery) {
+    return this.contactos.listar(filtros);
+  }
+
+  /** Declarado antes de `:id` para que "total" no se interprete como un id. */
+  @Get('total')
+  contar(@Query() filtros: ListarContactosQuery) {
+    return this.contactos.contar(filtros);
   }
 
   @Get(':id')

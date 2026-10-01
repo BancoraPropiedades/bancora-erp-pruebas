@@ -4,7 +4,9 @@ import { AuditService } from '@infrastructure/audit/audit.service';
 import { GeminiService } from '@infrastructure/gemini/gemini.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
+import { Prisma } from '@prisma/client';
 import type { CrearContactoDto } from '../infrastructure/dto/crear-contacto.dto';
+import { POR_PAGINA_DEFECTO, type ListarContactosQuery } from '../infrastructure/dto/listar-contactos.query';
 import type { ActualizarContactoDto } from '../infrastructure/dto/actualizar-contacto.dto';
 
 const INCLUDE_ROLES_VIGENTES = {
@@ -29,24 +31,43 @@ export class ContactosService {
     private readonly gemini: GeminiService,
   ) {}
 
-  /** Búsqueda simple por nombre, documento o teléfono — nunca resuelve identidad por teléfono, solo filtra (docs/02_DATABASE_DESIGN.md §29.7). */
-  listar(q?: string) {
+  /**
+   * Búsqueda por nombre, documento, teléfono o email, con filtro opcional
+   * por rol vigente y paginación (2026-10-01) — nunca resuelve identidad
+   * por teléfono, solo filtra (docs/02_DATABASE_DESIGN.md §29.7).
+   */
+  listar(filtros: ListarContactosQuery = {}) {
+    const porPagina = filtros.porPagina ?? POR_PAGINA_DEFECTO;
     return this.prisma.contacto.findMany({
-      where: q
+      where: this.filtro(filtros),
+      include: { tipoDocumento: true, asignacionesRol: INCLUDE_ROLES_VIGENTES },
+      orderBy: [{ nombreCompleto: 'asc' }, { id: 'asc' }],
+      skip: ((filtros.pagina ?? 1) - 1) * porPagina,
+      take: porPagina,
+    });
+  }
+
+  /** Total de Contactos que cumplen los mismos filtros que `listar` (para "X de N" en la paginación). */
+  async contar(filtros: ListarContactosQuery = {}) {
+    return { total: await this.prisma.contacto.count({ where: this.filtro(filtros) }) };
+  }
+
+  private filtro({ q, rol }: ListarContactosQuery): Prisma.ContactoWhereInput {
+    const texto = q?.trim();
+    return {
+      deletedAt: null,
+      ...(texto
         ? {
-            deletedAt: null,
             OR: [
-              { nombreCompleto: { contains: q, mode: 'insensitive' } },
-              { numeroDocumento: { contains: q } },
-              { telefono: { contains: q } },
-              { email: { contains: q, mode: 'insensitive' } },
+              { nombreCompleto: { contains: texto, mode: 'insensitive' } },
+              { numeroDocumento: { contains: texto } },
+              { telefono: { contains: texto } },
+              { email: { contains: texto, mode: 'insensitive' } },
             ],
           }
-        : { deletedAt: null },
-      include: { tipoDocumento: true, asignacionesRol: INCLUDE_ROLES_VIGENTES },
-      orderBy: { nombreCompleto: 'asc' },
-      take: 50,
-    });
+        : {}),
+      ...(rol ? { asignacionesRol: { some: { vigenteHasta: null, rol: { codigo: rol } } } } : {}),
+    };
   }
 
   async obtener(id: string) {
