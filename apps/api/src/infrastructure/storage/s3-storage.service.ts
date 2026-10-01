@@ -27,9 +27,9 @@ export class S3StorageService implements StorageService {
 
     this.bucket = config.get('STORAGE_BUCKET', { infer: true });
     this.client = new S3Client({
-      endpoint: `${useSSL ? 'https' : 'http'}://${endpoint}:${port}`,
+      endpoint: config.get('STORAGE_URL', { infer: true }) ?? `${useSSL ? 'https' : 'http'}://${endpoint}:${port}`,
       region: config.get('STORAGE_REGION', { infer: true }),
-      forcePathStyle: true, // requerido por MinIO
+      forcePathStyle: true, // requerido por MinIO y por Supabase Storage
       credentials: {
         accessKeyId: config.get('STORAGE_ACCESS_KEY', { infer: true }),
         secretAccessKey: config.get('STORAGE_SECRET_KEY', { infer: true }),

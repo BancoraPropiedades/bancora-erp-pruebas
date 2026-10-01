@@ -49,4 +49,15 @@ describe('validateEnv', () => {
   it('COOKIE_SAME_SITE: rechaza un valor fuera del enum', () => {
     expect(() => validateEnv({ ...CAMPOS_REQUERIDOS, COOKIE_SAME_SITE: 'banana' })).toThrow(/Variables de entorno inválidas/);
   });
+
+  it('STORAGE_USE_SSL: "false" es falso (antes z.coerce.boolean lo convertía en true)', () => {
+    expect(validateEnv({ ...CAMPOS_REQUERIDOS, STORAGE_USE_SSL: 'false' }).STORAGE_USE_SSL).toBe(false);
+    expect(validateEnv({ ...CAMPOS_REQUERIDOS }).STORAGE_USE_SSL).toBe(false);
+    expect(validateEnv({ ...CAMPOS_REQUERIDOS, STORAGE_USE_SSL: 'true' }).STORAGE_USE_SSL).toBe(true);
+  });
+
+  it('STORAGE_URL: opcional, y si viene tiene que ser una URL', () => {
+    expect(validateEnv({ ...CAMPOS_REQUERIDOS }).STORAGE_URL).toBeUndefined();
+    expect(() => validateEnv({ ...CAMPOS_REQUERIDOS, STORAGE_URL: 'no-es-url' })).toThrow(/Variables de entorno inválidas/);
+  });
 });
