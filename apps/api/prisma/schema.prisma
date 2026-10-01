@@ -395,6 +395,18 @@ model Mensaje {
 // Dominio Operación Inmobiliaria
 // =========================================================================
 
+/// Situación comercial de la Propiedad (2026-10-01). Valores fijos del ciclo de
+/// vida — se cambia a mano desde la ficha; el historial queda en `auditoria`.
+enum EstadoPropiedad {
+  DISPONIBLE
+  RESERVADA
+  ALQUILADA
+  VENDIDA
+  RETIRADA
+
+  @@map("estado_propiedad")
+}
+
 /// Propiedad — identidad física (docs/02_DATABASE_DESIGN.md §6, ampliada
 /// v1.2 con composición física). Implementación mínima: sin
 /// Titularidad/Reserva/Contrato/historial de estado todavía.
@@ -427,6 +439,8 @@ model Propiedad {
   instruccionesAcceso String?        @map("instrucciones_acceso")
   /// Notas internas del equipo (distintas de `descripcion`, que es el texto comercial).
   notasInternas       String?        @map("notas_internas")
+  estado              EstadoPropiedad @default(DISPONIBLE)
+  estadoActualizadoEn DateTime?      @map("estado_actualizado_en") @db.Timestamptz(6)
   deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -441,6 +455,7 @@ model Propiedad {
   eventosAgenda EventoAgenda[]
 
   @@index([direccionBarrio, direccionZona])
+  @@index([estado])
   @@map("propiedades")
 }
 

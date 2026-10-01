@@ -1,7 +1,9 @@
+import clsx from 'clsx';
 import Link from 'next/link';
 import { apiGetServidor } from '@/shared/lib/api/server';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
-import type { Propiedad } from '@/shared/lib/api/types';
+import type { EstadoPropiedad, Propiedad } from '@/shared/lib/api/types';
+import { estadoPropiedad, ESTADOS_PROPIEDAD } from '@/shared/lib/estado-propiedad';
 import { BuildingIcon } from '@/shared/lib/icons';
 import { Badge, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
@@ -13,9 +15,19 @@ import { NuevaPropiedadButton } from './PropiedadFormButton';
  * roadmap, mismo gap que tenía Contactos). Alta desde acá (2026-09-30);
  * la edición está en la ficha.
  */
-export default async function PropiedadesPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q } = await searchParams;
-  const propiedades = await apiGetServidor<Propiedad[]>(`/propiedades${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+export default async function PropiedadesPage({ searchParams }: { searchParams: Promise<{ q?: string; estado?: string }> }) {
+  const { q, estado: estadoTexto } = await searchParams;
+  const estado = ESTADOS_PROPIEDAD.find((e) => e.valor === estadoTexto)?.valor;
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (estado) params.set('estado', estado);
+  const propiedades = await apiGetServidor<Propiedad[]>(`/propiedades${params.size ? `?${params.toString()}` : ''}`);
+  const hrefEstado = (valor?: EstadoPropiedad) => {
+    const p = new URLSearchParams();
+    if (q) p.set('q', q);
+    if (valor) p.set('estado', valor);
+    return p.size ? `/operacion-inmobiliaria/propiedades?${p.toString()}` : '/operacion-inmobiliaria/propiedades';
+  };
 
   return (
     <div>
@@ -29,12 +41,24 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
 
       <form className={styles.searchRow}>
         <input type="search" name="q" defaultValue={q ?? ''} placeholder="Buscar por calle, barrio o zona…" />
+        {estado && <input type="hidden" name="estado" value={estado} />}
       </form>
+
+      <div className={styles.filterRow}>
+        <Link href={hrefEstado()} className={clsx(!estado && styles.filterActive)}>
+          Todas
+        </Link>
+        {ESTADOS_PROPIEDAD.map((e) => (
+          <Link key={e.valor} href={hrefEstado(e.valor)} className={clsx(estado === e.valor && styles.filterActive)}>
+            {e.etiqueta}
+          </Link>
+        ))}
+      </div>
 
       {propiedades.length === 0 ? (
         <EmptyState
           icon={BuildingIcon}
-          title={q ? `Sin resultados para "${q}"` : 'Todavía no hay Propiedades'}
+          title={q ? `Sin resultados para "${q}"` : estado ? `No hay propiedades en estado ${estadoPropiedad(estado).etiqueta.toLowerCase()}` : 'Todavía no hay Propiedades'}
           description={q ? 'Probá con otra calle, barrio o zona.' : 'Cargá la primera con el botón "Nueva propiedad".'}
         />
       ) : (
@@ -43,6 +67,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
             <col style={{ width: '72px' }} />
             <col />
             <col style={{ width: '13%' }} />
+            <col style={{ width: '11%' }} />
             <col style={{ width: '18%' }} />
             <col style={{ width: '20%' }} />
             <col style={{ width: '12%' }} />
@@ -52,6 +77,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
               <th aria-label="Foto" />
               <th>Dirección</th>
               <th>Tipo</th>
+              <th>Estado</th>
               <th>Barrio / Zona</th>
               <th>Composición</th>
               <th>Ofertas</th>
@@ -75,6 +101,9 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                   </Link>
                 </td>
                 <td>{propiedad.tipoPropiedad.etiqueta}</td>
+                <td>
+                  <Badge variant={estadoPropiedad(propiedad.estado).variante}>{estadoPropiedad(propiedad.estado).etiqueta}</Badge>
+                </td>
                 <td>{propiedad.direccionBarrio ?? propiedad.direccionZona ?? '—'}</td>
                 <td>
                   {propiedad.dormitorios ?? '—'} dorm. · {propiedad.banos ?? '—'} baños · {propiedad.ambientes ?? '—'} amb.

@@ -276,4 +276,42 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
       expect(res.status).toBe(409);
     });
   });
+
+  describe('Estado de la Propiedad', () => {
+    let id: string;
+
+    beforeAll(async () => {
+      const res = await agente.post('/api/propiedades').send({
+        tipoPropiedadCodigo: 'departamento',
+        direccionCalle: `${RUN} Estado`,
+        direccionAltura: '10',
+      });
+      id = res.body.id;
+    });
+
+    it('una propiedad nueva nace disponible', async () => {
+      const res = await agente.get(`/api/propiedades/${id}`);
+      expect(res.body.estado).toBe('DISPONIBLE');
+      expect(res.body.estadoActualizadoEn).toBeNull();
+    });
+
+    it('cambia a reservada y registra cuándo', async () => {
+      const res = await agente.patch(`/api/propiedades/${id}/estado`).send({ estado: 'RESERVADA' });
+      expect(res.status).toBe(200);
+      expect(res.body.estado).toBe('RESERVADA');
+      expect(res.body.estadoActualizadoEn).not.toBeNull();
+    });
+
+    it('un estado inexistente se rechaza (400)', async () => {
+      const res = await agente.patch(`/api/propiedades/${id}/estado`).send({ estado: 'PRESTADA' });
+      expect(res.status).toBe(400);
+    });
+
+    it('el listado filtra por estado', async () => {
+      const reservadas = await agente.get('/api/propiedades').query({ estado: 'RESERVADA', q: RUN });
+      expect(reservadas.body.map((p: { id: string }) => p.id)).toContain(id);
+      const disponibles = await agente.get('/api/propiedades').query({ estado: 'DISPONIBLE', q: RUN });
+      expect(disponibles.body.map((p: { id: string }) => p.id)).not.toContain(id);
+    });
+  });
 });
