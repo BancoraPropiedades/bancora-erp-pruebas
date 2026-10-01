@@ -23,6 +23,7 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     { codigo: 'terreno', etiqueta: 'Terreno' },
     { codigo: 'local_comercial', etiqueta: 'Local comercial' },
     { codigo: 'oficina', etiqueta: 'Oficina' },
+    { codigo: 'ph', etiqueta: 'PH' },
   ],
   moneda: [
     { codigo: 'USD', etiqueta: 'Dólares' },

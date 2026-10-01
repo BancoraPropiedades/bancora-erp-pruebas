@@ -7,6 +7,7 @@ import { estadoPropiedad, ESTADOS_PROPIEDAD } from '@/shared/lib/estado-propieda
 import { BuildingIcon } from '@/shared/lib/icons';
 import { Badge, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
+import { ImportarFeedButton } from './ImportarFeedButton';
 import { NuevaPropiedadButton } from './PropiedadFormButton';
 
 /**
@@ -36,7 +37,10 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
           <h1>Propiedades</h1>
           <p className={styles.subtitle}>Identidad física del inmueble — base de Ofertas, Titularidad y Contrato.</p>
         </div>
-        <NuevaPropiedadButton />
+        <div className={styles.headerAcciones}>
+          <ImportarFeedButton />
+          <NuevaPropiedadButton />
+        </div>
       </div>
 
       <form className={styles.searchRow}>

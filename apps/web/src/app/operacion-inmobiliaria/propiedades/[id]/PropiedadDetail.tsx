@@ -212,7 +212,9 @@ export function PropiedadDetail({
             <iframe
               title={`Mapa de ${direccion}`}
               src={`https://www.google.com/maps?q=${encodeURIComponent(
-                `${direccion}, ${propiedad.direccionBarrio ?? propiedad.direccionZona ?? ''}, San Carlos de Bariloche, Argentina`,
+                propiedad.latitud && propiedad.longitud
+                  ? `${propiedad.latitud},${propiedad.longitud}`
+                  : `${direccion}, ${propiedad.direccionBarrio ?? propiedad.direccionZona ?? ''}, San Carlos de Bariloche, Argentina`,
               )}&output=embed`}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
