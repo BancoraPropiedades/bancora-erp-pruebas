@@ -14,6 +14,7 @@ const INCLUDE_DETALLE = {
   tipoPropiedad: true,
   expensasMoneda: true,
   imagenes: INCLUDE_PORTADA,
+  _count: { select: { imagenes: true } },
   ofertas: { include: { operacion: true, moneda: true, estadoPublicacion: true } },
 } as const;
 
