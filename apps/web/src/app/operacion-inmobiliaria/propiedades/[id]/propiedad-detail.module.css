@@ -141,8 +141,10 @@
 }
 .form select,
 .form input,
+.form textarea,
 .formSection select,
-.formSection input {
+.formSection input,
+.formSection textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);

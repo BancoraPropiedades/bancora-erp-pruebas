@@ -6,6 +6,7 @@ import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { CalendarIcon, CreditCardIcon, DollarSignIcon, FolderIcon, GridIcon, UsersIcon } from '@/shared/lib/icons';
 import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
+import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
 import { NuevoContratoButton } from './NuevoContratoButton';
@@ -76,6 +77,7 @@ export function PropiedadDetail({
 }) {
   const [tab, setTab] = useState<string>(tabInicial ?? 'resumen');
   const direccion = `${propiedad.direccionCalle} ${propiedad.direccionAltura}`;
+  const esTerreno = propiedad.tipoPropiedad.codigo === 'terreno';
   const ofertas = propiedad.ofertas ?? [];
   const noImplementado = NO_IMPLEMENTADO[tab];
   const titularesVigentes = titularidades.filter((t) => !t.vigenteHasta);
@@ -88,13 +90,17 @@ export function PropiedadDetail({
     <div>
       <div className={styles.header}>
         <div>
-          <h1>{direccion}</h1>
+          <h1>
+            {direccion}
+            {propiedad.direccionUnidad ? `, ${propiedad.direccionUnidad}` : ''}
+          </h1>
           <p className={styles.subtitle}>
             {propiedad.tipoPropiedad.etiqueta}
             {propiedad.direccionBarrio ? ` · ${propiedad.direccionBarrio}` : ''}
             {!propiedad.direccionBarrio && propiedad.direccionZona ? ` · ${propiedad.direccionZona}` : ''}
           </p>
         </div>
+        <EditarPropiedadButton propiedad={propiedad} />
       </div>
 
       <Tabs tabs={[...TABS]} active={tab} onChange={setTab} />
@@ -132,9 +138,34 @@ export function PropiedadDetail({
               {ofertas.length === 0 && <li className={styles.empty}>Sin Ofertas registradas sobre esta Propiedad.</li>}
             </ul>
           </Card>
+          {!esTerreno && (
+            <Card title="Gastos y servicios">
+              <dl className={styles.dl}>
+                <dt>Expensas</dt>
+                <dd>{propiedad.expensasMonto ? formatMonto(propiedad.expensasMonto, propiedad.expensasMoneda?.codigo) : '—'}</dd>
+                <dt>Servicios</dt>
+                <dd>{propiedad.servicios ?? '—'}</dd>
+              </dl>
+            </Card>
+          )}
+          {!esTerreno && (
+            <Card title="Acceso">
+              <dl className={styles.dl}>
+                <dt>Llaves</dt>
+                <dd>{propiedad.ubicacionLlaves ?? '—'}</dd>
+                <dt>Cómo entrar</dt>
+                <dd className={styles.descripcion}>{propiedad.instruccionesAcceso ?? '—'}</dd>
+              </dl>
+            </Card>
+          )}
           {propiedad.descripcion && (
             <Card title="Descripción" className={styles.full}>
               <p className={styles.descripcion}>{propiedad.descripcion}</p>
+            </Card>
+          )}
+          {propiedad.notasInternas && (
+            <Card title="Notas internas" className={styles.full}>
+              <p className={styles.descripcion}>{propiedad.notasInternas}</p>
             </Card>
           )}
         </div>

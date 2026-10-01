@@ -155,6 +155,13 @@ export interface Propiedad {
   ambientes: number | null;
   cocheras: number | null;
   descripcion: string | null;
+  direccionUnidad: string | null;
+  expensasMonto: string | null;
+  expensasMoneda?: CatalogoValor | null;
+  servicios: string | null;
+  ubicacionLlaves: string | null;
+  instruccionesAcceso: string | null;
+  notasInternas: string | null;
   createdAt: string;
   ofertas?: Oferta[];
   _count?: { ofertas: number };
