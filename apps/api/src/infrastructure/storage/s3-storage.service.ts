@@ -6,7 +6,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Readable } from 'node:stream';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EnvConfig } from '../config/env.schema';
 import type { StorageService, StoredObject } from './storage.service.interface';
@@ -18,6 +18,7 @@ import type { StorageService, StoredObject } from './storage.service.interface';
  */
 @Injectable()
 export class S3StorageService implements StorageService {
+  private readonly logger = new Logger(S3StorageService.name);
   private readonly client: S3Client;
   private readonly bucket: string;
 
@@ -43,14 +44,16 @@ export class S3StorageService implements StorageService {
     body: Buffer | Uint8Array;
     contentType: string;
   }): Promise<StoredObject> {
-    await this.client.send(
-      new PutObjectCommand({
-        Bucket: this.bucket,
-        Key: params.key,
-        Body: params.body,
-        ContentType: params.contentType,
-      }),
-    );
+    await this.client
+      .send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: params.key,
+          Body: params.body,
+          ContentType: params.contentType,
+        }),
+      )
+      .catch((error: unknown) => this.falla('subir', params.key, error));
 
     return {
       key: params.key,
@@ -71,11 +74,29 @@ export class S3StorageService implements StorageService {
       return { body: res.Body as Readable, contentType: res.ContentType, sizeBytes: res.ContentLength };
     } catch (error) {
       if ((error as { name?: string }).name === 'NoSuchKey') throw new NotFoundException('El archivo no existe en el almacenamiento.');
-      throw error;
+      return this.falla('leer', key, error);
     }
   }
 
   async delete(key: string): Promise<void> {
-    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+    await this.client
+      .send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }))
+      .catch((error: unknown) => this.falla('borrar', key, error));
+  }
+
+  /**
+   * Un fallo del proveedor (credenciales, región, bucket, red) no es culpa del
+   * pedido: se registra con el detalle y se responde 503 con el código del
+   * proveedor, en vez de un 500 mudo. Nunca incluye claves.
+   */
+  private falla(operacion: string, key: string, error: unknown): never {
+    const e = error as { name?: string; code?: string; message?: string; $metadata?: { httpStatusCode?: number } };
+    const codigo = e.name && e.name !== 'Error' ? e.name : (e.code ?? 'desconocido');
+    this.logger.error(
+      `Almacenamiento: no se pudo ${operacion} "${key}" en el bucket "${this.bucket}" — ${codigo} (HTTP ${e.$metadata?.httpStatusCode ?? '-'}): ${e.message ?? ''}`,
+    );
+    throw new ServiceUnavailableException(
+      `No se pudo ${operacion} el archivo en el almacenamiento (código: ${codigo}). Revisá la configuración de Storage.`,
+    );
   }
 }
