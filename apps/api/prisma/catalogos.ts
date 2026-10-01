@@ -103,6 +103,7 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     { codigo: 'calefaccion', etiqueta: 'Calefacción' },
     { codigo: 'vista_al_lago', etiqueta: 'Vista al lago' },
     { codigo: 'amoblado', etiqueta: 'Amoblado' },
+    { codigo: 'acepta_mascotas', etiqueta: 'Acepta mascotas' },
     { codigo: 'apto_credito', etiqueta: 'Apto crédito' },
     { codigo: 'seguridad_24hs', etiqueta: 'Seguridad 24hs' },
   ],

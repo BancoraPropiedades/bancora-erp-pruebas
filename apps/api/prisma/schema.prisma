@@ -458,6 +458,10 @@ model Oferta {
   estadoPublicacion      CatalogoValor @relation("OfertaEstadoPublicacion", fields: [estadoPublicacionId], references: [id])
   codigoReferencia       String?       @map("codigo_referencia")
   condicionesComerciales String?       @map("condiciones_comerciales")
+  /// Condiciones que el propietario no negocia (2026-09-30, requerimientos del cliente).
+  noNegociables          String?       @map("no_negociables")
+  /// Link de la publicación (portal, Drive, redes) — URL http(s).
+  linkPublicacion        String?       @map("link_publicacion")
   vigenteDesde           DateTime      @map("vigente_desde") @db.Date
   vigenteHasta           DateTime?     @map("vigente_hasta") @db.Date
   createdAt              DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
