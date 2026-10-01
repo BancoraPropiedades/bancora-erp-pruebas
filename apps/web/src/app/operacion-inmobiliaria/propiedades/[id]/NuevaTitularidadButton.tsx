@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { apiGet, apiPost } from '@/shared/lib/api/client';
-import type { Contacto, Titularidad } from '@/shared/lib/api/types';
+import { useState } from 'react';
+import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
+import { apiPost } from '@/shared/lib/api/client';
+import type { Titularidad } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from './propiedad-detail.module.css';
 
@@ -16,17 +17,11 @@ import styles from './propiedad-detail.module.css';
 export function NuevaTitularidadButton({ propiedadId }: { propiedadId: string }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
-  const [contactos, setContactos] = useState<Contacto[]>([]);
   const [contactoId, setContactoId] = useState('');
   const [porcentaje, setPorcentaje] = useState('100');
   const [vigenteDesde, setVigenteDesde] = useState(() => new Date().toISOString().slice(0, 10));
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!abierto) return;
-    apiGet<Contacto[]>('/contactos').then(setContactos).catch(() => setContactos([]));
-  }, [abierto]);
 
   async function crear() {
     if (!contactoId || !porcentaje) return;
@@ -57,14 +52,7 @@ export function NuevaTitularidadButton({ propiedadId }: { propiedadId: string })
           <div className={styles.form}>
             <label>
               Contacto (Propietario)
-              <select value={contactoId} onChange={(e) => setContactoId(e.target.value)}>
-                <option value="">Elegir…</option>
-                {contactos.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombreCompleto}
-                  </option>
-                ))}
-              </select>
+              <ContactoSelector value={contactoId} onChange={(id) => setContactoId(id)} />
             </label>
             <div className={styles.formGrid}>
               <label>

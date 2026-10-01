@@ -2,8 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
-import type { AmbitoCartera, Cartera, CatalogoValor, Contacto } from '@/shared/lib/api/types';
+import type { AmbitoCartera, Cartera, CatalogoValor } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from './financiero.module.css';
 
@@ -19,7 +20,6 @@ export function NuevaCarteraButton({ onCreada }: { onCreada?: () => void } = {})
   const [abierto, setAbierto] = useState(false);
   const [tipos, setTipos] = useState<CatalogoValor[]>([]);
   const [monedas, setMonedas] = useState<CatalogoValor[]>([]);
-  const [contactos, setContactos] = useState<Contacto[]>([]);
   const [ambito, setAmbito] = useState<AmbitoCartera>('EMPRESARIAL');
   const [contactoId, setContactoId] = useState('');
   const [tipoCodigo, setTipoCodigo] = useState('');
@@ -33,11 +33,6 @@ export function NuevaCarteraButton({ onCreada }: { onCreada?: () => void } = {})
     apiGet<CatalogoValor[]>('/catalogos/tipo_cartera').then(setTipos).catch(() => setTipos([]));
     apiGet<CatalogoValor[]>('/catalogos/moneda').then(setMonedas).catch(() => setMonedas([]));
   }, [abierto]);
-
-  useEffect(() => {
-    if (!abierto || ambito !== 'PERSONAL' || contactos.length > 0) return;
-    apiGet<Contacto[]>('/contactos').then(setContactos).catch(() => setContactos([]));
-  }, [abierto, ambito, contactos.length]);
 
   const valido = tipoCodigo && monedaCodigo && nombre.trim() && (ambito === 'EMPRESARIAL' || contactoId);
 
@@ -91,14 +86,7 @@ export function NuevaCarteraButton({ onCreada }: { onCreada?: () => void } = {})
             {ambito === 'PERSONAL' && (
               <label>
                 Titular (Contacto)
-                <select value={contactoId} onChange={(e) => setContactoId(e.target.value)}>
-                  <option value="">Elegir…</option>
-                  {contactos.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nombreCompleto}
-                    </option>
-                  ))}
-                </select>
+                <ContactoSelector value={contactoId} onChange={(id) => setContactoId(id)} />
               </label>
             )}
             <div className={styles.formGrid}>
