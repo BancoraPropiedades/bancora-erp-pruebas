@@ -126,10 +126,67 @@ navegador antes de subir (~0,1–1 MB cada una).
 
 Sin estas variables la app funciona, pero subir una foto da error.
 
+## 9. Backups
+
+`.github/workflows/backup.yml` (script: `scripts/backup/respaldar.sh`):
+
+- **Todos los días, 03:00 (Argentina):** dump de la base. Antes de guardarlo se
+  restaura en un Postgres vacío y se comparan las filas de las tablas
+  principales; si no coinciden, el workflow falla (GitHub avisa por mail).
+- **Los domingos** (o al correrlo a mano desde *Actions → Backup → Run
+  workflow*): además, copia de todo el bucket `bancora-archivos`.
+- Todo se cifra con GPG (AES-256) y queda como archivos del release
+  **`backups`** del repo (*Releases*). Se conservan 30 dumps y 4 copias de
+  archivos; los más viejos se borran solos.
+
+### Configuración (una sola vez)
+
+1. Generar la frase de cifrado y **guardarla en un gestor de contraseñas**:
+   sin ella los backups no se pueden abrir.
+   `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+2. GitHub → repo → *Settings → Secrets and variables → Actions → New
+   repository secret* (o `gh secret set NOMBRE`, que pide el valor):
+
+| Secret | Valor |
+|---|---|
+| `BACKUP_DATABASE_URL` | URL del Session pooler (la misma `DATABASE_URL` de Render) |
+| `BACKUP_PASSPHRASE` | la frase del paso 1 |
+| `BACKUP_S3_ENDPOINT` | igual que `STORAGE_URL` de Render |
+| `BACKUP_S3_ACCESS_KEY` | igual que `STORAGE_ACCESS_KEY` de Render |
+| `BACKUP_S3_SECRET_KEY` | igual que `STORAGE_SECRET_KEY` de Render |
+
+3. *Actions → Backup → Run workflow* y comprobar que termine en verde y que el
+   release `backups` tenga `db-…`, `archivos-…` y `resumen-…`.
+
+Si se rotan las claves de Supabase (base o S3), actualizarlas también acá.
+
+### Restaurar
+
+Desde Git Bash, con Docker andando. Descargar los archivos del release
+(`gh release download backups -p "db-<fecha>*"`) y:
+
+```bash
+sha256sum -c db-<fecha>.dump.gpg.sha256
+gpg -d db-<fecha>.dump.gpg > db.dump            # pide la frase
+docker run --rm -v "$PWD:/x" postgres:17-alpine pg_restore --list /x/db.dump   # ver qué contiene
+```
+
+- **Sobre una base nueva** (lo recomendado: nuevo proyecto de Supabase o base
+  local), con el esquema `public` vacío:
+  `docker run --rm -v "$PWD:/x" postgres:17-alpine pg_restore --no-owner --no-privileges -d "<URL destino sin ?parámetros>" /x/db.dump`
+- **Sobre la base de producción**: solo como último recurso y con la API
+  detenida; agregar `--clean --if-exists`, que **borra** las tablas actuales
+  antes de recrearlas.
+
+Archivos: `gpg -d archivos-<fecha>.tar.gpg > archivos.tar && mkdir archivos && tar -xf archivos.tar -C archivos`,
+y subir la carpeta al bucket con el mismo árbol de rutas
+(`aws s3 sync archivos s3://bancora-archivos --endpoint-url <STORAGE_URL>`, con
+las claves S3 en `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`).
+
 ## Limitaciones conocidas de los planes gratuitos
 
 - **Vercel Hobby** es para uso personal/no comercial según sus términos.
-- **Supabase Free** no incluye backups utilizables: antes de cargar datos reales
-  hace falta un respaldo propio (`pg_dump` periódico).
+- **Supabase Free** no incluye backups utilizables: los cubre el workflow de la
+  §9. Además, Supabase pausa los proyectos gratuitos tras 7 días sin actividad.
 - **Render Free**: un proceso, memoria limitada; el límite de intentos de login
   se guarda en memoria (se reinicia si el servicio se reinicia).
