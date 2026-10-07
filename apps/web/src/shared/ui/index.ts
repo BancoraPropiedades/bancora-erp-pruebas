@@ -2,6 +2,7 @@ export * from './Avatar/Avatar';
 export * from './Badge/Badge';
 export * from './Button/Button';
 export * from './Card/Card';
+export * from './ComboboxConAlta/ComboboxConAlta';
 export * from './DataTable/DataTable';
 export * from './Dialog/Dialog';
 export * from './DropdownMenu/DropdownMenu';

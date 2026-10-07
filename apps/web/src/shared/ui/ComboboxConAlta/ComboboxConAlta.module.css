@@ -87,3 +87,25 @@
   font-size: 0.8rem;
   color: var(--text-faint);
 }
+
+/* Opción "+ Crear nuevo …" (creación en línea): siempre al final, separada. */
+.separadorAlta {
+  border-top: 1px solid var(--hairline);
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+}
+.opcionAlta {
+  color: var(--accent-text, var(--text));
+  font-weight: 600;
+}
+.opcionAltaTexto {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.opcionAltaTexto svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
