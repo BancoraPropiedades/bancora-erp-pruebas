@@ -42,3 +42,20 @@
   border: 2px solid var(--bg-app);
   pointer-events: none;
 }
+
+.sm {
+  width: 30px;
+  height: 30px;
+}
+.sm svg {
+  width: 16px;
+  height: 16px;
+}
+.danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.iconButton:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}

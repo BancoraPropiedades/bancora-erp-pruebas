@@ -12,7 +12,9 @@ import {
   DialogContent,
   DialogFooter,
   DialogTrigger,
+  IconButton,
 } from '@/shared/ui';
+import { PencilIcon, PlusIcon } from '@/shared/lib/icons';
 import { SelectorEtiquetas } from './etiquetas';
 import styles from '../productividad.module.css';
 
@@ -111,11 +113,14 @@ export function TareaDialog({
     <Dialog open={abierto} onOpenChange={setAbierto}>
       <DialogTrigger asChild>
         {editando ? (
-          <Button size="sm" variant="ghost">
-            Editar
-          </Button>
+          <IconButton size="sm" label="Editar tarea">
+            <PencilIcon />
+          </IconButton>
         ) : (
-          <Button variant="primary">Nueva Tarea</Button>
+          <Button variant="primary">
+            <PlusIcon />
+            Nueva Tarea
+          </Button>
         )}
       </DialogTrigger>
       <DialogContent title={editando ? 'Editar Tarea' : 'Nueva Tarea'}>

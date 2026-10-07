@@ -5,8 +5,19 @@ import { apiGet, apiPatch } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import type { EstadoTarea, PrioridadTarea, Tarea } from '@/shared/lib/api/types';
 import { formatDia, hoyISOArgentina } from '@/shared/lib/format';
-import { Badge, Button, EmptyState, Switch } from '@/shared/ui';
-import { CheckIcon } from '@/shared/lib/icons';
+import {
+  Avatar,
+  Badge,
+  Button,
+  DataTable,
+  DataTableActions,
+  EmptyState,
+  IconButton,
+  Switch,
+  dataTable,
+} from '@/shared/ui';
+import { CheckCircleIcon, CheckIcon, PlayIcon } from '@/shared/lib/icons';
+import { CancelarTareaButton } from './CancelarTareaButton';
 import { EtiquetaChip, useEtiquetasTarea } from './etiquetas';
 import { EtiquetarTareaMenu } from './EtiquetarTareaMenu';
 import { GestionEtiquetasDialog } from './GestionEtiquetasDialog';
@@ -35,6 +46,10 @@ const VARIANTE_ESTADO: Record<EstadoTarea, 'neutral' | 'info' | 'success' | 'dan
   COMPLETADA: 'success',
   CANCELADA: 'danger',
 };
+
+function estaAbierta(tarea: Tarea): boolean {
+  return tarea.estado === 'PENDIENTE' || tarea.estado === 'EN_PROGRESO';
+}
 
 /**
  * Panel de gestión de Tareas (2026-09-22, pedido directo del cliente): qué
@@ -94,7 +109,12 @@ export default function TareasPage() {
         filtroActivo.length === 0 || t.etiquetas.some(({ etiqueta }) => filtroActivo.includes(etiqueta.id)),
     )
     .slice()
-    .sort((a, b) => (a.fechaVencimiento ?? '9999').localeCompare(b.fechaVencimiento ?? '9999'));
+    // Abiertas primero; dentro de cada grupo, por vencimiento (sin fecha al final).
+    .sort(
+      (a, b) =>
+        Number(!estaAbierta(a)) - Number(!estaAbierta(b)) ||
+        (a.fechaVencimiento ?? '9999').localeCompare(b.fechaVencimiento ?? '9999'),
+    );
 
   return (
     <div>
@@ -119,14 +139,15 @@ export default function TareasPage() {
         )}
       </div>
 
-      <label className={styles.toggleRow}>
-        <Switch checked={soloMias} onCheckedChange={setSoloMias} />
-        Solo mis tareas
-      </label>
+      <div className={styles.toolbar}>
+        <label className={styles.toggleRow}>
+          <Switch checked={soloMias} onCheckedChange={setSoloMias} />
+          Solo mis tareas
+        </label>
 
       {etiquetas.length > 0 && (
         <div className={styles.filtroEtiquetas} role="group" aria-label="Filtrar por etiqueta">
-          <span>Etiquetas:</span>
+          <span className={styles.toolbarLabel}>Etiquetas</span>
           {etiquetas.map((e) => {
             const activa = filtroActivo.includes(e.id);
             return (
@@ -150,6 +171,7 @@ export default function TareasPage() {
           )}
         </div>
       )}
+      </div>
 
       {errorAccion && <p className={styles.error}>{errorAccion}</p>}
 
@@ -166,112 +188,119 @@ export default function TareasPage() {
           }
         />
       ) : (
-        <div className={styles.ledger}>
-          <table className={styles.table}>
-            <colgroup>
-              <col />
-              <col style={{ width: '17%' }} />
-              <col style={{ width: '10%' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '11%' }} />
-              <col style={{ width: '22rem' }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Título</th>
-                <th>Asignada a</th>
-                <th>Prioridad</th>
-                <th>Vencimiento</th>
-                <th>Estado</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibles.map((tarea) => {
-                const abierta = tarea.estado === 'PENDIENTE' || tarea.estado === 'EN_PROGRESO';
-                const esPropia = tarea.asignadoAId === usuario?.id;
-                const puedeAvanzar = abierta && (esAdmin || esPropia);
-                const vencida =
-                  abierta &&
-                  !!tarea.fechaVencimiento &&
-                  tarea.fechaVencimiento.slice(0, 10) < hoyISO;
-                return (
-                  <tr key={tarea.id}>
-                    <td>
-                      <div>{tarea.titulo}</div>
-                      {tarea.descripcion && (
-                        <div className={styles.rowMetaSmall}>{tarea.descripcion}</div>
-                      )}
-                      {tarea.etiquetas.length > 0 && (
-                        <div className={`${styles.etiquetas} ${styles.tituloEtiquetas}`}>
-                          {tarea.etiquetas.map(({ etiqueta }) => (
-                            <EtiquetaChip key={etiqueta.id} etiqueta={etiqueta} />
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td>{tarea.asignadoA.nombreCompleto}</td>
-                    <td>
-                      <Badge variant={VARIANTE_PRIORIDAD[tarea.prioridad]}>
-                        {ETIQUETA_PRIORIDAD[tarea.prioridad]}
-                      </Badge>
-                    </td>
-                    <td className={vencida ? styles.overdue : undefined}>
-                      {formatDia(tarea.fechaVencimiento)}
-                    </td>
-                    <td>
-                      <Badge variant={VARIANTE_ESTADO[tarea.estado]}>
-                        {ETIQUETA_ESTADO[tarea.estado]}
-                      </Badge>
-                    </td>
-                    <td>
-                      <div className={styles.rowActions}>
-                        {puedeAvanzar && tarea.estado === 'PENDIENTE' && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => cambiarEstado(tarea.id, 'EN_PROGRESO')}
-                          >
-                            Iniciar
-                          </Button>
-                        )}
-                        {puedeAvanzar && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => cambiarEstado(tarea.id, 'COMPLETADA')}
-                          >
-                            Completar
-                          </Button>
-                        )}
-                        {(esAdmin || esPropia) && (
-                          <EtiquetarTareaMenu
-                            tarea={tarea}
-                            etiquetas={etiquetas}
-                            onCambio={recargar}
-                            onError={setErrorAccion}
-                          />
-                        )}
-                        {esAdmin && abierta && (
-                          <TareaDialog tarea={tarea} etiquetas={etiquetas} onGuardada={recargar} />
-                        )}
-                        {esAdmin && abierta && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => cambiarEstado(tarea.id, 'CANCELADA')}
-                          >
-                            Cancelar
-                          </Button>
-                        )}
+        <DataTable
+          // Columnas fijas ≈ 730px: el mínimo deja ~300px para el título; por debajo, scroll horizontal.
+          minWidth={1040}
+          aria-label="Tareas"
+        >
+          <colgroup>
+            <col />
+            <col style={{ width: '12rem' }} />
+            <col style={{ width: '6.5rem' }} />
+            <col style={{ width: '9rem' }} />
+            <col style={{ width: '8rem' }} />
+            <col style={{ width: '10rem' }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>Tarea</th>
+              <th>Asignada a</th>
+              <th>Prioridad</th>
+              <th>Vencimiento</th>
+              <th>Estado</th>
+              <th className={dataTable.columnaAcciones}>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibles.map((tarea) => {
+              const abierta = estaAbierta(tarea);
+              const esPropia = tarea.asignadoAId === usuario?.id;
+              const puedeAvanzar = abierta && (esAdmin || esPropia);
+              const vencida =
+                abierta && !!tarea.fechaVencimiento && tarea.fechaVencimiento.slice(0, 10) < hoyISO;
+              return (
+                <tr key={tarea.id} className={abierta ? undefined : dataTable.atenuada}>
+                  <td>
+                    <span className={styles.tareaTitulo}>{tarea.titulo}</span>
+                    {tarea.descripcion && <span className={dataTable.secundario}>{tarea.descripcion}</span>}
+                    {tarea.etiquetas.length > 0 && (
+                      <div className={`${styles.etiquetas} ${styles.tituloEtiquetas}`}>
+                        {tarea.etiquetas.map(({ etiqueta }) => (
+                          <EtiquetaChip key={etiqueta.id} etiqueta={etiqueta} />
+                        ))}
                       </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    )}
+                  </td>
+                  <td>
+                    <span className={styles.persona}>
+                      <Avatar name={tarea.asignadoA.nombreCompleto} size="sm" />
+                      {tarea.asignadoA.nombreCompleto}
+                    </span>
+                  </td>
+                  <td>
+                    <Badge variant={VARIANTE_PRIORIDAD[tarea.prioridad]}>
+                      {ETIQUETA_PRIORIDAD[tarea.prioridad]}
+                    </Badge>
+                  </td>
+                  <td>
+                    {tarea.fechaVencimiento ? (
+                      <>
+                        <span className={vencida ? styles.overdue : undefined}>
+                          {formatDia(tarea.fechaVencimiento)}
+                        </span>
+                        {vencida && <span className={styles.vencidaNota}>Vencida</span>}
+                      </>
+                    ) : (
+                      <span className={dataTable.vacio}>Sin fecha</span>
+                    )}
+                  </td>
+                  <td>
+                    <Badge variant={VARIANTE_ESTADO[tarea.estado]}>{ETIQUETA_ESTADO[tarea.estado]}</Badge>
+                  </td>
+                  <td>
+                    <DataTableActions>
+                      {puedeAvanzar && tarea.estado === 'PENDIENTE' && (
+                        <IconButton
+                          size="sm"
+                          label="Iniciar"
+                          onClick={() => cambiarEstado(tarea.id, 'EN_PROGRESO')}
+                        >
+                          <PlayIcon />
+                        </IconButton>
+                      )}
+                      {puedeAvanzar && (
+                        <IconButton
+                          size="sm"
+                          label="Completar"
+                          onClick={() => cambiarEstado(tarea.id, 'COMPLETADA')}
+                        >
+                          <CheckCircleIcon />
+                        </IconButton>
+                      )}
+                      {(esAdmin || esPropia) && (
+                        <EtiquetarTareaMenu
+                          tarea={tarea}
+                          etiquetas={etiquetas}
+                          onCambio={recargar}
+                          onError={setErrorAccion}
+                        />
+                      )}
+                      {esAdmin && abierta && (
+                        <TareaDialog tarea={tarea} etiquetas={etiquetas} onGuardada={recargar} />
+                      )}
+                      {esAdmin && abierta && (
+                        <CancelarTareaButton
+                          titulo={tarea.titulo}
+                          onConfirmar={() => cambiarEstado(tarea.id, 'CANCELADA')}
+                        />
+                      )}
+                    </DataTableActions>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </DataTable>
       )}
     </div>
   );

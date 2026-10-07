@@ -1,0 +1,73 @@
+.marco {
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.desplazable {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.tabla {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.86rem;
+}
+.tabla thead th {
+  text-align: left;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-dim);
+  white-space: nowrap;
+  padding: 0.7rem 1rem;
+  background: color-mix(in srgb, var(--bg-sunken) 45%, var(--bg-surface));
+  border-bottom: 1px solid var(--hairline);
+}
+.tabla tbody td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.tabla tbody tr:last-child td {
+  border-bottom: none;
+}
+.tabla tbody tr {
+  transition: background var(--dur-fast) var(--ease);
+}
+.tabla tbody tr:hover {
+  background: var(--bg-hover);
+}
+
+.numerico {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.secundario {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-faint);
+  margin-top: 0.15rem;
+}
+.atenuada td {
+  color: var(--text-dim);
+}
+.columnaAcciones {
+  text-align: right !important;
+}
+.acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.1rem;
+}
+.vacio {
+  color: var(--text-faint);
+}

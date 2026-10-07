@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { apiPut } from '@/shared/lib/api/client';
 import type { EtiquetaTarea, Tarea } from '@/shared/lib/api/types';
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  IconButton,
 } from '@/shared/ui';
+import { TagIcon } from '@/shared/lib/icons';
 import styles from '../productividad.module.css';
 
 /**
@@ -52,9 +53,9 @@ export function EtiquetarTareaMenu({
       onOpenChange={(abierto) => abierto && setSeleccion(tarea.etiquetas.map((e) => e.etiqueta.id))}
     >
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="ghost">
-          Etiquetas
-        </Button>
+        <IconButton size="sm" label="Etiquetas">
+          <TagIcon />
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuLabel>{guardando ? 'Guardando…' : 'Etiquetas de la Tarea'}</DropdownMenuLabel>
