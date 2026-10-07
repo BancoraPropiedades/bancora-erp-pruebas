@@ -189,12 +189,14 @@ Si en algún momento el sistema se siente "genérico", "lento" o "ruidoso", algo
 - Acciones relevantes visibles al interactuar con una fila, sin saturar el estado por defecto.
 - Paginación o carga progresiva clara, nunca listas interminables sin control.
 - Las columnas muestran lo que la tarea necesita, no todo lo que el registro tiene disponible.
+- **Implementación (2026-10-07):** todo listado usa `shared/ui/DataTable` — tarjeta con borde redondeado y sombra suave, encabezado con fondo sutil, celdas con aire, hover por fila, acciones con ícono (`IconButton size="sm"`, `tone="danger"` para lo destructivo) y scroll horizontal por debajo de un ancho mínimo. No se copian estilos de tabla en el CSS de cada módulo.
 
 ### Formularios
 - Agrupación lógica de campos relacionados, con jerarquía visual clara entre lo obligatorio y lo opcional.
 - Validación en el momento, con mensajes claros junto al campo correspondiente — nunca solo al intentar guardar.
 - El mínimo de campos obligatorios que garantice un registro útil; todo lo demás es progresivamente opcional.
 - Los formularios de edición se sienten iguales a los de creación, con los datos existentes ya presentes.
+- **Creación en línea (regla del sistema, 2026-10-07):** ningún formulario obliga a salir de él para crear una entidad relacionada. Todo campo que elige una relación (Contacto, Propiedad, …) es un `shared/ui/ComboboxConAlta`: búsqueda + opción final "+ Crear nuevo …" que abre un diálogo secundario encima del formulario principal (sin perder lo cargado) y, al guardar, cierra el diálogo y deja elegido lo recién creado. Cada entidad expone su selector (`features/contacto-selector/ContactoSelector`) y su formulario de alta reutilizable (`ContactoForm`), el mismo que usa su pantalla propia. La opción de alta solo se muestra si el usuario tiene permiso para crear esa entidad. Excepciones: Usuarios (alta solo por el administrador), Contratos (flujo propio) y valores de catálogo.
 
 ### Dashboards
 - Responden preguntas de negocio concretas, no son una colección de widgets porque "un dashboard debe tener widgets".
