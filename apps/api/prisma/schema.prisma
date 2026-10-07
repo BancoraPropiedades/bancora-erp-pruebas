@@ -90,8 +90,8 @@ model Usuario {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  tareasAsignadas Tarea[]        @relation("TareaAsignadoA")
-  eventosAgenda   EventoAgenda[] @relation("EventoAgendaAgenteAsignado")
+  tareasAsignadas        Tarea[]                 @relation("TareaAsignadoA")
+  eventosAgenda          EventoAgenda[]          @relation("EventoAgendaAgenteAsignado")
   googleCalendarConexion GoogleCalendarConexion?
   googleCalendarEventos  GoogleCalendarEvento[]
 
@@ -153,12 +153,12 @@ model CatalogoValor {
   movimientosPorMoneda             MovimientoFinanciero[]       @relation("MovimientoMoneda")
   movimientosPorCategoria          MovimientoFinanciero[]       @relation("MovimientoCategoria")
   movimientosPorCentroGasto        MovimientoFinanciero[]       @relation("MovimientoCentroGasto")
-  cobranzasPorMoneda                Cobranza[]                   @relation("CobranzaMoneda")
-  cobranzasPorConcepto              Cobranza[]                   @relation("CobranzaConcepto")
-  cobranzasPorMetodoPago            Cobranza[]                   @relation("CobranzaMetodoPago")
-  gastosPorCategoria                Gasto[]                      @relation("GastoCategoria")
-  gastosPorMoneda                   Gasto[]                      @relation("GastoMoneda")
-  eventosAgendaPorTipo              EventoAgenda[]               @relation("EventoAgendaTipo")
+  cobranzasPorMoneda               Cobranza[]                   @relation("CobranzaMoneda")
+  cobranzasPorConcepto             Cobranza[]                   @relation("CobranzaConcepto")
+  cobranzasPorMetodoPago           Cobranza[]                   @relation("CobranzaMetodoPago")
+  gastosPorCategoria               Gasto[]                      @relation("GastoCategoria")
+  gastosPorMoneda                  Gasto[]                      @relation("GastoMoneda")
+  eventosAgendaPorTipo             EventoAgenda[]               @relation("EventoAgendaTipo")
 
   @@unique([catalogoTipoId, codigo])
   @@map("catalogo_valores")
@@ -180,35 +180,35 @@ enum TipoPersona {
 /// vertical slice (docs/02_DATABASE_DESIGN.md v1.3 §31) — Contacto sigue
 /// siendo la única identidad, sin una segunda entidad de persona/cliente.
 model Contacto {
-  id              String        @id @default(uuid()) @db.Uuid
-  tipoPersona     TipoPersona   @map("tipo_persona")
-  tipoDocumentoId String        @map("tipo_documento_id") @db.Uuid
-  tipoDocumento   CatalogoValor @relation("ContactoTipoDocumento", fields: [tipoDocumentoId], references: [id])
-  numeroDocumento String        @map("numero_documento")
-  nombreCompleto  String        @map("nombre_completo")
-  email           String?
-  telefono        String?
-  direccionCalle  String?       @map("direccion_calle")
-  direccionAltura String?       @map("direccion_altura")
-  direccionBarrio String?       @map("direccion_barrio")
-  direccionZona   String?       @map("direccion_zona")
-  notas                String?
-  resumenIa            String?   @map("resumen_ia")
-  resumenIaGeneradoEn  DateTime? @map("resumen_ia_generado_en") @db.Timestamptz(6)
-  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String        @id @default(uuid()) @db.Uuid
+  tipoPersona         TipoPersona   @map("tipo_persona")
+  tipoDocumentoId     String        @map("tipo_documento_id") @db.Uuid
+  tipoDocumento       CatalogoValor @relation("ContactoTipoDocumento", fields: [tipoDocumentoId], references: [id])
+  numeroDocumento     String        @map("numero_documento")
+  nombreCompleto      String        @map("nombre_completo")
+  email               String?
+  telefono            String?
+  direccionCalle      String?       @map("direccion_calle")
+  direccionAltura     String?       @map("direccion_altura")
+  direccionBarrio     String?       @map("direccion_barrio")
+  direccionZona       String?       @map("direccion_zona")
+  notas               String?
+  resumenIa           String?       @map("resumen_ia")
+  resumenIaGeneradoEn DateTime?     @map("resumen_ia_generado_en") @db.Timestamptz(6)
+  deletedAt           DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  leads           Lead[]
-  consultas       Consulta[]
-  conversaciones  Conversacion[]
-  asignacionesRol AsignacionRol[]
-  titularidades   Titularidad[]
-  contratoPartes  ContratoParte[]
-  carteras                Cartera[]
-  movimientosFinancieros  MovimientoFinanciero[]
-  tareas                  Tarea[]
-  eventosAgenda           EventoAgenda[]
+  leads                  Lead[]
+  consultas              Consulta[]
+  conversaciones         Conversacion[]
+  asignacionesRol        AsignacionRol[]
+  titularidades          Titularidad[]
+  contratoPartes         ContratoParte[]
+  carteras               Cartera[]
+  movimientosFinancieros MovimientoFinanciero[]
+  tareas                 Tarea[]
+  eventosAgenda          EventoAgenda[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -411,54 +411,54 @@ enum EstadoPropiedad {
 /// v1.2 con composición física). Implementación mínima: sin
 /// Titularidad/Reserva/Contrato/historial de estado todavía.
 model Propiedad {
-  id              String        @id @default(uuid()) @db.Uuid
-  tipoPropiedadId String        @map("tipo_propiedad_id") @db.Uuid
-  tipoPropiedad   CatalogoValor @relation("PropiedadTipo", fields: [tipoPropiedadId], references: [id])
-  direccionCalle  String        @map("direccion_calle")
-  direccionAltura String        @map("direccion_altura")
-  direccionBarrio String?       @map("direccion_barrio")
-  direccionZona   String?       @map("direccion_zona")
-  m2Cubiertos     Decimal?      @map("m2_cubiertos") @db.Decimal(8, 2)
-  m2Totales       Decimal?      @map("m2_totales") @db.Decimal(8, 2)
-  dormitorios     Int?
-  banos           Int?
-  ambientes       Int?
-  cocheras        Int?
-  descripcion     String?
+  id                  String          @id @default(uuid()) @db.Uuid
+  tipoPropiedadId     String          @map("tipo_propiedad_id") @db.Uuid
+  tipoPropiedad       CatalogoValor   @relation("PropiedadTipo", fields: [tipoPropiedadId], references: [id])
+  direccionCalle      String          @map("direccion_calle")
+  direccionAltura     String          @map("direccion_altura")
+  direccionBarrio     String?         @map("direccion_barrio")
+  direccionZona       String?         @map("direccion_zona")
+  m2Cubiertos         Decimal?        @map("m2_cubiertos") @db.Decimal(8, 2)
+  m2Totales           Decimal?        @map("m2_totales") @db.Decimal(8, 2)
+  dormitorios         Int?
+  banos               Int?
+  ambientes           Int?
+  cocheras            Int?
+  descripcion         String?
   /// Datos operativos (2026-09-30, requerimientos del cliente): todos
   /// opcionales — un terreno no tiene unidad, expensas ni llaves. Unidad =
   /// piso/departamento ("3° B"), aparte de calle/altura.
-  direccionUnidad     String?        @map("direccion_unidad")
-  expensasMonto       Decimal?       @map("expensas_monto") @db.Decimal(14, 2)
-  expensasMonedaId    String?        @map("expensas_moneda_id") @db.Uuid
-  expensasMoneda      CatalogoValor? @relation("PropiedadExpensasMoneda", fields: [expensasMonedaId], references: [id])
+  direccionUnidad     String?         @map("direccion_unidad")
+  expensasMonto       Decimal?        @map("expensas_monto") @db.Decimal(14, 2)
+  expensasMonedaId    String?         @map("expensas_moneda_id") @db.Uuid
+  expensasMoneda      CatalogoValor?  @relation("PropiedadExpensasMoneda", fields: [expensasMonedaId], references: [id])
   /// Servicios con los que cuenta (agua, gas, luz, internet...) — texto libre.
   servicios           String?
   /// Dónde están las llaves y cómo entrar — información operativa interna.
-  ubicacionLlaves     String?        @map("ubicacion_llaves")
-  instruccionesAcceso String?        @map("instrucciones_acceso")
+  ubicacionLlaves     String?         @map("ubicacion_llaves")
+  instruccionesAcceso String?         @map("instrucciones_acceso")
   /// Notas internas del equipo (distintas de `descripcion`, que es el texto comercial).
-  notasInternas       String?        @map("notas_internas")
+  notasInternas       String?         @map("notas_internas")
   /// Identificador en un sistema externo (ej. "glassprop:3954" — el feed web).
   /// Único: evita duplicar al importar de nuevo.
-  referenciaExterna   String?        @unique @map("referencia_externa")
+  referenciaExterna   String?         @unique @map("referencia_externa")
   /// Coordenadas para el mapa (pueden ser aproximadas si la dirección no se publica).
-  latitud             Decimal?       @db.Decimal(9, 6)
-  longitud            Decimal?       @db.Decimal(9, 6)
+  latitud             Decimal?        @db.Decimal(9, 6)
+  longitud            Decimal?        @db.Decimal(9, 6)
   estado              EstadoPropiedad @default(DISPONIBLE)
-  estadoActualizadoEn DateTime?      @map("estado_actualizado_en") @db.Timestamptz(6)
-  deletedAt       DateTime?     @map("deleted_at") @db.Timestamptz(6)
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  estadoActualizadoEn DateTime?       @map("estado_actualizado_en") @db.Timestamptz(6)
+  deletedAt           DateTime?       @map("deleted_at") @db.Timestamptz(6)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  ofertas       Oferta[]
-  imagenes      PropiedadImagen[]
-  titularidades Titularidad[]
-  contratos     Contrato[]
+  ofertas                Oferta[]
+  imagenes               PropiedadImagen[]
+  titularidades          Titularidad[]
+  contratos              Contrato[]
   movimientosFinancieros MovimientoFinanciero[]
-  gastos Gasto[]
-  tareas Tarea[]
-  eventosAgenda EventoAgenda[]
+  gastos                 Gasto[]
+  tareas                 Tarea[]
+  eventosAgenda          EventoAgenda[]
 
   @@index([direccionBarrio, direccionZona])
   @@index([estado])
@@ -610,14 +610,14 @@ model Contrato {
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedBy          String?        @map("updated_by") @db.Uuid
 
-  partes   ContratoParte[]
-  eventos  ContratoEvento[]
-  alquiler Alquiler?
+  partes                 ContratoParte[]
+  eventos                ContratoEvento[]
+  alquiler               Alquiler?
   movimientosFinancieros MovimientoFinanciero[]
-  cobranzas Cobranza[]
-  gastos Gasto[]
-  tareas Tarea[]
-  eventosAgenda EventoAgenda[]
+  cobranzas              Cobranza[]
+  gastos                 Gasto[]
+  tareas                 Tarea[]
+  eventosAgenda          EventoAgenda[]
 
   @@index([propiedadId])
   @@index([tipoContrato, fechaInicio, fechaFin])
@@ -674,9 +674,9 @@ model Alquiler {
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedBy  String?  @map("updated_by") @db.Uuid
 
-  condicionesEconomicas AlquilerCondicionEconomica[]
+  condicionesEconomicas  AlquilerCondicionEconomica[]
   movimientosFinancieros MovimientoFinanciero[]
-  cobranzas Cobranza[]
+  cobranzas              Cobranza[]
 
   @@map("alquileres")
 }
@@ -847,31 +847,31 @@ model MovimientoFinanciero {
 /// agrega por migración aditiva cuando exista esa tabla (mismo criterio ya
 /// usado en Slice 1 para las columnas que Slice 1 no incluyó).
 model Cobranza {
-  id         String    @id @default(uuid()) @db.Uuid
+  id               String        @id @default(uuid()) @db.Uuid
   /// XOR con contratoId — CHECK en migración (invariante 4 del Domain Model).
-  alquilerId String?   @map("alquiler_id") @db.Uuid
-  alquiler   Alquiler? @relation(fields: [alquilerId], references: [id])
-  contratoId String?   @map("contrato_id") @db.Uuid
-  contrato   Contrato? @relation(fields: [contratoId], references: [id])
-  importe    Decimal   @db.Decimal(14, 2)
-  monedaId   String    @map("moneda_id") @db.Uuid
-  moneda     CatalogoValor @relation("CobranzaMoneda", fields: [monedaId], references: [id])
-  fechaCobro DateTime  @map("fecha_cobro") @db.Date
+  alquilerId       String?       @map("alquiler_id") @db.Uuid
+  alquiler         Alquiler?     @relation(fields: [alquilerId], references: [id])
+  contratoId       String?       @map("contrato_id") @db.Uuid
+  contrato         Contrato?     @relation(fields: [contratoId], references: [id])
+  importe          Decimal       @db.Decimal(14, 2)
+  monedaId         String        @map("moneda_id") @db.Uuid
+  moneda           CatalogoValor @relation("CobranzaMoneda", fields: [monedaId], references: [id])
+  fechaCobro       DateTime      @map("fecha_cobro") @db.Date
   /// Mes al que corresponde económicamente el cobro — distinto de `fechaCobro` (cierre v1.4 de docs/02_DATABASE_DESIGN.md, sección H de docs/01_6_FINANCIERO_DOMAIN_VALIDATION.md).
-  periodoDevengado DateTime @map("periodo_devengado") @db.Date
-  conceptoId String    @map("concepto_id") @db.Uuid
-  concepto   CatalogoValor @relation("CobranzaConcepto", fields: [conceptoId], references: [id])
-  metodoPagoId String  @map("metodo_pago_id") @db.Uuid
-  metodoPago CatalogoValor @relation("CobranzaMetodoPago", fields: [metodoPagoId], references: [id])
+  periodoDevengado DateTime      @map("periodo_devengado") @db.Date
+  conceptoId       String        @map("concepto_id") @db.Uuid
+  concepto         CatalogoValor @relation("CobranzaConcepto", fields: [conceptoId], references: [id])
+  metodoPagoId     String        @map("metodo_pago_id") @db.Uuid
+  metodoPago       CatalogoValor @relation("CobranzaMetodoPago", fields: [metodoPagoId], references: [id])
   /// Solo si esta fila corrige a otra — nunca se actualiza tras crearse.
-  ajustaCobranzaId String? @map("ajusta_cobranza_id") @db.Uuid
-  ajustaCobranza   Cobranza? @relation("CobranzaCorrige", fields: [ajustaCobranzaId], references: [id])
-  correcciones     Cobranza[] @relation("CobranzaCorrige")
+  ajustaCobranzaId String?       @map("ajusta_cobranza_id") @db.Uuid
+  ajustaCobranza   Cobranza?     @relation("CobranzaCorrige", fields: [ajustaCobranzaId], references: [id])
+  correcciones     Cobranza[]    @relation("CobranzaCorrige")
   /// Idempotencia — mismo mecanismo que MovimientoFinanciero (spec técnica Slice 1, sección H).
-  idempotencyKey String? @unique @map("idempotency_key")
-  responsableId  String  @map("responsable_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy      String?  @map("created_by") @db.Uuid
+  idempotencyKey   String?       @unique @map("idempotency_key")
+  responsableId    String        @map("responsable_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?       @map("created_by") @db.Uuid
 
   movimientos MovimientoFinanciero[]
 
@@ -901,29 +901,29 @@ enum PagadorGasto {
 /// creación — sin `updatedAt`/`updatedBy`, sin `estado` persistido (Patrón
 /// H, mismo criterio que MovimientoFinanciero/Cobranza).
 model Gasto {
-  id          String    @id @default(uuid()) @db.Uuid
-  propiedadId String    @map("propiedad_id") @db.Uuid
-  propiedad   Propiedad @relation(fields: [propiedadId], references: [id])
-  contratoId  String?   @map("contrato_id") @db.Uuid
-  contrato    Contrato? @relation(fields: [contratoId], references: [id])
+  id                               String         @id @default(uuid()) @db.Uuid
+  propiedadId                      String         @map("propiedad_id") @db.Uuid
+  propiedad                        Propiedad      @relation(fields: [propiedadId], references: [id])
+  contratoId                       String?        @map("contrato_id") @db.Uuid
+  contrato                         Contrato?      @relation(fields: [contratoId], references: [id])
   /// Fecha del gasto, no necesariamente la del pago.
-  fecha       DateTime  @db.Date
-  categoriaId String?   @map("categoria_id") @db.Uuid
-  categoria   CatalogoValor? @relation("GastoCategoria", fields: [categoriaId], references: [id])
-  importe     Decimal   @db.Decimal(14, 2)
-  monedaId    String    @map("moneda_id") @db.Uuid
-  moneda      CatalogoValor @relation("GastoMoneda", fields: [monedaId], references: [id])
+  fecha                            DateTime       @db.Date
+  categoriaId                      String?        @map("categoria_id") @db.Uuid
+  categoria                        CatalogoValor? @relation("GastoCategoria", fields: [categoriaId], references: [id])
+  importe                          Decimal        @db.Decimal(14, 2)
+  monedaId                         String         @map("moneda_id") @db.Uuid
+  moneda                           CatalogoValor  @relation("GastoMoneda", fields: [monedaId], references: [id])
   /// 0-100; en este slice acotado a {0,100} por CHECK adicional (docs/02_DATABASE_DESIGN.md §7) — reparto compartido diseñado pero no habilitado todavía.
-  porcentajeResponsablePropietario Decimal @map("porcentaje_responsable_propietario") @db.Decimal(5, 2)
-  pagador     PagadorGasto
+  porcentajeResponsablePropietario Decimal        @map("porcentaje_responsable_propietario") @db.Decimal(5, 2)
+  pagador                          PagadorGasto
   /// Solo si esta fila corrige a otra — nunca se actualiza tras crearse.
-  ajustaGastoId String? @map("ajusta_gasto_id") @db.Uuid
-  ajustaGasto   Gasto?  @relation("GastoCorrige", fields: [ajustaGastoId], references: [id])
-  correcciones  Gasto[] @relation("GastoCorrige")
-  idempotencyKey String? @unique @map("idempotency_key")
-  responsableId String   @map("responsable_id") @db.Uuid
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy     String?  @map("created_by") @db.Uuid
+  ajustaGastoId                    String?        @map("ajusta_gasto_id") @db.Uuid
+  ajustaGasto                      Gasto?         @relation("GastoCorrige", fields: [ajustaGastoId], references: [id])
+  correcciones                     Gasto[]        @relation("GastoCorrige")
+  idempotencyKey                   String?        @unique @map("idempotency_key")
+  responsableId                    String         @map("responsable_id") @db.Uuid
+  createdAt                        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy                        String?        @map("created_by") @db.Uuid
 
   movimientos MovimientoFinanciero[]
 
@@ -1107,25 +1107,26 @@ enum PrioridadTarea {
 /// pedido directo del cliente). Distinta de Evento de Agenda: no tiene una
 /// fecha/hora concreta de actividad, solo un vencimiento opcional.
 model Tarea {
-  id                String         @id @default(uuid()) @db.Uuid
-  titulo            String
-  descripcion       String?
-  estado            EstadoTarea    @default(PENDIENTE)
-  prioridad         PrioridadTarea @default(MEDIA)
-  asignadoAId       String         @map("asignado_a_id") @db.Uuid
-  asignadoA         Usuario        @relation("TareaAsignadoA", fields: [asignadoAId], references: [id])
-  fechaVencimiento  DateTime?      @map("fecha_vencimiento") @db.Date
-  completadaAt      DateTime?      @map("completada_at") @db.Timestamptz(6)
-  contactoId        String?        @map("contacto_id") @db.Uuid
-  contacto          Contacto?      @relation(fields: [contactoId], references: [id])
-  propiedadId       String?        @map("propiedad_id") @db.Uuid
-  propiedad         Propiedad?     @relation(fields: [propiedadId], references: [id])
-  contratoId        String?        @map("contrato_id") @db.Uuid
-  contrato          Contrato?      @relation(fields: [contratoId], references: [id])
-  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy         String?        @map("created_by") @db.Uuid
-  updatedAt         DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
-  updatedBy         String?        @map("updated_by") @db.Uuid
+  id               String          @id @default(uuid()) @db.Uuid
+  titulo           String
+  descripcion      String?
+  estado           EstadoTarea     @default(PENDIENTE)
+  prioridad        PrioridadTarea  @default(MEDIA)
+  asignadoAId      String          @map("asignado_a_id") @db.Uuid
+  asignadoA        Usuario         @relation("TareaAsignadoA", fields: [asignadoAId], references: [id])
+  fechaVencimiento DateTime?       @map("fecha_vencimiento") @db.Date
+  completadaAt     DateTime?       @map("completada_at") @db.Timestamptz(6)
+  contactoId       String?         @map("contacto_id") @db.Uuid
+  contacto         Contacto?       @relation(fields: [contactoId], references: [id])
+  propiedadId      String?         @map("propiedad_id") @db.Uuid
+  propiedad        Propiedad?      @relation(fields: [propiedadId], references: [id])
+  contratoId       String?         @map("contrato_id") @db.Uuid
+  contrato         Contrato?       @relation(fields: [contratoId], references: [id])
+  etiquetas        TareaEtiqueta[]
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?         @map("created_by") @db.Uuid
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy        String?         @map("updated_by") @db.Uuid
 
   @@index([asignadoAId, estado])
   @@index([fechaVencimiento])
@@ -1133,6 +1134,39 @@ model Tarea {
   @@index([propiedadId])
   @@index([contratoId])
   @@map("tareas")
+}
+
+/// Etiqueta de Tarea (2026-10-07, pedido del usuario): catálogo compartido
+/// por todo el equipo, cada una con su color y su significado. Solo el
+/// administrador lo gestiona; cualquier usuario etiqueta sus propias Tareas.
+/// No se borra: `archivadaAt` la saca de los selectores y de las Tareas.
+model EtiquetaTarea {
+  id          String          @id @default(uuid()) @db.Uuid
+  nombre      String          @unique
+  /// Hex `#RRGGBB`.
+  color       String
+  descripcion String?
+  archivadaAt DateTime?       @map("archivada_at") @db.Timestamptz(6)
+  tareas      TareaEtiqueta[]
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy   String?         @map("created_by") @db.Uuid
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy   String?         @map("updated_by") @db.Uuid
+
+  @@map("etiquetas_tarea")
+}
+
+model TareaEtiqueta {
+  tareaId    String        @map("tarea_id") @db.Uuid
+  tarea      Tarea         @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  etiquetaId String        @map("etiqueta_id") @db.Uuid
+  etiqueta   EtiquetaTarea @relation(fields: [etiquetaId], references: [id])
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy  String?       @map("created_by") @db.Uuid
+
+  @@id([tareaId, etiquetaId])
+  @@index([etiquetaId])
+  @@map("tarea_etiquetas")
 }
 
 // =========================================================================
@@ -1149,16 +1183,16 @@ model Tarea {
 /// access token nunca se persiste, se pide uno nuevo en cada sincronización
 /// para no tener que trackear su expiración por separado.
 model GoogleCalendarConexion {
-  id                  String   @id @default(uuid()) @db.Uuid
-  usuarioId           String   @unique @map("usuario_id") @db.Uuid
-  usuario             Usuario  @relation(fields: [usuarioId], references: [id])
-  googleEmail         String   @map("google_email")
-  refreshTokenCifrado String   @map("refresh_token_cifrado")
-  scope               String
+  id                   String    @id @default(uuid()) @db.Uuid
+  usuarioId            String    @unique @map("usuario_id") @db.Uuid
+  usuario              Usuario   @relation(fields: [usuarioId], references: [id])
+  googleEmail          String    @map("google_email")
+  refreshTokenCifrado  String    @map("refresh_token_cifrado")
+  scope                String
   /// Última lectura de cambios Google → Bancora (`updatedMin` de la próxima). `null` = todavía no se importó nada.
   ultimaSincronizacion DateTime? @map("ultima_sincronizacion") @db.Timestamptz(6)
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("google_calendar_conexiones")
 }
@@ -1178,16 +1212,16 @@ enum OrigenGoogleCalendarEvento {
 /// 2026-09-22 también mapea eventos creados en Google e importados como
 /// EventoAgenda (`importadoDeGoogle`).
 model GoogleCalendarEvento {
-  id            String                     @id @default(uuid()) @db.Uuid
-  usuarioId     String                     @map("usuario_id") @db.Uuid
-  usuario       Usuario                    @relation(fields: [usuarioId], references: [id])
-  googleEventId String                     @map("google_event_id")
-  origenTipo    OrigenGoogleCalendarEvento @map("origen_tipo")
-  origenId      String                     @map("origen_id") @db.Uuid
+  id                String                     @id @default(uuid()) @db.Uuid
+  usuarioId         String                     @map("usuario_id") @db.Uuid
+  usuario           Usuario                    @relation(fields: [usuarioId], references: [id])
+  googleEventId     String                     @map("google_event_id")
+  origenTipo        OrigenGoogleCalendarEvento @map("origen_tipo")
+  origenId          String                     @map("origen_id") @db.Uuid
   /// `true` si el evento nació en Google Calendar y se importó a Bancora (sincronización en doble sentido, 2026-09-22).
-  importadoDeGoogle Boolean                @default(false) @map("importado_de_google")
-  createdAt     DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  importadoDeGoogle Boolean                    @default(false) @map("importado_de_google")
+  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@unique([origenTipo, origenId])
   @@index([usuarioId])

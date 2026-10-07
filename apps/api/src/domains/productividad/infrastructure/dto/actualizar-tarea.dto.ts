@@ -1,5 +1,5 @@
 import { PrioridadTarea } from '@prisma/client';
-import { IsEnum, IsISO8601, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsEnum, IsISO8601, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
 
 /** No incluye `estado` — eso pasa por `PATCH :id/estado` (transición validada aparte). */
 export class ActualizarTareaDto {
@@ -36,4 +36,12 @@ export class ActualizarTareaDto {
   @IsOptional()
   @IsUUID()
   contratoId?: string;
+
+  /** Etiquetas del catálogo compartido (ver `etiquetas-tarea`). */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  etiquetaIds?: string[];
 }

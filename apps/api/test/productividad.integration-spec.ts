@@ -51,6 +51,7 @@ describe('Productividad — Tareas y Agenda (integración HTTP real)', () => {
 
   afterAll(async () => {
     await prisma.tarea.deleteMany({ where: { titulo: { startsWith: RUN } } });
+    await prisma.etiquetaTarea.deleteMany({ where: { nombre: { startsWith: RUN } } });
     await prisma.eventoAgenda.deleteMany({ where: { titulo: { startsWith: RUN } } });
     await prisma.$disconnect();
     await app.close();
@@ -175,6 +176,68 @@ describe('Productividad — Tareas y Agenda (integración HTTP real)', () => {
       expect((await admin.get('/api/tareas/11111111-1111-4111-8111-111111111111')).status).toBe(
         404,
       );
+    });
+  });
+
+  describe('Tareas — etiquetas', () => {
+    async function nuevaEtiqueta(nombre: string, color = '#2E7D32') {
+      const res = await admin.post('/api/etiquetas-tarea').send({ nombre: `${RUN} ${nombre}`, color, descripcion: 'Prueba' });
+      expect(res.status).toBe(201);
+      return res.body as { id: string; nombre: string; color: string };
+    }
+
+    it('solo el administrador gestiona el catálogo; todos lo leen', async () => {
+      expect((await agente.post('/api/etiquetas-tarea').send({ nombre: `${RUN} x`, color: '#000000' })).status).toBe(403);
+      const etiqueta = await nuevaEtiqueta('Urgente', '#C62828');
+      expect(etiqueta.color).toBe('#c62828');
+      expect((await agente.patch(`/api/etiquetas-tarea/${etiqueta.id}`).send({ color: '#000000' })).status).toBe(403);
+      expect((await agente.delete(`/api/etiquetas-tarea/${etiqueta.id}`)).status).toBe(403);
+      const lista = await agente.get('/api/etiquetas-tarea');
+      expect(lista.status).toBe(200);
+      expect(lista.body.some((e: { id: string }) => e.id === etiqueta.id)).toBe(true);
+    });
+
+    it('valida color y nombres repetidos (sin distinguir mayúsculas)', async () => {
+      expect((await admin.post('/api/etiquetas-tarea').send({ nombre: `${RUN} mal`, color: 'rojo' })).status).toBe(400);
+      await nuevaEtiqueta('Repetida');
+      const repetida = await admin.post('/api/etiquetas-tarea').send({ nombre: `${RUN} REPETIDA`, color: '#000000' });
+      expect(repetida.status).toBe(409);
+    });
+
+    it('el agente etiqueta sus Tareas pero no las ajenas; se filtra por etiqueta', async () => {
+      const alquileres = await nuevaEtiqueta('Alquileres', '#1565C0');
+      const ventas = await nuevaEtiqueta('Ventas', '#6A1B9A');
+      const propia = await nuevaTarea(agenteId);
+      const ajena = await nuevaTarea(otroAgenteId, { etiquetaIds: [ventas.id] });
+
+      const etiquetar = await agente.put(`/api/tareas/${propia.id}/etiquetas`).send({ etiquetaIds: [alquileres.id, ventas.id] });
+      expect(etiquetar.status).toBe(200);
+      expect(etiquetar.body.etiquetas.map((e: { etiqueta: { nombre: string } }) => e.etiqueta.nombre)).toEqual([alquileres.nombre, ventas.nombre]);
+      expect((await agente.put(`/api/tareas/${ajena.id}/etiquetas`).send({ etiquetaIds: [] })).status).toBe(403);
+
+      const filtradas = await agente.get(`/api/tareas?etiquetaIds=${alquileres.id}`);
+      const ids = filtradas.body.map((t: { id: string }) => t.id);
+      expect(ids).toContain(propia.id);
+      expect(ids).not.toContain(ajena.id);
+      expect((await agente.get('/api/tareas?etiquetaIds=no-es-uuid')).status).toBe(400);
+    });
+
+    it('archivar una etiqueta la oculta de las Tareas y recrearla la restaura', async () => {
+      const temporal = await nuevaEtiqueta('Temporal');
+      const tarea = await nuevaTarea(agenteId, { etiquetaIds: [temporal.id] });
+      expect((await admin.delete(`/api/etiquetas-tarea/${temporal.id}`)).status).toBe(200);
+
+      const sinEtiqueta = await admin.get(`/api/tareas/${tarea.id}`);
+      expect(sinEtiqueta.body.etiquetas).toEqual([]);
+      expect((await admin.put(`/api/tareas/${tarea.id}/etiquetas`).send({ etiquetaIds: [temporal.id] })).status).toBe(400);
+      const catalogo = await admin.get('/api/etiquetas-tarea');
+      expect(catalogo.body.some((e: { id: string }) => e.id === temporal.id)).toBe(false);
+
+      const restaurada = await admin.post('/api/etiquetas-tarea').send({ nombre: temporal.nombre, color: '#FF8F00' });
+      expect(restaurada.status).toBe(201);
+      expect(restaurada.body.id).toBe(temporal.id);
+      const deVuelta = await admin.get(`/api/tareas/${tarea.id}`);
+      expect(deVuelta.body.etiquetas.map((e: { etiqueta: { id: string } }) => e.etiqueta.id)).toEqual([temporal.id]);
     });
   });
 

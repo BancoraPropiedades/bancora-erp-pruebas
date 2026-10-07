@@ -5,12 +5,14 @@ import { GoogleCalendarModule } from '@infrastructure/google-calendar/google-cal
 import { PptxModule } from '@infrastructure/pptx/pptx.module';
 import { StorageModule } from '@infrastructure/storage/storage.module';
 import { PlataformaModule } from '@domains/plataforma/plataforma.module';
+import { EtiquetasTareaService } from './application/etiquetas-tarea.service';
 import { EventosAgendaService } from './application/eventos-agenda.service';
 import { GoogleCalendarImportService } from './application/google-calendar-import.service';
 import { GoogleCalendarSyncService } from './application/google-calendar-sync.service';
 import { PlantillasPresentacionService } from './application/plantillas-presentacion.service';
 import { PresentacionesService } from './application/presentaciones.service';
 import { TareasService } from './application/tareas.service';
+import { EtiquetasTareaController } from './infrastructure/etiquetas-tarea.controller';
 import { EventosAgendaController } from './infrastructure/eventos-agenda.controller';
 import { PlantillasPresentacionController } from './infrastructure/plantillas-presentacion.controller';
 import { PresentacionesController } from './infrastructure/presentaciones.controller';
@@ -30,8 +32,8 @@ import { TareasController } from './infrastructure/tareas.controller';
  */
 @Module({
   imports: [PlataformaModule, AuditModule, AnthropicModule, GoogleCalendarModule, PptxModule, StorageModule],
-  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService, GoogleCalendarSyncService, GoogleCalendarImportService],
-  controllers: [PlantillasPresentacionController, PresentacionesController, TareasController, EventosAgendaController],
+  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EtiquetasTareaService, EventosAgendaService, GoogleCalendarSyncService, GoogleCalendarImportService],
+  controllers: [PlantillasPresentacionController, PresentacionesController, TareasController, EtiquetasTareaController, EventosAgendaController],
   exports: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService],
 })
 export class ProductividadModule {}
