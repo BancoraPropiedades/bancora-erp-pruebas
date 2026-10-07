@@ -1,0 +1,189 @@
+name: Backup
+
+# Backup automático de producción (2026-10-05). Supabase Free no hace
+# backups, así que este workflow:
+#   - todos los días: dump de la base (esquema public), verificado
+#     restaurándolo en un Postgres vacío;
+#   - los domingos (o a mano): copia de todo el bucket de fotos y archivos.
+# Todo sale cifrado con GPG (frase en el secret BACKUP_PASSPHRASE) y se
+# guarda como archivos del release "backups" de este repo privado, que no
+# consume la cuota de almacenamiento de Actions. Se conservan los últimos
+# 30 dumps y las últimas 4 copias de archivos.
+# Secrets necesarios y cómo restaurar: docs/DEPLOYMENT.md §9.
+on:
+  schedule:
+    - cron: '0 6 * * *' # 03:00 en Argentina
+  workflow_dispatch:
+    inputs:
+      fotos:
+        description: 'Incluir fotos y archivos del bucket'
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - 'scripts/backup/**'
+      - '.github/workflows/backup.yml'
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+env:
+  RELEASE: backups
+  CONSERVAR_DB: 30
+  CONSERVAR_ARCHIVOS: 4
+
+jobs:
+  # En los PR: corre el script completo contra datos de prueba (Postgres con
+  # migraciones + seed, un S3 de prueba con dos archivos) y comprueba que lo cifrado se
+  # pueda descifrar. No usa secrets ni toca producción.
+  prueba:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      AWS_ACCESS_KEY_ID: prueba
+      AWS_SECRET_ACCESS_KEY: prueba
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Base de prueba (migraciones + seed)
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm db:generate
+          pnpm --filter @bancora/api exec prisma migrate deploy
+          pnpm db:seed
+          docker run --rm --network host postgres:17-alpine psql "$DATABASE_URL" -c 'CREATE DATABASE verificacion'
+
+      # moto: servidor S3 de prueba (la imagen minio/minio ya no está en Docker Hub).
+      - name: Bucket de prueba (moto)
+        run: |
+          docker run -d --name moto -p 9000:5000 motoserver/moto
+          timeout 60 bash -c 'until curl -s -o /dev/null http://localhost:9000/; do sleep 1; done'
+          export AWS_DEFAULT_REGION=us-east-1
+          aws --endpoint-url http://localhost:9000 s3 mb s3://prueba
+          head -c 2048 /dev/urandom > foto.webp
+          aws --endpoint-url http://localhost:9000 s3 cp foto.webp s3://prueba/propiedades/x/imagenes/a.webp
+          aws --endpoint-url http://localhost:9000 s3 cp foto.webp s3://prueba/documentos/b.pdf
+
+      - name: Correr el backup
+        env:
+          ORIGEN_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          VERIFICACION_DATABASE_URL: postgresql://ci:ci@localhost:5432/verificacion
+          BACKUP_PASSPHRASE: frase-de-prueba
+          SALIDA: salida
+          ETIQUETA: prueba
+          INCLUIR_FOTOS: 'true'
+          S3_ENDPOINT: http://localhost:9000
+          S3_BUCKET: prueba
+          S3_REGION: us-east-1
+        run: bash scripts/backup/respaldar.sh
+
+      - name: Descifrar y comprobar
+        run: |
+          cd salida
+          sha256sum -c db-prueba.dump.gpg.sha256 archivos-prueba.tar.gpg.sha256
+          gpg --batch --pinentry-mode loopback --passphrase frase-de-prueba -d db-prueba.dump.gpg > db.dump
+          gpg --batch --pinentry-mode loopback --passphrase frase-de-prueba -d archivos-prueba.tar.gpg > archivos.tar
+          docker run --rm -v "$PWD:/x" postgres:17-alpine pg_restore --list /x/db.dump | grep -q 'TABLE public propiedades'
+          tar -tf archivos.tar | grep -q 'propiedades/x/imagenes/a.webp'
+          cat resumen-prueba.txt
+
+  respaldo:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: verificacion
+          POSTGRES_PASSWORD: verificacion
+          POSTGRES_DB: verificacion
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U verificacion"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ¿Incluye fotos?
+        id: modo
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "fotos=${{ inputs.fotos }}" >> "$GITHUB_OUTPUT"
+          elif [ "$(date -u +%u)" = "7" ]; then
+            echo "fotos=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fotos=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "etiqueta=$(date -u +%Y-%m-%d-%H%M)" >> "$GITHUB_OUTPUT"
+
+      - name: Correr el backup
+        env:
+          ORIGEN_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          VERIFICACION_DATABASE_URL: postgresql://verificacion:verificacion@localhost:5432/verificacion
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          SALIDA: salida
+          ETIQUETA: ${{ steps.modo.outputs.etiqueta }}
+          INCLUIR_FOTOS: ${{ steps.modo.outputs.fotos }}
+          S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          S3_BUCKET: bancora-archivos
+          S3_REGION: sa-east-1
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+        run: bash scripts/backup/respaldar.sh
+
+      - name: Guardar en el release "backups"
+        run: |
+          if ! gh release view "$RELEASE" >/dev/null 2>&1; then
+            gh release create "$RELEASE" --prerelease --target "$GITHUB_SHA" \
+              --title "Backups automáticos" \
+              --notes "Generados por .github/workflows/backup.yml. Cifrados con GPG; cómo restaurar: docs/DEPLOYMENT.md §9. No borrar a mano."
+          fi
+          gh release upload "$RELEASE" salida/* --clobber
+
+      - name: Borrar backups viejos
+        run: |
+          assets="$(gh release view "$RELEASE" --json assets -q '.assets[].name')"
+          podar() { # prefijo, cantidad a conservar
+            echo "$assets" | sed -n "s/^$1-\(.*\)\.\(dump\|tar\)\.gpg$/\1/p" | sort -r | tail -n +$(($2 + 1)) |
+              while read -r etiqueta; do
+                echo "$assets" | grep -E "^($1|resumen)-$etiqueta(\.|$)" | while read -r nombre; do
+                  [ "$1" = archivos ] && [[ "$nombre" == resumen-* ]] && continue
+                  echo "borrando $nombre"
+                  gh release delete-asset "$RELEASE" "$nombre" --yes
+                done
+              done
+          }
+          podar db "$CONSERVAR_DB"
+          podar archivos "$CONSERVAR_ARCHIVOS"
