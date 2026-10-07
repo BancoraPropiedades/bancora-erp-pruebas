@@ -5,7 +5,7 @@ import { FileTextIcon } from '@/shared/lib/icons';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Gasto, PagadorGasto } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
-import { Badge, EmptyState } from '@/shared/ui';
+import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
 import { NuevoGastoButton } from './NuevoGastoButton';
 import styles from '../financiero.module.css';
 
@@ -44,7 +44,7 @@ export default function GastosPage() {
       {gastos.length === 0 ? (
         <EmptyState icon={FileTextIcon} title="Todavía no hay Gastos" description="Registrá el primero desde una Propiedad." />
       ) : (
-        <table className={styles.table}>
+        <DataTable minWidth={760}>
           <colgroup>
             <col style={{ width: '12%' }} />
             <col />
@@ -58,7 +58,7 @@ export default function GastosPage() {
               <th>Propiedad</th>
               <th>Categoría</th>
               <th>Pagador</th>
-              <th className={styles.numeric}>Importe</th>
+              <th className={dataTable.numerico}>Importe</th>
             </tr>
           </thead>
           <tbody>
@@ -72,11 +72,11 @@ export default function GastosPage() {
                 <td>
                   <Badge variant="neutral">{ETIQUETA_PAGADOR[gasto.pagador]}</Badge>
                 </td>
-                <td className={styles.numeric}>{formatMonto(gasto.importe, gasto.moneda.codigo)}</td>
+                <td className={dataTable.numerico}>{formatMonto(gasto.importe, gasto.moneda.codigo)}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </div>
   );

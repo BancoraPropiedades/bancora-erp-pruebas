@@ -5,7 +5,7 @@ import { CreditCardIcon } from '@/shared/lib/icons';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Cobranza } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
-import { EmptyState } from '@/shared/ui';
+import { DataTable, dataTable, EmptyState } from '@/shared/ui';
 import { NuevaCobranzaButton } from './NuevaCobranzaButton';
 import styles from '../financiero.module.css';
 
@@ -44,7 +44,7 @@ export default function CobranzasPage() {
       {cobranzas.length === 0 ? (
         <EmptyState icon={CreditCardIcon} title="Todavía no hay Cobranzas" description="Registrá la primera desde un Contrato con Alquiler activo." />
       ) : (
-        <table className={styles.table}>
+        <DataTable minWidth={720}>
           <colgroup>
             <col style={{ width: '12%' }} />
             <col style={{ width: '10%' }} />
@@ -60,7 +60,7 @@ export default function CobranzasPage() {
               <th>Contrato</th>
               <th>Concepto</th>
               <th>Método de pago</th>
-              <th className={styles.numeric}>Importe</th>
+              <th className={dataTable.numerico}>Importe</th>
             </tr>
           </thead>
           <tbody>
@@ -71,11 +71,11 @@ export default function CobranzasPage() {
                 <td>{cobranza.contrato ? `Contrato ${cobranza.contrato.id.slice(0, 8)}` : cobranza.alquiler ? `Alquiler ${cobranza.alquiler.id.slice(0, 8)}` : '—'}</td>
                 <td>{cobranza.concepto.etiqueta}</td>
                 <td>{cobranza.metodoPago.etiqueta}</td>
-                <td className={styles.numeric}>{formatMonto(cobranza.importe, cobranza.moneda.codigo)}</td>
+                <td className={dataTable.numerico}>{formatMonto(cobranza.importe, cobranza.moneda.codigo)}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </div>
   );

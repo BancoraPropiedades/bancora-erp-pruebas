@@ -5,7 +5,7 @@ import { urlFotoPropiedad } from '@/shared/lib/fotos';
 import type { EstadoPropiedad, Propiedad } from '@/shared/lib/api/types';
 import { estadoPropiedad, ESTADOS_PROPIEDAD } from '@/shared/lib/estado-propiedad';
 import { BuildingIcon } from '@/shared/lib/icons';
-import { Badge, EmptyState } from '@/shared/ui';
+import { Badge, DataTable, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
 import { ImportarFeedButton } from './ImportarFeedButton';
 import { NuevaPropiedadButton } from './PropiedadFormButton';
@@ -66,7 +66,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
           description={q ? 'Probá con otra calle, barrio o zona.' : 'Cargá la primera con el botón "Nueva propiedad".'}
         />
       ) : (
-        <table className={styles.table}>
+        <DataTable minWidth={820}>
           <colgroup>
             <col style={{ width: '72px' }} />
             <col />
@@ -119,7 +119,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </div>
   );

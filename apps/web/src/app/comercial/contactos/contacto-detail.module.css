@@ -147,8 +147,9 @@
    resto de la app (revisión estética 2026-09-22: se retiró la regla
    gruesa de 2px, se sentía tosca frente al resto de las tablas). */
 .ledger {
-  border-top: 1px solid var(--hairline);
-  border-bottom: 1px solid var(--hairline);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   background: var(--bg-surface);
   padding: 0.2rem 1.1rem;
 }

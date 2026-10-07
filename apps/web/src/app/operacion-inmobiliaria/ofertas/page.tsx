@@ -5,7 +5,7 @@ import type { Oferta } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { DollarSignIcon } from '@/shared/lib/icons';
-import { Badge, EmptyState } from '@/shared/ui';
+import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
 
 /**
@@ -44,7 +44,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
           description={soloVigentes ? 'Probá viendo "Todas" para incluir las finalizadas.' : 'Creá la primera Oferta desde una Propiedad.'}
         />
       ) : (
-        <table className={styles.table}>
+        <DataTable minWidth={720}>
           <colgroup>
             <col />
             <col style={{ width: '13%' }} />
@@ -56,7 +56,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
             <tr>
               <th>Propiedad</th>
               <th>Operación</th>
-              <th className={styles.numeric}>Precio</th>
+              <th className={dataTable.numerico}>Precio</th>
               <th>Estado</th>
               <th>Vigente desde</th>
             </tr>
@@ -70,7 +70,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
                   </Link>
                 </td>
                 <td>{oferta.operacion.etiqueta}</td>
-                <td className={styles.numeric}>{formatMonto(oferta.precio, oferta.moneda.codigo)}</td>
+                <td className={dataTable.numerico}>{formatMonto(oferta.precio, oferta.moneda.codigo)}</td>
                 <td>
                   <Badge variant={oferta.vigenteHasta ? 'neutral' : varianteEstado(oferta.estadoPublicacion.codigo)}>
                     {oferta.vigenteHasta ? 'Finalizada' : oferta.estadoPublicacion.etiqueta}
@@ -80,7 +80,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </div>
   );

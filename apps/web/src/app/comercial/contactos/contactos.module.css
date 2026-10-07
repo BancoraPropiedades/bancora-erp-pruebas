@@ -30,49 +30,7 @@
 .searchRow select {
   width: auto;
 }
-/* Un listado de identidad es un libro de registro, no una tarjeta
-   flotante — sin radio, sin sombra. Revisión estética 2026-09-22: la
-   regla superior gruesa (2px, casi negra) se sentía tosca — se empareja
-   con el mismo hairline fino que ya usa el resto de la app, para que
-   todas las tablas compartan una sola línea visual (hegemónica), no dos
-   convenciones distintas. */
-.ledger {
-  border-top: 1px solid var(--hairline);
-  border-bottom: 1px solid var(--hairline);
-  background: var(--bg-surface);
-}
-.tableWrap {
-  overflow-x: auto;
-}
-.table {
-  width: 100%;
-  table-layout: fixed;
-  min-width: 560px;
-  border-collapse: collapse;
-  font-size: 0.86rem;
-}
-.table th {
-  text-align: left;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-faint);
-  padding: 0.6rem 0.6rem;
-  border-bottom: 1px solid var(--hairline);
-}
-.table td {
-  overflow-wrap: anywhere;
-  padding: 0.55rem 0.6rem;
-  border-bottom: 1px solid var(--hairline);
-  vertical-align: middle;
-}
-.table tbody tr:last-child td {
-  border-bottom: none;
-}
-.table tbody tr:hover {
-  background: var(--bg-hover);
-}
+
 .tnum {
   font-variant-numeric: tabular-nums;
   color: var(--text-dim);
@@ -148,4 +106,9 @@
   .formGrid {
     grid-template-columns: 1fr;
   }
+}
+
+/* En pantallas angostas las acciones del encabezado bajan debajo del título. */
+.header {
+  flex-wrap: wrap;
 }

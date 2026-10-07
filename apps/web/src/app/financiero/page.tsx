@@ -7,7 +7,7 @@ import { apiGet } from '@/shared/lib/api/client';
 import type { Cartera } from '@/shared/lib/api/types';
 import { formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { Badge, Card, EmptyState, Stat, StatStrip } from '@/shared/ui';
+import { Badge, DataTable, dataTable, EmptyState, Stat, StatStrip } from '@/shared/ui';
 import { NuevaCarteraButton } from './NuevaCarteraButton';
 import styles from './financiero.module.css';
 
@@ -80,46 +80,44 @@ export default function FinancieroPage() {
         <Stat value={formatMonto(saldoTotalEmpresarial)} label="Saldo empresarial (suma simple, monedas mezcladas)" />
       </StatStrip>
 
-      <Card>
-        <table className={styles.table}>
-          <colgroup>
-            <col />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '20%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '15%' }} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>Cartera</th>
-              <th>Ámbito</th>
-              <th>Tipo</th>
-              <th>Titular</th>
-              <th>Estado</th>
-              <th className={styles.numeric}>Saldo</th>
+      <DataTable minWidth={720}>
+        <colgroup>
+          <col />
+          <col style={{ width: '12%' }} />
+          <col style={{ width: '12%' }} />
+          <col style={{ width: '20%' }} />
+          <col style={{ width: '11%' }} />
+          <col style={{ width: '15%' }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Cartera</th>
+            <th>Ámbito</th>
+            <th>Tipo</th>
+            <th>Titular</th>
+            <th>Estado</th>
+            <th className={dataTable.numerico}>Saldo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {carteras.map((cartera) => (
+            <tr key={cartera.id}>
+              <td>
+                <Link href={`/financiero/${cartera.id}`}>{cartera.nombre}</Link>
+              </td>
+              <td>{cartera.ambito === 'EMPRESARIAL' ? 'Empresarial' : 'Personal'}</td>
+              <td>{cartera.tipo.etiqueta}</td>
+              <td>{cartera.contacto?.nombreCompleto ?? '—'}</td>
+              <td>
+                <Badge variant={varianteEstado(cartera.estado.toLowerCase())}>
+                  {cartera.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'}
+                </Badge>
+              </td>
+              <td className={dataTable.numerico}>{formatMonto(cartera.saldo, cartera.moneda.codigo)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {carteras.map((cartera) => (
-              <tr key={cartera.id}>
-                <td>
-                  <Link href={`/financiero/${cartera.id}`}>{cartera.nombre}</Link>
-                </td>
-                <td>{cartera.ambito === 'EMPRESARIAL' ? 'Empresarial' : 'Personal'}</td>
-                <td>{cartera.tipo.etiqueta}</td>
-                <td>{cartera.contacto?.nombreCompleto ?? '—'}</td>
-                <td>
-                  <Badge variant={varianteEstado(cartera.estado.toLowerCase())}>
-                    {cartera.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'}
-                  </Badge>
-                </td>
-                <td className={styles.numeric}>{formatMonto(cartera.saldo, cartera.moneda.codigo)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+          ))}
+        </tbody>
+      </DataTable>
     </div>
   );
 }

@@ -10,30 +10,7 @@
   font-size: 0.88rem;
   margin: 0.35rem 0 0;
 }
-.table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 0.86rem;
-}
-.table th {
-  text-align: left;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--text-faint);
-  padding: 0 0.6rem 0.6rem 0;
-  border-bottom: 1px solid var(--hairline);
-}
-.table td {
-  overflow-wrap: anywhere;
-  padding: 0.6rem 0.6rem 0.6rem 0;
-  border-bottom: 1px solid var(--hairline);
-  vertical-align: middle;
-}
-.table tr:last-child td {
-  border-bottom: none;
-}
+
 .empty {
   text-align: center;
   color: var(--text-faint);
@@ -65,4 +42,9 @@
 .error {
   color: var(--danger);
   font-size: 0.82rem;
+}
+
+/* En pantallas angostas las acciones del encabezado bajan debajo del título. */
+.header {
+  flex-wrap: wrap;
 }

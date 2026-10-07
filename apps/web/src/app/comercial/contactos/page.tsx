@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { apiGetServidor } from '@/shared/lib/api/server';
 import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
-import { Badge } from '@/shared/ui';
+import { Badge, DataTable } from '@/shared/ui';
 import { ContactosFiltros } from './ContactosFiltros';
 import { NuevoContactoButton } from './NuevoContactoButton';
 import styles from './contactos.module.css';
@@ -58,61 +58,57 @@ export default async function ContactosPage({
 
       <ContactosFiltros key={`${q}|${rol}`} roles={roles} q={q} rol={rol} />
 
-      <div className={styles.ledger}>
-        <div className={styles.tableWrap}>
-          <table className={styles.table}>
-            <colgroup>
-              <col style={{ width: '24%' }} />
-              <col style={{ width: '14%' }} />
-              <col style={{ width: '15%' }} />
-              <col style={{ width: '22%' }} />
-              <col />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Documento</th>
-                <th>Teléfono</th>
-                <th>Email</th>
-                <th>Roles vigentes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {contactos.map((contacto) => (
-                <tr key={contacto.id}>
-                  <td>
-                    <Link href={`/comercial/contactos/${contacto.id}`}>{contacto.nombreCompleto}</Link>
-                  </td>
-                  <td className={styles.tnum}>
-                    {contacto.tipoDocumento?.etiqueta ?? '—'} {contacto.numeroDocumento}
-                  </td>
-                  <td className={styles.tnum}>{contacto.telefono ?? '—'}</td>
-                  <td>{contacto.email ?? '—'}</td>
-                  <td>
-                    <div className={styles.roles}>
-                      {(contacto.asignacionesRol ?? []).length === 0 && '—'}
-                      {(contacto.asignacionesRol ?? []).map((a) => (
-                        <Badge key={a.id} variant="neutral">
-                          {a.rol.etiqueta}
-                        </Badge>
-                      ))}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {contactos.length === 0 && (
-                <tr>
-                  <td colSpan={5} className={styles.empty}>
-                    {q || rol
-                      ? `Sin resultados${q ? ` para "${q}"` : ''}${rolEtiqueta ? ` con rol ${rolEtiqueta}` : ''}.`
-                      : 'Sin Contactos todavía.'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      <DataTable minWidth={760}>
+        <colgroup>
+          <col style={{ width: '24%' }} />
+          <col style={{ width: '14%' }} />
+          <col style={{ width: '15%' }} />
+          <col style={{ width: '22%' }} />
+          <col />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Documento</th>
+            <th>Teléfono</th>
+            <th>Email</th>
+            <th>Roles vigentes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {contactos.map((contacto) => (
+            <tr key={contacto.id}>
+              <td>
+                <Link href={`/comercial/contactos/${contacto.id}`}>{contacto.nombreCompleto}</Link>
+              </td>
+              <td className={styles.tnum}>
+                {contacto.tipoDocumento?.etiqueta ?? '—'} {contacto.numeroDocumento}
+              </td>
+              <td className={styles.tnum}>{contacto.telefono ?? '—'}</td>
+              <td>{contacto.email ?? '—'}</td>
+              <td>
+                <div className={styles.roles}>
+                  {(contacto.asignacionesRol ?? []).length === 0 && '—'}
+                  {(contacto.asignacionesRol ?? []).map((a) => (
+                    <Badge key={a.id} variant="neutral">
+                      {a.rol.etiqueta}
+                    </Badge>
+                  ))}
+                </div>
+              </td>
+            </tr>
+          ))}
+          {contactos.length === 0 && (
+            <tr>
+              <td colSpan={5} className={styles.empty}>
+                {q || rol
+                  ? `Sin resultados${q ? ` para "${q}"` : ''}${rolEtiqueta ? ` con rol ${rolEtiqueta}` : ''}.`
+                  : 'Sin Contactos todavía.'}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </DataTable>
 
       {total > 0 && (
         <div className={styles.paginacion}>

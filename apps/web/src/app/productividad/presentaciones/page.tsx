@@ -6,7 +6,7 @@ import { apiGet } from '@/shared/lib/api/client';
 import type { EstadoPresentacion, Presentacion } from '@/shared/lib/api/types';
 import { PresentationIcon } from '@/shared/lib/icons';
 import { formatFecha } from '@/shared/lib/format';
-import { Badge, Button, EmptyState } from '@/shared/ui';
+import { Badge, Button, DataTable, EmptyState } from '@/shared/ui';
 import type { BadgeVariant } from '@/shared/ui';
 import { NuevaPresentacionButton } from './NuevaPresentacionButton';
 import styles from '../productividad.module.css';
@@ -79,7 +79,7 @@ export default function PresentacionesPage() {
       {presentaciones.length === 0 ? (
         <EmptyState icon={PresentationIcon} title="Todavía no hay Presentaciones" description="Generá la primera desde una plantilla existente." />
       ) : (
-        <table className={styles.table}>
+        <DataTable minWidth={720}>
           <colgroup>
             <col />
             <col style={{ width: '20%' }} />
@@ -114,7 +114,7 @@ export default function PresentacionesPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </div>
   );

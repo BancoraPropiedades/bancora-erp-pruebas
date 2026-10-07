@@ -48,6 +48,7 @@
 .numerico {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
   white-space: nowrap;
 }
 .secundario {
