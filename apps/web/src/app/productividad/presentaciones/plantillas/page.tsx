@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiGet } from '@/shared/lib/api/client';
 import type { PlantillaPresentacion } from '@/shared/lib/api/types';
 import { FolderIcon } from '@/shared/lib/icons';
-import { EmptyState } from '@/shared/ui';
+import { DataTable, EmptyState } from '@/shared/ui';
 import { NuevaPlantillaButton } from './NuevaPlantillaButton';
 import styles from '../../productividad.module.css';
 
@@ -43,7 +43,7 @@ export default function PlantillasPresentacionPage() {
       {plantillas.length === 0 ? (
         <EmptyState icon={FolderIcon} title="Todavía no hay plantillas" description="Creá la primera para poder generar Presentaciones." />
       ) : (
-        <table className={styles.table}>
+        <DataTable minWidth={640}>
           <colgroup>
             <col />
             <col style={{ width: '20%' }} />
@@ -79,7 +79,7 @@ export default function PlantillasPresentacionPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </div>
   );

@@ -114,3 +114,21 @@ export const ShieldIcon = createIcon(
   '<path d="M12 2 3 6v6c0 5 3.8 8.7 9 10 5.2-1.3 9-5 9-10V6z"/>',
   'ShieldIcon',
 );
+// Acciones de fila en listados (2026-10-07, rediseño de tablas).
+export const PlayIcon = createIcon('<polygon points="7 4 19 12 7 20 7 4"/>', 'PlayIcon');
+export const CheckCircleIcon = createIcon(
+  '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+  'CheckCircleIcon',
+);
+export const PencilIcon = createIcon(
+  '<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+  'PencilIcon',
+);
+export const TagIcon = createIcon(
+  '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
+  'TagIcon',
+);
+export const XCircleIcon = createIcon(
+  '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
+  'XCircleIcon',
+);

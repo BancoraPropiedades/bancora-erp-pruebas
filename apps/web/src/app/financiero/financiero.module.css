@@ -35,36 +35,7 @@
   font-size: 0.88rem;
   margin: 0.35rem 0 0;
 }
-.table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 0.86rem;
-}
-.table th {
-  text-align: left;
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--text-faint);
-  padding: 0 0.6rem 0.6rem 0;
-  border-bottom: 1px solid var(--hairline);
-}
-.table td {
-  overflow-wrap: anywhere;
-  padding: 0.6rem 0.6rem 0.6rem 0;
-  border-bottom: 1px solid var(--hairline);
-  vertical-align: middle;
-}
-.table tr:last-child td {
-  border-bottom: none;
-}
-.numeric {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
+
 .empty {
   text-align: center;
   color: var(--text-faint);
@@ -131,4 +102,23 @@
   font-size: 0.78rem;
   color: var(--text-faint);
   margin-top: 0.15rem;
+}
+
+/* En pantallas angostas las acciones del encabezado bajan debajo del título. */
+.header {
+  flex-wrap: wrap;
+}
+.seccionTitulo {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0 0 0.75rem;
+}
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.volver svg {
+  width: 16px;
+  height: 16px;
 }

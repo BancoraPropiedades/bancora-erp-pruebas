@@ -3,7 +3,7 @@ import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Lead } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatFecha } from '@/shared/lib/format';
-import { Badge, Card } from '@/shared/ui';
+import { Badge, DataTable } from '@/shared/ui';
 import { NuevoLeadButton } from './NuevoLeadButton';
 import styles from './leads.module.css';
 
@@ -25,48 +25,46 @@ export default async function LeadsPage({
         <NuevoLeadButton />
       </div>
 
-      <Card>
-        <table className={styles.table}>
-          <colgroup>
-            <col />
-            <col style={{ width: '16%' }} />
-            <col style={{ width: '14%' }} />
-            <col style={{ width: '12%' }} />
-            <col style={{ width: '13%' }} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>Contacto</th>
-              <th>Origen</th>
-              <th>Estado</th>
-              <th>Prioridad</th>
-              <th>Creado</th>
+      <DataTable minWidth={720}>
+        <colgroup>
+          <col />
+          <col style={{ width: '16%' }} />
+          <col style={{ width: '14%' }} />
+          <col style={{ width: '12%' }} />
+          <col style={{ width: '13%' }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Contacto</th>
+            <th>Origen</th>
+            <th>Estado</th>
+            <th>Prioridad</th>
+            <th>Creado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {leads.map((lead) => (
+            <tr key={lead.id}>
+              <td>
+                <Link href={`/comercial/leads/${lead.id}`}>{lead.contacto?.nombreCompleto ?? '—'}</Link>
+              </td>
+              <td>{lead.origen.etiqueta}</td>
+              <td>
+                <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
+              </td>
+              <td>{lead.prioridad?.etiqueta ?? '—'}</td>
+              <td>{formatFecha(lead.createdAt)}</td>
             </tr>
-          </thead>
-          <tbody>
-            {leads.map((lead) => (
-              <tr key={lead.id}>
-                <td>
-                  <Link href={`/comercial/leads/${lead.id}`}>{lead.contacto?.nombreCompleto ?? '—'}</Link>
-                </td>
-                <td>{lead.origen.etiqueta}</td>
-                <td>
-                  <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
-                </td>
-                <td>{lead.prioridad?.etiqueta ?? '—'}</td>
-                <td>{formatFecha(lead.createdAt)}</td>
-              </tr>
-            ))}
-            {leads.length === 0 && (
-              <tr>
-                <td colSpan={5} className={styles.empty}>
-                  Sin Leads para este filtro.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </Card>
+          ))}
+          {leads.length === 0 && (
+            <tr>
+              <td colSpan={5} className={styles.empty}>
+                Sin Leads para este filtro.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </DataTable>
     </div>
   );
 }

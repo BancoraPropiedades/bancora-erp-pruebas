@@ -8,7 +8,7 @@ import { ApiError, apiGet } from '@/shared/lib/api/client';
 import type { Cartera, MovimientoFinanciero } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { Badge, Card, EmptyState } from '@/shared/ui';
+import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
 import { RegistrarMovimientoButton } from './RegistrarMovimientoButton';
 import { RegistrarTransferenciaButton } from './RegistrarTransferenciaButton';
 import styles from '../financiero.module.css';
@@ -70,7 +70,7 @@ export default function CarteraDetailPage() {
 
   return (
     <div>
-      <Link href="/financiero" className={styles.subtitle}>
+      <Link href="/financiero" className={`${styles.subtitle} ${styles.volver}`}>
         <ChevronLeftIcon /> Volver a Tesorería
       </Link>
 
@@ -98,7 +98,8 @@ export default function CarteraDetailPage() {
         </div>
       )}
 
-      <Card title="Movimientos">
+      <section>
+        <h2 className={styles.seccionTitulo}>Movimientos</h2>
         {movimientos.length === 0 ? (
           <EmptyState
             icon={DollarSignIcon}
@@ -106,7 +107,7 @@ export default function CarteraDetailPage() {
             description="Esta Cartera no tiene ningún ingreso, egreso ni transferencia registrado."
           />
         ) : (
-          <table className={styles.table}>
+          <DataTable minWidth={760}>
             <colgroup>
               <col style={{ width: '12%' }} />
               <col style={{ width: '12%' }} />
@@ -120,7 +121,7 @@ export default function CarteraDetailPage() {
                 <th>Tipo</th>
                 <th>Concepto</th>
                 <th>Contraparte</th>
-                <th className={styles.numeric}>Importe</th>
+                <th className={dataTable.numerico}>Importe</th>
               </tr>
             </thead>
             <tbody>
@@ -145,16 +146,16 @@ export default function CarteraDetailPage() {
                       {esCorrectivo && <div className={styles.correctivoNota}>Corrige un Movimiento anterior</div>}
                     </td>
                     <td>{contraparte ?? '—'}</td>
-                    <td className={styles.numeric}>
+                    <td className={dataTable.numerico}>
                       {signo(movimiento, id)} {formatMonto(movimiento.importe, movimiento.moneda.codigo)}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
-          </table>
+          </DataTable>
         )}
-      </Card>
+      </section>
     </div>
   );
 }

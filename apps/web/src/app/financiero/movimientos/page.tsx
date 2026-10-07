@@ -6,7 +6,7 @@ import { DollarSignIcon } from '@/shared/lib/icons';
 import { apiGet } from '@/shared/lib/api/client';
 import type { MovimientoFinanciero } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
-import { Badge, EmptyState } from '@/shared/ui';
+import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
 import styles from '../financiero.module.css';
 
 const VARIANTE_TIPO: Record<MovimientoFinanciero['tipo'], 'success' | 'danger' | 'info' | 'warning'> = {
@@ -51,7 +51,7 @@ export default function MovimientosPage() {
       {movimientos.length === 0 ? (
         <EmptyState icon={DollarSignIcon} title="Todavía no hay Movimientos" description="Registrá el primero desde una Cartera puntual." />
       ) : (
-        <table className={styles.table}>
+        <DataTable minWidth={760}>
           <colgroup>
             <col style={{ width: '12%' }} />
             <col style={{ width: '12%' }} />
@@ -65,7 +65,7 @@ export default function MovimientosPage() {
               <th>Tipo</th>
               <th>Cartera</th>
               <th>Concepto</th>
-              <th className={styles.numeric}>Importe</th>
+              <th className={dataTable.numerico}>Importe</th>
             </tr>
           </thead>
           <tbody>
@@ -79,12 +79,12 @@ export default function MovimientosPage() {
                   </td>
                   <td>{cartera ? <Link href={`/financiero/${cartera.id}`}>{cartera.nombre}</Link> : '—'}</td>
                   <td>{movimiento.concepto ?? movimiento.categoria?.etiqueta ?? '—'}</td>
-                  <td className={styles.numeric}>{formatMonto(movimiento.importe, movimiento.moneda.codigo)}</td>
+                  <td className={dataTable.numerico}>{formatMonto(movimiento.importe, movimiento.moneda.codigo)}</td>
                 </tr>
               );
             })}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </div>
   );
