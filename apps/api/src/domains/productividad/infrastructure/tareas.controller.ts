@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { EstadoTarea } from '@prisma/client';
@@ -18,6 +19,8 @@ import { TareasService } from '../application/tareas.service';
 import { ActualizarTareaDto } from './dto/actualizar-tarea.dto';
 import { CambiarEstadoTareaDto } from './dto/cambiar-estado-tarea.dto';
 import { CrearTareaDto } from './dto/crear-tarea.dto';
+import { AsignarEtiquetasTareaDto } from './dto/etiqueta-tarea.dto';
+import { ParseUuidListPipe } from './parse-uuid-list.pipe';
 
 /**
  * Herramienta interna de equipo (2026-09-22). Permisos (2026-09-24, decisión
@@ -42,8 +45,10 @@ export class TareasController {
     @Query('contactoId', new ParseUUIDPipe({ optional: true })) contactoId?: string,
     @Query('propiedadId', new ParseUUIDPipe({ optional: true })) propiedadId?: string,
     @Query('contratoId', new ParseUUIDPipe({ optional: true })) contratoId?: string,
+    /** Lista separada por comas: Tareas con al menos una de esas etiquetas. */
+    @Query('etiquetaIds', ParseUuidListPipe) etiquetaIds?: string[],
   ) {
-    return this.tareas.listar({ asignadoAId, estado, contactoId, propiedadId, contratoId });
+    return this.tareas.listar({ asignadoAId, estado, contactoId, propiedadId, contratoId, etiquetaIds });
   }
 
   @Get(':id')
@@ -59,6 +64,16 @@ export class TareasController {
     @CurrentUserId() actorId: string,
   ) {
     return this.tareas.actualizar(id, dto, actorId);
+  }
+
+  /** Reemplaza las etiquetas: el administrador en cualquier Tarea, el resto en las suyas. */
+  @Put(':id/etiquetas')
+  asignarEtiquetas(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AsignarEtiquetasTareaDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.tareas.asignarEtiquetas(id, dto.etiquetaIds, { id: actor.sub, roles: actor.roles });
   }
 
   @Patch(':id/estado')

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { apiPatch, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import { useUsuarios } from '@/shared/lib/api/useUsuarios';
-import type { PrioridadTarea, Tarea } from '@/shared/lib/api/types';
+import type { EtiquetaTarea, PrioridadTarea, Tarea } from '@/shared/lib/api/types';
 import {
   Button,
   Dialog,
@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogTrigger,
 } from '@/shared/ui';
+import { SelectorEtiquetas } from './etiquetas';
 import styles from '../productividad.module.css';
 
 const ETIQUETA_PRIORIDAD: Record<PrioridadTarea, string> = {
@@ -25,9 +26,18 @@ const ETIQUETA_PRIORIDAD: Record<PrioridadTarea, string> = {
  * Alta y edición de Tarea (2026-09-22, pedido directo del cliente) — to-do
  * interno asignable a un agente del equipo. Sin `tarea` es el alta ("Nueva
  * Tarea"); con `tarea` edita título, descripción, asignación, prioridad y
- * vencimiento (2026-09-24) — vaciar el vencimiento lo quita.
+ * vencimiento (2026-09-24) — vaciar el vencimiento lo quita. Etiquetas del
+ * catálogo compartido desde 2026-10-07.
  */
-export function TareaDialog({ tarea, onGuardada }: { tarea?: Tarea; onGuardada?: () => void }) {
+export function TareaDialog({
+  tarea,
+  etiquetas,
+  onGuardada,
+}: {
+  tarea?: Tarea;
+  etiquetas: EtiquetaTarea[];
+  onGuardada?: () => void;
+}) {
   const { usuarios } = useUsuarios();
   const { usuario } = useSession();
   const editando = Boolean(tarea);
@@ -37,6 +47,7 @@ export function TareaDialog({ tarea, onGuardada }: { tarea?: Tarea; onGuardada?:
   const [prioridad, setPrioridad] = useState<PrioridadTarea>('MEDIA');
   const [asignadoAId, setAsignadoAId] = useState('');
   const [fechaVencimiento, setFechaVencimiento] = useState('');
+  const [etiquetaIds, setEtiquetaIds] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +62,7 @@ export function TareaDialog({ tarea, onGuardada }: { tarea?: Tarea; onGuardada?:
       setPrioridad(tarea.prioridad);
       setAsignadoAId(tarea.asignadoAId);
       setFechaVencimiento(tarea.fechaVencimiento?.slice(0, 10) ?? '');
+      setEtiquetaIds(tarea.etiquetas.map((e) => e.etiqueta.id));
     } else if (usuario && asignadoAId === '') {
       setAsignadoAId(usuario.id);
     }
@@ -70,6 +82,7 @@ export function TareaDialog({ tarea, onGuardada }: { tarea?: Tarea; onGuardada?:
           prioridad,
           asignadoAId,
           fechaVencimiento: fechaVencimiento || null,
+          etiquetaIds,
         });
       } else {
         await apiPost<Tarea>('/tareas', {
@@ -78,10 +91,12 @@ export function TareaDialog({ tarea, onGuardada }: { tarea?: Tarea; onGuardada?:
           prioridad,
           asignadoAId,
           fechaVencimiento: fechaVencimiento || undefined,
+          etiquetaIds,
         });
         setTitulo('');
         setDescripcion('');
         setFechaVencimiento('');
+        setEtiquetaIds([]);
       }
       setAbierto(false);
       onGuardada?.();
@@ -156,6 +171,10 @@ export function TareaDialog({ tarea, onGuardada }: { tarea?: Tarea; onGuardada?:
                 onChange={(e) => setFechaVencimiento(e.target.value)}
               />
             </label>
+            <div className={styles.form} style={{ gap: '0.35rem' }}>
+              <span>Etiquetas (opcional)</span>
+              <SelectorEtiquetas etiquetas={etiquetas} seleccion={etiquetaIds} onChange={setEtiquetaIds} />
+            </div>
             {error && <p className={styles.error}>{error}</p>}
           </div>
         </DialogBody>

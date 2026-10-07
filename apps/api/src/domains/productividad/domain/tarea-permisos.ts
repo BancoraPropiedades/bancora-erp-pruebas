@@ -40,3 +40,15 @@ export function validarPermisoCambioEstadoTarea(actor: {
     throw new PermisoTareaDenegadoError('Solo un administrador puede cancelar una Tarea.');
   }
 }
+
+/**
+ * Etiquetas (2026-10-07, decisión del usuario): el catálogo lo gestiona solo
+ * el administrador, pero cualquier usuario puede poner o sacar etiquetas en
+ * las Tareas asignadas a él, para organizarse por categoría.
+ */
+export function validarPermisoEtiquetarTarea(actor: { roles: string[]; esAsignado: boolean }): void {
+  if (esAdministrador(actor.roles)) return;
+  if (!actor.esAsignado) {
+    throw new PermisoTareaDenegadoError('Solo podés etiquetar las Tareas asignadas a vos.');
+  }
+}

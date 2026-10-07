@@ -1,5 +1,5 @@
 import { PrioridadTarea } from '@prisma/client';
-import { IsEnum, IsISO8601, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsEnum, IsISO8601, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
 
 /** El estado inicial ("pendiente") lo fija el service, no el cliente. */
 export class CrearTareaDto {
@@ -33,4 +33,12 @@ export class CrearTareaDto {
   @IsOptional()
   @IsUUID()
   contratoId?: string;
+
+  /** Etiquetas del catálogo compartido (ver `etiquetas-tarea`). */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  etiquetaIds?: string[];
 }

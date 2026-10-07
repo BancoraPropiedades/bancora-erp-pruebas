@@ -1,5 +1,9 @@
 import { EstadoTarea } from '@prisma/client';
-import { PermisoTareaDenegadoError, validarPermisoCambioEstadoTarea } from './tarea-permisos';
+import {
+  PermisoTareaDenegadoError,
+  validarPermisoCambioEstadoTarea,
+  validarPermisoEtiquetarTarea,
+} from './tarea-permisos';
 
 describe('validarPermisoCambioEstadoTarea', () => {
   it('el administrador puede cualquier cambio, aunque no sea el asignado', () => {
@@ -48,5 +52,16 @@ describe('validarPermisoCambioEstadoTarea', () => {
         hacia: EstadoTarea.COMPLETADA,
       }),
     ).toThrow(PermisoTareaDenegadoError);
+  });
+});
+
+describe('validarPermisoEtiquetarTarea', () => {
+  it('el administrador etiqueta cualquier Tarea', () => {
+    expect(() => validarPermisoEtiquetarTarea({ roles: ['administrador'], esAsignado: false })).not.toThrow();
+  });
+
+  it('un agente etiqueta las suyas, no las ajenas', () => {
+    expect(() => validarPermisoEtiquetarTarea({ roles: ['agente'], esAsignado: true })).not.toThrow();
+    expect(() => validarPermisoEtiquetarTarea({ roles: ['agente'], esAsignado: false })).toThrow(PermisoTareaDenegadoError);
   });
 });

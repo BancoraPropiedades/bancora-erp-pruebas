@@ -435,7 +435,23 @@ export interface Tarea {
   propiedad: Propiedad | null;
   contratoId: string | null;
   contrato: { id: string } | null;
+  /** Solo las etiquetas activas, ordenadas por nombre. */
+  etiquetas: { etiqueta: EtiquetaTareaResumen }[];
   createdAt: string;
+}
+
+/** Etiqueta del catálogo compartido de Tareas (2026-10-07). */
+export interface EtiquetaTareaResumen {
+  id: string;
+  nombre: string;
+  /** Hex `#rrggbb`. */
+  color: string;
+  descripcion: string | null;
+}
+
+export interface EtiquetaTarea extends EtiquetaTareaResumen {
+  archivadaAt: string | null;
+  _count: { tareas: number };
 }
 
 export type EstadoEventoAgenda = 'CONFIRMADO' | 'TENTATIVO' | 'CANCELADO' | 'REALIZADO' | 'NO_REALIZADO' | 'REPROGRAMADO';
