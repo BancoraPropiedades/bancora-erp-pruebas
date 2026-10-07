@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
-import type { Cartera, CatalogoValor, Contrato, Gasto, PagadorGasto, Propiedad } from '@/shared/lib/api/types';
+import { PropiedadSelector } from '@/features/propiedad-selector/PropiedadSelector';
+import type { Cartera, CatalogoValor, Contrato, Gasto, PagadorGasto } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from '../financiero.module.css';
 
@@ -17,7 +18,6 @@ const ETIQUETA_PAGADOR: Record<PagadorGasto, string> = {
 /** Alta de Gasto (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_3.md). `carteraOrigenId` solo es obligatoria si `pagador=BANCORA` (el gasto realmente sale de una Cartera de Bancora) — validado también en el backend. */
 export function NuevoGastoButton({ onCreado }: { onCreado?: () => void }) {
   const [abierto, setAbierto] = useState(false);
-  const [propiedades, setPropiedades] = useState<Propiedad[]>([]);
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [categorias, setCategorias] = useState<CatalogoValor[]>([]);
   const [carteras, setCarteras] = useState<Cartera[]>([]);
@@ -36,7 +36,6 @@ export function NuevoGastoButton({ onCreado }: { onCreado?: () => void }) {
 
   useEffect(() => {
     if (!abierto) return;
-    apiGet<Propiedad[]>('/propiedades').then(setPropiedades).catch(() => setPropiedades([]));
     apiGet<CatalogoValor[]>('/catalogos/categoria_movimiento_financiero').then(setCategorias).catch(() => setCategorias([]));
     apiGet<Cartera[]>('/financiero/carteras').then((data) => setCarteras(data.filter((c) => c.estado === 'ACTIVA'))).catch(() => setCarteras([]));
   }, [abierto]);
@@ -91,14 +90,7 @@ export function NuevoGastoButton({ onCreado }: { onCreado?: () => void }) {
             <div className={styles.formGrid}>
               <label>
                 Propiedad
-                <select value={propiedadId} onChange={(e) => setPropiedadId(e.target.value)}>
-                  <option value="">Elegir…</option>
-                  {propiedades.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.direccionCalle} {p.direccionAltura}
-                    </option>
-                  ))}
-                </select>
+                <PropiedadSelector value={propiedadId} onChange={(id) => setPropiedadId(id)} />
               </label>
               <label>
                 Contrato (opcional)

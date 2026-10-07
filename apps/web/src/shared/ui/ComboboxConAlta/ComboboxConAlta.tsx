@@ -8,8 +8,8 @@ import styles from './ComboboxConAlta.module.css';
 const ESPERA_MS = 250;
 
 export interface AltaEnLinea<T> {
-  /** Nombre de la entidad en la opción: "+ Crear nuevo {entidad}". */
-  entidad: string;
+  /** Texto de la opción, con su género: "Crear nuevo contacto", "Crear nueva propiedad". */
+  textoOpcion: string;
   /** Título del diálogo secundario. */
   titulo: string;
   /**
@@ -243,7 +243,7 @@ export function ComboboxConAlta<T>({
               >
                 <span className={styles.opcionAltaTexto}>
                   <PlusIcon aria-hidden />
-                  Crear nuevo {alta.entidad}
+                  {alta.textoOpcion}
                   {texto.trim() && <span className={styles.opcionDetalle}>“{texto.trim()}”</span>}
                 </span>
               </button>
