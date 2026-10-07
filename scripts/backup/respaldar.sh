@@ -57,8 +57,8 @@ pg pg_dump "$ORIGEN_DATABASE_URL" --schema=public --no-owner --no-privileges \
 echo "dump: $(du -h "$trabajo/db.dump" | cut -f1)"
 
 echo "== Verificación: restaurar en una base vacía"
-pg psql "$VERIFICACION_DATABASE_URL" -q -v ON_ERROR_STOP=1 \
-  -c 'DROP SCHEMA IF EXISTS public CASCADE' -c 'CREATE SCHEMA public'
+# El dump trae su propio CREATE SCHEMA public: la base destino no debe tenerlo.
+pg psql "$VERIFICACION_DATABASE_URL" -q -v ON_ERROR_STOP=1 -c 'DROP SCHEMA IF EXISTS public CASCADE'
 pg pg_restore --dbname="$VERIFICACION_DATABASE_URL" --no-owner --no-privileges --exit-on-error /trabajo/db.dump
 
 resumen="$SALIDA/resumen-$ETIQUETA.txt"

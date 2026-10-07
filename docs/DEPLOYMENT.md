@@ -172,7 +172,9 @@ docker run --rm -v "$PWD:/x" postgres:17-alpine pg_restore --list /x/db.dump   #
 ```
 
 - **Sobre una base nueva** (lo recomendado: nuevo proyecto de Supabase o base
-  local), con el esquema `public` vacío:
+  local). El dump crea el esquema `public`, así que primero se quita el que trae
+  la base vacía:
+  `docker run --rm postgres:17-alpine psql "<URL destino sin ?parámetros>" -c 'DROP SCHEMA public CASCADE'`
   `docker run --rm -v "$PWD:/x" postgres:17-alpine pg_restore --no-owner --no-privileges -d "<URL destino sin ?parámetros>" /x/db.dump`
 - **Sobre la base de producción**: solo como último recurso y con la API
   detenida; agregar `--clean --if-exists`, que **borra** las tablas actuales
