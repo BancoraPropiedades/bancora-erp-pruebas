@@ -81,9 +81,8 @@ jobs:
       # moto: servidor S3 de prueba (la imagen minio/minio ya no está en Docker Hub).
       - name: Bucket de prueba (moto)
         run: |
-          pip install --quiet 'moto[server]'
-          nohup moto_server -p 9000 > moto.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf -o /dev/null http://localhost:9000/ && break; sleep 1; done
+          docker run -d --name moto -p 9000:5000 motoserver/moto
+          timeout 60 bash -c 'until curl -s -o /dev/null http://localhost:9000/; do sleep 1; done'
           export AWS_DEFAULT_REGION=us-east-1
           aws --endpoint-url http://localhost:9000 s3 mb s3://prueba
           head -c 2048 /dev/urandom > foto.webp
