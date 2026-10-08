@@ -5,7 +5,7 @@ import { AuditService } from '@infrastructure/audit/audit.service';
 import { SecretCipherService } from '@infrastructure/crypto/secret-cipher.service';
 import { GoogleCalendarApiService } from '@infrastructure/google-calendar/google-calendar-api.service';
 import type { EnvConfig } from '@infrastructure/config/env.schema';
-import { firmarState, verificarState } from '../domain/google-calendar-state';
+import { firmarState, nonceCoincide, verificarState } from '../domain/google-calendar-state';
 
 /**
  * Caso de uso: conexión de un Usuario con su propio Google Calendar
@@ -29,15 +29,26 @@ export class GoogleCalendarConexionesService {
     this.secretoState = config.get('TOKEN_ENCRYPTION_KEY', { infer: true });
   }
 
-  /** URL de autorización de Google a la que redirigir al navegador (`GET conectar`). */
-  iniciarConexion(): string {
-    return this.googleApi.construirUrlAutorizacion(firmarState(this.secretoState));
+  /**
+   * URL de autorización de Google a la que redirigir al navegador (`GET conectar`)
+   * y el nonce que el controller guarda en una cookie de ese navegador.
+   */
+  iniciarConexion(usuarioId: string): { url: string; nonce: string } {
+    const { state, nonce } = firmarState(this.secretoState, usuarioId);
+    return { url: this.googleApi.construirUrlAutorizacion(state), nonce };
   }
 
-  async completarConexion(usuarioId: string, code: string | undefined, state: string | undefined): Promise<void> {
-    if (!verificarState(this.secretoState, state)) {
+  /**
+   * Callback de Google: el usuario sale del `state` firmado (no de la sesión,
+   * que puede haber vencido mientras elegía su cuenta) y el nonce de la cookie
+   * prueba que lo completa el mismo navegador que inició el flujo.
+   */
+  async completarConexion(code: string | undefined, state: string | undefined, nonceCookie: string | undefined): Promise<void> {
+    const verificado = verificarState(this.secretoState, state);
+    if (!verificado || !nonceCoincide(verificado.nonce, nonceCookie)) {
       throw new BadRequestException('El enlace de autorización de Google venció o no es válido — probá conectar de nuevo.');
     }
+    const { usuarioId } = verificado;
     if (!code) {
       throw new BadRequestException('Google no devolvió un código de autorización.');
     }

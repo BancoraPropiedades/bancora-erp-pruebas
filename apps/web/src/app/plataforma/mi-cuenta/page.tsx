@@ -52,6 +52,16 @@ function MiCuentaContenido() {
     }
   }
 
+  // `conectar` es una navegación de nivel superior y no pasa por el renovado
+  // automático de sesión de `apiGet`: si la página quedó abierta más de 15 min
+  // el access token venció y la API respondería 401. Se renueva antes de salir.
+  async function conectar(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    const destino = e.currentTarget.href;
+    await apiGet<EstadoGoogleCalendar>('/integraciones/google-calendar/estado').catch(() => null);
+    window.location.href = destino;
+  }
+
   if (estado === null) return null;
 
   return (
@@ -89,7 +99,9 @@ function MiCuentaContenido() {
           <div className={styles.estadoRow}>
             <Badge variant="neutral">Sin conectar</Badge>
             <Button variant="primary" asChild>
-              <a href={`${API_URL}/integraciones/google-calendar/conectar`}>Conectar con Google Calendar</a>
+              <a href={`${API_URL}/integraciones/google-calendar/conectar`} onClick={conectar}>
+                Conectar con Google Calendar
+              </a>
             </Button>
           </div>
         )}
