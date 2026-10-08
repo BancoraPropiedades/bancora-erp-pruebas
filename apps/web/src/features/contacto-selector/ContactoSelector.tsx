@@ -53,7 +53,7 @@ export function ContactoSelector({
       alta={
         permitirAlta
           ? {
-              entidad: 'contacto',
+              textoOpcion: 'Crear nuevo contacto',
               titulo: 'Nuevo Contacto',
               formulario: ({ textoInicial, onCreado, onCancelar }) => (
                 <ContactoForm textoInicial={textoInicial} onCreado={onCreado} onCancelar={onCancelar} />

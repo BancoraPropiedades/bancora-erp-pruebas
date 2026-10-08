@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
-import type { Cartera, CatalogoValor, Cobranza, Contrato, Propiedad } from '@/shared/lib/api/types';
+import { PropiedadSelector } from '@/features/propiedad-selector/PropiedadSelector';
+import type { Cartera, CatalogoValor, Cobranza, Contrato } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from '../financiero.module.css';
 
@@ -20,7 +21,6 @@ const HOY = () => new Date().toISOString().slice(0, 10);
 export function NuevaCobranzaButton({ onCreada }: { onCreada?: () => void }) {
   const [abierto, setAbierto] = useState(false);
   const [carteras, setCarteras] = useState<Cartera[]>([]);
-  const [propiedades, setPropiedades] = useState<Propiedad[]>([]);
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [conceptos, setConceptos] = useState<CatalogoValor[]>([]);
   const [metodosPago, setMetodosPago] = useState<CatalogoValor[]>([]);
@@ -40,7 +40,6 @@ export function NuevaCobranzaButton({ onCreada }: { onCreada?: () => void }) {
   useEffect(() => {
     if (!abierto) return;
     apiGet<Cartera[]>('/financiero/carteras').then((data) => setCarteras(data.filter((c) => c.estado === 'ACTIVA'))).catch(() => setCarteras([]));
-    apiGet<Propiedad[]>('/propiedades').then(setPropiedades).catch(() => setPropiedades([]));
     apiGet<CatalogoValor[]>('/catalogos/concepto_cobranza').then(setConceptos).catch(() => setConceptos([]));
     apiGet<CatalogoValor[]>('/catalogos/metodo_pago').then(setMetodosPago).catch(() => setMetodosPago([]));
   }, [abierto]);
@@ -94,14 +93,8 @@ export function NuevaCobranzaButton({ onCreada }: { onCreada?: () => void }) {
             <div className={styles.formGrid}>
               <label>
                 Propiedad
-                <select value={propiedadId} onChange={(e) => setPropiedadId(e.target.value)}>
-                  <option value="">Elegir…</option>
-                  {propiedades.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.direccionCalle} {p.direccionAltura}
-                    </option>
-                  ))}
-                </select>
+                {/* Sin alta en línea: la Propiedad solo sirve para llegar a su Contrato, y una nueva no tiene ninguno. */}
+                <PropiedadSelector value={propiedadId} onChange={(id) => setPropiedadId(id)} permitirAlta={false} />
               </label>
               <label>
                 Contrato

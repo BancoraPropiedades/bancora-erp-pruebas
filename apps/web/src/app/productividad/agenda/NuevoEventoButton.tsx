@@ -5,7 +5,8 @@ import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector'
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import { useUsuarios } from '@/shared/lib/api/useUsuarios';
-import type { CatalogoValor, EventoAgenda, Propiedad } from '@/shared/lib/api/types';
+import { PropiedadSelector } from '@/features/propiedad-selector/PropiedadSelector';
+import type { CatalogoValor, EventoAgenda } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from '../productividad.module.css';
 
@@ -45,7 +46,6 @@ export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInici
   const [duracionMinutos, setDuracionMinutos] = useState(60);
   const [estado, setEstado] = useState<'CONFIRMADO' | 'TENTATIVO'>('CONFIRMADO');
   const [tiposEvento, setTiposEvento] = useState<CatalogoValor[]>([]);
-  const [propiedades, setPropiedades] = useState<Propiedad[]>([]);
 
   const [tipoEventoCodigo, setTipoEventoCodigo] = useState('');
   const [titulo, setTitulo] = useState('');
@@ -68,7 +68,6 @@ export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInici
   useEffect(() => {
     if (!abierto) return;
     apiGet<CatalogoValor[]>('/catalogos/tipo_evento_agenda').then(setTiposEvento).catch(() => setTiposEvento([]));
-    apiGet<Propiedad[]>('/propiedades').then(setPropiedades).catch(() => setPropiedades([]));
   }, [abierto]);
 
   const valido = tipoEventoCodigo !== '' && titulo.trim() !== '' && fechaHora !== '' && agenteAsignadoId !== '';
@@ -172,14 +171,7 @@ export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInici
               </label>
               <label>
                 Propiedad (opcional)
-                <select value={propiedadId} onChange={(e) => setPropiedadId(e.target.value)}>
-                  <option value="">Sin Propiedad asociada</option>
-                  {propiedades.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.direccionCalle} {p.direccionAltura}
-                    </option>
-                  ))}
-                </select>
+                <PropiedadSelector value={propiedadId} onChange={(id) => setPropiedadId(id)} textoQuitar="Quitar" />
               </label>
             </div>
             {error && <p className={styles.error}>{error}</p>}
