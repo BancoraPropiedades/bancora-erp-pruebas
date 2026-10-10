@@ -7,6 +7,7 @@ import { GoogleCalendarModule } from '@infrastructure/google-calendar/google-cal
 import { AuthService } from './application/auth.service';
 import { CatalogosService } from './application/catalogos.service';
 import { GoogleCalendarConexionesService } from './application/google-calendar-conexiones.service';
+import { UsuariosGestionService } from './application/usuarios-gestion.service';
 import { UsuariosService } from './application/usuarios.service';
 import { AuthController } from './infrastructure/auth.controller';
 import { CatalogosController } from './infrastructure/catalogos.controller';
@@ -43,7 +44,7 @@ import { UsuariosController } from './infrastructure/usuarios.controller';
       { name: 'largo', ttl: 15 * 60_000, limit: 30 },
     ]),
   ],
-  providers: [CatalogosService, UsuariosService, AuthService, GoogleCalendarConexionesService],
+  providers: [CatalogosService, UsuariosService, UsuariosGestionService, AuthService, GoogleCalendarConexionesService],
   controllers: [CatalogosController, UsuariosController, AuthController, GoogleCalendarController],
   exports: [CatalogosService, UsuariosService, GoogleCalendarConexionesService],
 })

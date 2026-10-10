@@ -20,6 +20,8 @@ export interface DomainNavChild {
   slug: string;
   label: string;
   route: string;
+  /** Solo se muestra a estos roles de acceso (sin definir = a todos). La API controla el acceso igual. */
+  roles?: string[];
 }
 
 export interface DomainNavItem {
@@ -72,7 +74,10 @@ export const DOMAIN_NAV_ITEMS: DomainNavItem[] = [
     label: 'Plataforma',
     route: '/plataforma',
     icon: SettingsIcon,
-    children: [{ slug: 'mi-cuenta', label: 'Mi cuenta', route: '/plataforma/mi-cuenta' }],
+    children: [
+      { slug: 'mi-cuenta', label: 'Mi cuenta', route: '/plataforma/mi-cuenta' },
+      { slug: 'usuarios', label: 'Usuarios', route: '/plataforma/usuarios', roles: ['administrador'] },
+    ],
   },
 ];
 

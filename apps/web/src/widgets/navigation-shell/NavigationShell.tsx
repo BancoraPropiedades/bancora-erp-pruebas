@@ -8,6 +8,7 @@ import { Rail } from './Rail/Rail';
 import styles from './NavigationShell.module.css';
 
 const RUTA_LOGIN = '/login';
+const RUTA_MI_CUENTA = '/plataforma/mi-cuenta';
 
 /**
  * Navigation Shell. Compone el riel de navegación y el header; el
@@ -25,7 +26,7 @@ export function NavigationShell({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { status } = useSession();
+  const { status, usuario } = useSession();
   const enLogin = pathname === RUTA_LOGIN;
 
   // Cerrar el drawer mobile al navegar.
@@ -39,11 +40,18 @@ export function NavigationShell({ children }: { children: ReactNode }) {
     }
   }, [enLogin, status, router]);
 
+  // Contraseña temporal (alta o restablecimiento desde el panel de Usuarios,
+  // 2026-10-10): hasta cambiarla, la única pantalla disponible es Mi cuenta.
+  const debeCambiar = status === 'authenticated' && !!usuario?.debeCambiarPassword;
+  useEffect(() => {
+    if (debeCambiar && pathname !== RUTA_MI_CUENTA) router.replace(RUTA_MI_CUENTA);
+  }, [debeCambiar, pathname, router]);
+
   if (enLogin) {
     return <>{children}</>;
   }
 
-  if (status !== 'authenticated') {
+  if (status !== 'authenticated' || (debeCambiar && pathname !== RUTA_MI_CUENTA)) {
     // 'loading': todavía no se sabe si hay sesión — no mostrar nada del
     // shell para evitar el parpadeo. 'unauthenticated': el efecto de
     // arriba ya está redirigiendo a /login.

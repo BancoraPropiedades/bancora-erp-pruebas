@@ -13,6 +13,7 @@ export interface UsuarioPublico {
   nombreCompleto: string;
   email: string;
   rolAcceso: string;
+  debeCambiarPassword: boolean;
 }
 
 /**
@@ -74,7 +75,13 @@ export class AuthService {
     const payload: JwtPayload = { sub: usuario.id, email: usuario.email, roles: [usuario.rolAcceso] };
     return {
       tokens: { accessToken: this.jwt.sign(payload), refreshToken: this.firmarRefreshToken(payload) },
-      usuario: { id: usuario.id, nombreCompleto: usuario.nombreCompleto, email: usuario.email, rolAcceso: usuario.rolAcceso },
+      usuario: {
+        id: usuario.id,
+        nombreCompleto: usuario.nombreCompleto,
+        email: usuario.email,
+        rolAcceso: usuario.rolAcceso,
+        debeCambiarPassword: usuario.debeCambiarPassword,
+      },
     };
   }
 
@@ -126,7 +133,7 @@ export class AuthService {
     if (passwordNueva === passwordActual) {
       throw new BadRequestException('La contraseña nueva tiene que ser distinta de la actual.');
     }
-    await this.prisma.usuario.update({ where: { id: usuarioId }, data: { passwordHash: await argon2.hash(passwordNueva) } });
+    await this.prisma.usuario.update({ where: { id: usuarioId }, data: { passwordHash: await argon2.hash(passwordNueva), debeCambiarPassword: false } });
     this.audit.record({
       actorId: usuarioId,
       actorType: 'user',

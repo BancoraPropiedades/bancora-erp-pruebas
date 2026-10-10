@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRailPin } from '@/features/rail-pin/useRailPin';
+import { useSession } from '@/shared/lib/api/session';
 import { DOMAIN_NAV_ITEMS, HOME_NAV_ITEM, REPORTS_NAV_ITEM } from '@/shared/config/domains';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@/shared/lib/icons';
 import clsx from 'clsx';
@@ -23,6 +24,7 @@ export interface RailProps {
 export function Rail({ mobileOpen }: RailProps) {
   const { pinned, toggle } = useRailPin();
   const pathname = usePathname();
+  const { roles } = useSession();
   const allItems = [HOME_NAV_ITEM, ...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM];
 
   // Un ítem con hijos arranca expandido si la ruta actual ya está adentro
@@ -95,7 +97,9 @@ export function Rail({ mobileOpen }: RailProps) {
               </div>
               {item.children && abierto && (
                 <div className={styles.subNav}>
-                  {item.children.map((child) => {
+                  {item.children
+                    .filter((child) => !child.roles || child.roles.some((r) => roles.includes(r)))
+                    .map((child) => {
                     const childActive = pathname.startsWith(child.route);
                     return (
                       <Link

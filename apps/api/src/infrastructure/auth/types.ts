@@ -21,4 +21,6 @@ export interface JwtPayload {
  */
 export interface AuthenticatedUser extends JwtPayload {
   nombreCompleto: string;
+  /** Contraseña temporal (panel de Usuarios): la web obliga a cambiarla. */
+  debeCambiarPassword: boolean;
 }

@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 import { ApiError, apiPost } from '@/shared/lib/api/client';
+import { useSession } from '@/shared/lib/api/session';
+import { getUsuario, setUsuario } from '@/shared/lib/api/session-store';
 import { Button, Card } from '@/shared/ui';
 import styles from './mi-cuenta.module.css';
 
@@ -10,6 +12,8 @@ const LARGO_MINIMO = 10;
 
 /** Cambio de la contraseña propia — exige la actual (`POST /auth/cambiar-password`). */
 export function CambiarPasswordCard() {
+  const { usuario } = useSession();
+  const debeCambiar = !!usuario?.debeCambiarPassword;
   const [actual, setActual] = useState('');
   const [nueva, setNueva] = useState('');
   const [repetida, setRepetida] = useState('');
@@ -31,6 +35,9 @@ export function CambiarPasswordCard() {
       setNueva('');
       setRepetida('');
       setListo(true);
+      // Si era una contraseña temporal, la app deja de forzar esta pantalla.
+      const usuario = getUsuario();
+      if (usuario?.debeCambiarPassword) setUsuario({ ...usuario, debeCambiarPassword: false });
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 429
@@ -47,6 +54,12 @@ export function CambiarPasswordCard() {
   return (
     <div className={styles.seccion}>
       <Card title="Contraseña">
+        {debeCambiar && (
+          <p className={styles.avisoTemporal}>
+            Estás usando una contraseña temporal. Elegí una propia para seguir usando Bancora: en “Contraseña actual” poné la
+            temporal que te pasaron.
+          </p>
+        )}
         {listo && <p className={styles.avisoOk}>Tu contraseña quedó cambiada.</p>}
         <form className={styles.form} onSubmit={cambiar}>
           <label>

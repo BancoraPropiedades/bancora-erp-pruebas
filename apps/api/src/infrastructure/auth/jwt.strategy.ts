@@ -47,6 +47,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (!usuario || usuario.deletedAt) {
       throw new UnauthorizedException('El Usuario ya no está activo.');
     }
-    return { sub: usuario.id, email: usuario.email, roles: [usuario.rolAcceso], nombreCompleto: usuario.nombreCompleto };
+    return {
+      sub: usuario.id,
+      email: usuario.email,
+      roles: [usuario.rolAcceso],
+      nombreCompleto: usuario.nombreCompleto,
+      debeCambiarPassword: usuario.debeCambiarPassword,
+    };
   }
 }

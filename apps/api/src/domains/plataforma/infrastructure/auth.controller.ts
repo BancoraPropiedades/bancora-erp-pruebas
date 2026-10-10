@@ -94,7 +94,13 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthenticatedUser) {
     return {
-      usuario: { id: user.sub, nombreCompleto: user.nombreCompleto, email: user.email, rolAcceso: user.roles[0] },
+      usuario: {
+        id: user.sub,
+        nombreCompleto: user.nombreCompleto,
+        email: user.email,
+        rolAcceso: user.roles[0],
+        debeCambiarPassword: user.debeCambiarPassword,
+      },
     };
   }
 
