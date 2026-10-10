@@ -78,7 +78,11 @@ export class GoogleCalendarImportService implements OnModuleInit, OnModuleDestro
   }
 
   async sincronizarTodos(): Promise<void> {
-    const conexiones = await this.prisma.googleCalendarConexion.findMany({ select: { usuarioId: true } });
+    // Un Usuario desactivado (panel de Usuarios) deja de sincronizar, aunque conserve la conexión.
+    const conexiones = await this.prisma.googleCalendarConexion.findMany({
+      where: { usuario: { deletedAt: null } },
+      select: { usuarioId: true },
+    });
     for (const { usuarioId } of conexiones) {
       try {
         await this.sincronizarUsuario(usuarioId);

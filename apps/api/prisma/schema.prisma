@@ -71,24 +71,27 @@ datasource db {
 /// que Lead.agenteAsignadoId, Mensaje.remitenteUsuarioId, etc. puedan
 /// referenciar un Usuario de verdad en los seeds y en la UI.
 model Usuario {
-  id             String    @id @default(uuid()) @db.Uuid
-  nombreCompleto String    @map("nombre_completo")
-  email          String    @unique
+  id                  String    @id @default(uuid()) @db.Uuid
+  nombreCompleto      String    @map("nombre_completo")
+  email               String    @unique
   /// Rol de acceso (docs/00_PROJECT_VISION.md §5.1). Se guarda como texto
   /// simple (valores de AccessRole), no como Catálogo: el RBAC vigente
   /// (RolesGuard) ya resuelve roles desde el claim del JWT, no desde esta
   /// tabla — gobernar este campo como Catálogo se hace junto con el login
   /// real, no por separado en esta etapa (ver informe, decisión D5).
-  rolAcceso      String    @map("rol_acceso")
+  rolAcceso           String    @map("rol_acceso")
   /// Hash argon2 de la contraseña (feat/auth-mvp — docs/00_PROJECT_VISION.md
   /// §5.1, login real). Nullable: es una migración aditiva sobre datos ya
   /// sembrados sin contraseña; un Usuario sin passwordHash simplemente no
   /// puede autenticarse todavía (AuthService lo rechaza con credenciales
   /// inválidas, nunca con un error distinto que revele el motivo).
-  passwordHash   String?   @map("password_hash")
-  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  passwordHash        String?   @map("password_hash")
+  /// La contraseña es temporal (alta o restablecimiento desde el panel de
+  /// Usuarios, 2026-10-10): la web obliga a cambiarla antes de seguir.
+  debeCambiarPassword Boolean   @default(false) @map("debe_cambiar_password")
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tareasAsignadas        Tarea[]                 @relation("TareaAsignadoA")
   eventosAgenda          EventoAgenda[]          @relation("EventoAgendaAgenteAsignado")
