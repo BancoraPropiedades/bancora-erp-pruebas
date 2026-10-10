@@ -74,3 +74,11 @@
   font-size: 0.82rem;
   margin: 0;
 }
+.avisoTemporal {
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--text);
+  font-size: 0.85rem;
+  margin: 0 0 0.75rem;
+}

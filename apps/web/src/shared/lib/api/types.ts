@@ -20,6 +20,16 @@ export interface Usuario {
   rolAcceso: string;
 }
 
+/** Usuario tal como lo ve el panel de Usuarios del administrador (`GET /usuarios/gestion`). */
+export interface UsuarioGestion extends Usuario {
+  debeCambiarPassword: boolean;
+  deletedAt: string | null;
+  createdAt: string;
+  googleCalendarConexion: { googleEmail: string | null } | null;
+}
+
+export type RolAcceso = 'administrador' | 'agente' | 'administracion_contable';
+
 export interface AsignacionRol {
   id: string;
   contactoId: string;

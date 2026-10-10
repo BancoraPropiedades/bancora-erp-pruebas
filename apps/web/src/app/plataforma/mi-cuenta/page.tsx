@@ -81,8 +81,8 @@ function MiCuentaContenido() {
       <Card title="Google Calendar">
         <p className={styles.descripcion}>
           Conectá tu cuenta de Google para que tus Tareas con vencimiento y tus Eventos de Agenda (visitas, firmas,
-          llamados, reuniones) aparezcan también en tu calendario personal. La sincronización va en un solo sentido:
-          lo que cambies acá se refleja en Google, nunca al revés.
+          llamados, reuniones) aparezcan también en tu calendario de Google. Funciona en los dos sentidos: lo que
+          cargues o cambies en Google también aparece en la Agenda de Bancora (se actualiza cada pocos minutos).
         </p>
 
         {estado.conectado ? (

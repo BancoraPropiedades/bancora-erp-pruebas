@@ -23,6 +23,8 @@ export interface SessionUsuario {
   nombreCompleto: string;
   email: string;
   rolAcceso: string;
+  /** Contraseña temporal (panel de Usuarios): la app lleva a Mi cuenta hasta que la cambie. */
+  debeCambiarPassword?: boolean;
 }
 
 type Listener = (usuario: SessionUsuario | null) => void;

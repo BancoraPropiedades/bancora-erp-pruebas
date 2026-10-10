@@ -6,7 +6,7 @@ export default function PlataformaPage() {
     <EmptyState
       icon={SettingsIcon}
       title="Plataforma"
-      description="Este Workspace todavía no tiene pantallas funcionales. Su contenido (Usuarios y Roles, Configuración) se construirá junto con el diseño de este dominio."
+      description="Desde el menú: Mi cuenta (contraseña y Google Calendar) y, para administradores, Usuarios."
     />
   );
 }
