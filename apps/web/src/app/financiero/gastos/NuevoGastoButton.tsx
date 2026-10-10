@@ -16,13 +16,20 @@ const ETIQUETA_PAGADOR: Record<PagadorGasto, string> = {
 };
 
 /** Alta de Gasto (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_3.md). `carteraOrigenId` solo es obligatoria si `pagador=BANCORA` (el gasto realmente sale de una Cartera de Bancora) — validado también en el backend. */
-export function NuevoGastoButton({ onCreado }: { onCreado?: () => void }) {
+export function NuevoGastoButton({
+  onCreado,
+  propiedadFija,
+}: {
+  onCreado?: () => void;
+  /** Desde la ficha de una Propiedad (pestaña Gastos): la Propiedad ya viene elegida y no se cambia. */
+  propiedadFija?: { id: string; etiqueta: string };
+}) {
   const [abierto, setAbierto] = useState(false);
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [categorias, setCategorias] = useState<CatalogoValor[]>([]);
   const [carteras, setCarteras] = useState<Cartera[]>([]);
 
-  const [propiedadId, setPropiedadId] = useState('');
+  const [propiedadId, setPropiedadId] = useState(propiedadFija?.id ?? '');
   const [contratoId, setContratoId] = useState('');
   const [fecha, setFecha] = useState(HOY());
   const [categoriaCodigo, setCategoriaCodigo] = useState('');
@@ -69,7 +76,7 @@ export function NuevoGastoButton({ onCreado }: { onCreado?: () => void }) {
         carteraOrigenId: necesitaCartera ? carteraOrigenId : undefined,
       });
       setAbierto(false);
-      setPropiedadId('');
+      setPropiedadId(propiedadFija?.id ?? '');
       setImporte('');
       onCreado?.();
     } catch (err) {
@@ -90,7 +97,11 @@ export function NuevoGastoButton({ onCreado }: { onCreado?: () => void }) {
             <div className={styles.formGrid}>
               <label>
                 Propiedad
-                <PropiedadSelector value={propiedadId} onChange={(id) => setPropiedadId(id)} />
+                {propiedadFija ? (
+                  <input value={propiedadFija.etiqueta} disabled />
+                ) : (
+                  <PropiedadSelector value={propiedadId} onChange={(id) => setPropiedadId(id)} />
+                )}
               </label>
               <label>
                 Contrato (opcional)

@@ -430,3 +430,32 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Pestaña Documentos (2026-10-10). */
+.subidaDocumento {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 0.9rem;
+  align-items: end;
+}
+.subidaDocumento select,
+.subidaDocumento input:not([type='file']) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+}
+.subidaDocumento input[type='file'] {
+  font: inherit;
+  font-weight: 400;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+@media (max-width: 780px) {
+  .subidaDocumento {
+    grid-template-columns: 1fr;
+  }
+}

@@ -95,6 +95,7 @@ model Usuario {
 
   tareasAsignadas        Tarea[]                 @relation("TareaAsignadoA")
   notasPropiedad         PropiedadNota[]
+  documentosPropiedad    PropiedadDocumento[]
   eventosAgenda          EventoAgenda[]          @relation("EventoAgendaAgenteAsignado")
   googleCalendarConexion GoogleCalendarConexion?
   googleCalendarEventos  GoogleCalendarEvento[]
@@ -461,6 +462,7 @@ model Propiedad {
   imagenes               PropiedadImagen[]
   notas                  PropiedadNota[]
   caracteristicas        PropiedadCaracteristica[]
+  documentos             PropiedadDocumento[]
   titularidades          Titularidad[]
   contratos              Contrato[]
   movimientosFinancieros MovimientoFinanciero[]
@@ -523,6 +525,39 @@ model PropiedadNota {
 
   @@index([propiedadId, createdAt])
   @@map("propiedad_notas")
+}
+
+enum CategoriaDocumentoPropiedad {
+  ESCRITURA
+  PLANO
+  CONTRATO
+  IMPUESTOS_SERVICIOS
+  REGLAMENTO
+  TASACION
+  OTRO
+
+  @@map("categoria_documento_propiedad")
+}
+
+/// Documentos de la Propiedad (2026-10-10): escrituras, planos, boletas…
+/// Archivos privados en el almacenamiento S3 (mismo bucket que las fotos),
+/// servidos solo con sesión. Solo el administrador los borra.
+model PropiedadDocumento {
+  id             String                      @id @default(uuid()) @db.Uuid
+  propiedadId    String                      @map("propiedad_id") @db.Uuid
+  propiedad      Propiedad                   @relation(fields: [propiedadId], references: [id], onDelete: Cascade)
+  categoria      CategoriaDocumentoPropiedad @default(OTRO)
+  descripcion    String?
+  nombreOriginal String                      @map("nombre_original")
+  storageKey     String                      @unique @map("storage_key")
+  mimeType       String                      @map("mime_type")
+  tamanoBytes    Int                         @map("tamano_bytes")
+  subidoPorId    String                      @map("subido_por_id") @db.Uuid
+  subidoPor      Usuario                     @relation(fields: [subidoPorId], references: [id])
+  createdAt      DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([propiedadId, createdAt])
+  @@map("propiedad_documentos")
 }
 
 /// Oferta — comercialización vigente de una Propiedad (docs/01_5_DOMAIN_MODEL.md
