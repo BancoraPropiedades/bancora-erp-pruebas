@@ -6,11 +6,12 @@ import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
-import { CalendarIcon, CreditCardIcon, DollarSignIcon, FolderIcon, UsersIcon } from '@/shared/lib/icons';
+import { CreditCardIcon, DollarSignIcon, FolderIcon, UsersIcon } from '@/shared/lib/icons';
 import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
 import { NuevaOfertaButton } from '../../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
+import { BitacoraPropiedad } from './BitacoraPropiedad';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
@@ -55,11 +56,6 @@ const NO_IMPLEMENTADO: Record<string, { icon: typeof UsersIcon; title: string; d
     icon: FolderIcon,
     title: 'Documentos no implementado',
     description: 'El dominio Documentos/Archivos todavía no está implementado (docs/00_6_DATA_PHILOSOPHY.md §9-10).',
-  },
-  historial: {
-    icon: CalendarIcon,
-    title: 'Historial no implementado',
-    description: 'El registro de auditoría de esta Propiedad (docs/00_6_DATA_PHILOSOPHY.md §13) todavía no está expuesto en el CRM.',
   },
 };
 
@@ -345,6 +341,9 @@ export function PropiedadDetail({
           )}
         </Card>
       )}
+
+      {/* La key recarga la bitácora cuando cambia el estado desde el encabezado. */}
+      {tab === 'historial' && <BitacoraPropiedad key={propiedad.estadoActualizadoEn ?? 'inicial'} propiedadId={propiedad.id} />}
 
       {noImplementado && (
         <EmptyState icon={noImplementado.icon} title={noImplementado.title} description={noImplementado.description} />

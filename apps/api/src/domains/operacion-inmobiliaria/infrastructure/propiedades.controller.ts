@@ -37,7 +37,7 @@ export class PropiedadesController {
     @Body() dto: CambiarEstadoPropiedadDto,
     @CurrentUserId() actorId: string,
   ) {
-    return this.propiedades.cambiarEstado(id, dto.estado, actorId);
+    return this.propiedades.cambiarEstado(id, dto.estado, dto.nota, actorId);
   }
 
   @Patch(':id')

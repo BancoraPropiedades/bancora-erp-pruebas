@@ -16,6 +16,8 @@ import { ImportacionFeedController } from './infrastructure/importacion-feed.con
 import { OfertasController } from './infrastructure/ofertas.controller';
 import { PropiedadImagenesController } from './infrastructure/propiedad-imagenes.controller';
 import { PropiedadesController } from './infrastructure/propiedades.controller';
+import { PropiedadNotasController } from './infrastructure/propiedad-notas.controller';
+import { PropiedadNotasService } from './application/propiedad-notas.service';
 import { TitularidadesController } from './infrastructure/titularidades.controller';
 
 /**
@@ -39,11 +41,12 @@ import { TitularidadesController } from './infrastructure/titularidades.controll
 @Module({
   imports: [PlataformaModule, ComercialModule, AuditModule, StorageModule],
   providers: [
+    PropiedadNotasService,
     { provide: GLASSPROP_FEED_CLIENT, useClass: HttpGlasspropFeedClient },
     ImportacionFeedService,
     PropiedadesService,
     PropiedadImagenesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
-  controllers: [PropiedadesController, PropiedadImagenesController, ImportacionFeedController, OfertasController, TitularidadesController, ContratosController],
+  controllers: [PropiedadesController, PropiedadNotasController, PropiedadImagenesController, ImportacionFeedController, OfertasController, TitularidadesController, ContratosController],
   exports: [PropiedadesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
 })
 export class OperacionInmobiliariaModule {}
