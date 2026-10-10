@@ -20,6 +20,27 @@ export interface Usuario {
   rolAcceso: string;
 }
 
+export type CategoriaDocumentoPropiedad =
+  | 'ESCRITURA'
+  | 'PLANO'
+  | 'CONTRATO'
+  | 'IMPUESTOS_SERVICIOS'
+  | 'REGLAMENTO'
+  | 'TASACION'
+  | 'OTRO';
+
+/** Documento de una Propiedad (2026-10-10); el archivo se pide a `/propiedades/:id/documentos/:docId/archivo`. */
+export interface DocumentoPropiedad {
+  id: string;
+  categoria: CategoriaDocumentoPropiedad;
+  descripcion: string | null;
+  nombreOriginal: string;
+  mimeType: string;
+  tamanoBytes: number;
+  createdAt: string;
+  subidoPor: { id: string; nombreCompleto: string };
+}
+
 /** Entrada de la bitácora de una Propiedad (2026-10-10). Inmutable. */
 export interface NotaPropiedad {
   id: string;

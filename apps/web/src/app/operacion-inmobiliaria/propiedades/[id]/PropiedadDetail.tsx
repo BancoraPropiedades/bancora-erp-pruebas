@@ -6,13 +6,15 @@ import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
-import { CreditCardIcon, DollarSignIcon, FolderIcon, UsersIcon } from '@/shared/lib/icons';
+import { CreditCardIcon, UsersIcon } from '@/shared/lib/icons';
 import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
 import { NuevaOfertaButton } from '../../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
 import { BitacoraPropiedad } from './BitacoraPropiedad';
 import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
+import { DocumentosPropiedad } from './DocumentosPropiedad';
+import { GastosPropiedad } from './GastosPropiedad';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
@@ -43,20 +45,11 @@ const TABS = [
  * representa algo real de la operación, no pertenece al sistema").
  */
 const NO_IMPLEMENTADO: Record<string, { icon: typeof UsersIcon; title: string; description: string }> = {
-  gastos: {
-    icon: DollarSignIcon,
-    title: 'Gastos no implementado',
-    description: 'El dominio Financiero todavía no tiene pantallas funcionales — se construirá junto con Liquidaciones.',
-  },
   liquidaciones: {
     icon: CreditCardIcon,
-    title: 'Liquidaciones no implementado',
-    description: 'El dominio Financiero todavía no tiene pantallas funcionales — se construirá junto con Gastos.',
-  },
-  documentos: {
-    icon: FolderIcon,
-    title: 'Documentos no implementado',
-    description: 'El dominio Documentos/Archivos todavía no está implementado (docs/00_6_DATA_PHILOSOPHY.md §9-10).',
+    title: 'Liquidaciones: próximamente',
+    description:
+      'La liquidación al propietario (cobranzas menos gastos y comisión) es el próximo módulo del plan. Mientras tanto, los gastos de esta propiedad están en la pestaña Gastos.',
   },
 };
 
@@ -336,6 +329,10 @@ export function PropiedadDetail({
       )}
 
       {/* La key recarga la bitácora cuando cambia el estado desde el encabezado. */}
+      {tab === 'gastos' && <GastosPropiedad propiedadId={propiedad.id} etiqueta={direccion} />}
+
+      {tab === 'documentos' && <DocumentosPropiedad propiedadId={propiedad.id} />}
+
       {tab === 'historial' && <BitacoraPropiedad key={propiedad.estadoActualizadoEn ?? 'inicial'} propiedadId={propiedad.id} />}
 
       {noImplementado && (
