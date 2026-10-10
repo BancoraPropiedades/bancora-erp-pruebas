@@ -20,6 +20,17 @@ export interface Usuario {
   rolAcceso: string;
 }
 
+/** Entrada de la bitácora de una Propiedad (2026-10-10). Inmutable. */
+export interface NotaPropiedad {
+  id: string;
+  tipo: 'NOTA' | 'CAMBIO_ESTADO';
+  texto: string;
+  estadoAnterior: EstadoPropiedad | null;
+  estadoNuevo: EstadoPropiedad | null;
+  createdAt: string;
+  autor: { id: string; nombreCompleto: string };
+}
+
 /** Usuario tal como lo ve el panel de Usuarios del administrador (`GET /usuarios/gestion`). */
 export interface UsuarioGestion extends Usuario {
   debeCambiarPassword: boolean;
