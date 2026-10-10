@@ -54,6 +54,16 @@ export function refreshTokenCookieOptions(maxAgeMs: number): CookieOptions {
 }
 
 /**
+ * Nonce del flujo OAuth de Google Calendar (2026-10-08): solo viaja a las
+ * rutas de la integración y dura lo mismo que el `state` firmado.
+ */
+export const GOOGLE_OAUTH_NONCE_COOKIE = 'bancora_google_oauth';
+
+export function googleOAuthNonceCookieOptions(maxAgeMs?: number): CookieOptions {
+  return { ...baseOptions(), path: '/api/integraciones/google-calendar', ...(maxAgeMs ? { maxAge: maxAgeMs } : {}) };
+}
+
+/**
  * Convierte el formato corto de `ms`/`jsonwebtoken` ("15m", "7d", "1h",
  * "30s") a milisegundos, para `maxAge` de cookie. Parser propio en vez de
  * agregar la dependencia `ms` — el formato que usan `JWT_ACCESS_EXPIRES_IN`/
