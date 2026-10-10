@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
+import { separarCaracteristicas } from '../domain/caracteristicas';
 import { mapearPropiedadFeed, nombreFotoFeed, type PropiedadMapeada } from '../domain/feed-glassprop.mapeo';
 import { MAX_IMAGENES_POR_PROPIEDAD, PropiedadImagenesService } from './propiedad-imagenes.service';
 import { OfertasService } from './ofertas.service';
@@ -145,8 +146,19 @@ export class ImportacionFeedService {
         const expensasMonedaId = m.expensasMonedaCodigo
           ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, m.expensasMonedaCodigo)
           : null;
+        const caracteristicaIds = await Promise.all(
+          separarCaracteristicas(m.caracteristicasCodigos).fisicas.map((c) =>
+            this.catalogos.obtenerId(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD, c),
+          ),
+        );
         propiedad = await this.prisma.propiedad.create({
-          data: { ...m.datos, tipoPropiedadId, expensasMonedaId, referenciaExterna: m.referenciaExterna },
+          data: {
+            ...m.datos,
+            tipoPropiedadId,
+            expensasMonedaId,
+            referenciaExterna: m.referenciaExterna,
+            caracteristicas: { create: caracteristicaIds.map((caracteristicaId) => ({ caracteristicaId, createdBy: actorId })) },
+          },
         });
         this.audit.record({
           actorId,
@@ -176,7 +188,7 @@ export class ImportacionFeedService {
             codigoReferencia: oferta.codigoReferencia,
             condicionesComerciales: oferta.condicionesComerciales,
             linkPublicacion: oferta.linkPublicacion,
-            caracteristicasCodigos: m.caracteristicasCodigos,
+            caracteristicasCodigos: separarCaracteristicas(m.caracteristicasCodigos).comerciales,
           },
           actorId,
         );

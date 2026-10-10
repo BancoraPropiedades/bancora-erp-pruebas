@@ -323,6 +323,47 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
     });
   });
 
+  describe('Características de la Propiedad', () => {
+    let id: string;
+
+    beforeAll(async () => {
+      const res = await agente.post('/api/propiedades').send({
+        tipoPropiedadCodigo: 'casa',
+        direccionCalle: `${RUN} Caracteristicas`,
+        direccionAltura: '30',
+        caracteristicasCodigos: ['pileta'],
+      });
+      expect(res.status).toBe(201);
+      id = res.body.id;
+      expect(res.body.caracteristicas.map((c: { caracteristica: { codigo: string } }) => c.caracteristica.codigo)).toEqual(['pileta']);
+    });
+
+    it('las físicas se reemplazan desde la Propiedad', async () => {
+      const res = await agente.patch(`/api/propiedades/${id}`).send({ caracteristicasCodigos: ['parrilla', 'calefaccion'] });
+      expect(res.status).toBe(200);
+      const codigos = res.body.caracteristicas.map((c: { caracteristica: { codigo: string } }) => c.caracteristica.codigo);
+      expect(codigos.sort()).toEqual(['calefaccion', 'parrilla']);
+      expect((await agente.patch(`/api/propiedades/${id}`).send({ caracteristicasCodigos: [] })).body.caracteristicas).toEqual([]);
+    });
+
+    it('las comerciales no van en la Propiedad y las físicas no van en la Oferta', async () => {
+      const enPropiedad = await agente.patch(`/api/propiedades/${id}`).send({ caracteristicasCodigos: ['amoblado'] });
+      expect(enPropiedad.status).toBe(400);
+      const enOferta = await agente.post('/api/ofertas').send({
+        propiedadId: id,
+        operacionCodigo: 'alquiler',
+        precio: 500000,
+        monedaCodigo: 'ARS',
+        estadoPublicacionCodigo: 'borrador',
+        vigenteDesde: '2026-10-01',
+        codigoReferencia: `${RUN}-car`,
+        caracteristicasCodigos: ['pileta'],
+      });
+      expect(enOferta.status).toBe(400);
+      expect(enOferta.body.message).toContain('Características de la Propiedad');
+    });
+  });
+
   describe('Bitácora de la Propiedad', () => {
     let id: string;
 
