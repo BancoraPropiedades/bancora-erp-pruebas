@@ -59,11 +59,33 @@ export class PropiedadesService {
     private readonly audit: AuditService,
   ) {}
 
-  listar({ q, estado }: ListarPropiedadesQuery = {}) {
+  listar({ q, estado, tipo, operacion, barrio, precioMin, precioMax, moneda }: ListarPropiedadesQuery = {}) {
+    const filtraPrecio = precioMin !== undefined || precioMax !== undefined;
+    if (filtraPrecio && !moneda) {
+      throw new BadRequestException('Para filtrar por precio indicá la moneda (USD o ARS).');
+    }
+    if (precioMin !== undefined && precioMax !== undefined && precioMin > precioMax) {
+      throw new BadRequestException('El precio mínimo no puede ser mayor que el máximo.');
+    }
+    // Operación y precio se evalúan sobre la MISMA Oferta vigente (no "alguna en venta" y "alguna barata").
+    const oferta =
+      operacion || filtraPrecio
+        ? {
+            some: {
+              vigenteHasta: null,
+              ...(operacion ? { operacion: { codigo: operacion } } : {}),
+              ...(moneda && filtraPrecio ? { moneda: { codigo: moneda } } : {}),
+              ...(filtraPrecio ? { precio: { gte: precioMin, lte: precioMax } } : {}),
+            },
+          }
+        : undefined;
     return this.prisma.propiedad.findMany({
       where: {
         deletedAt: null,
         ...(estado ? { estado } : {}),
+        ...(tipo ? { tipoPropiedad: { codigo: tipo } } : {}),
+        ...(barrio ? { direccionBarrio: { equals: barrio, mode: 'insensitive' as const } } : {}),
+        ...(oferta ? { ofertas: oferta } : {}),
         ...(q
           ? {
               OR: [
@@ -74,9 +96,29 @@ export class PropiedadesService {
             }
           : {}),
       },
-      include: { tipoPropiedad: true, imagenes: INCLUDE_PORTADA, _count: { select: { ofertas: true, imagenes: true } } },
+      include: {
+        tipoPropiedad: true,
+        imagenes: INCLUDE_PORTADA,
+        _count: { select: { ofertas: true, imagenes: true } },
+        // Ofertas vigentes con su precio, para la columna del listado.
+        ofertas: {
+          where: { vigenteHasta: null },
+          select: { id: true, precio: true, operacion: { select: { codigo: true, etiqueta: true } }, moneda: { select: { codigo: true } } },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  /** Barrios cargados (sin repetir) con cuántas Propiedades tiene cada uno — opciones del filtro. */
+  async barrios() {
+    const grupos = await this.prisma.propiedad.groupBy({
+      by: ['direccionBarrio'],
+      where: { deletedAt: null, direccionBarrio: { not: null } },
+      _count: { _all: true },
+      orderBy: { direccionBarrio: 'asc' },
+    });
+    return grupos.map((g) => ({ barrio: g.direccionBarrio!, cantidad: g._count._all }));
   }
 
   async obtener(id: string) {

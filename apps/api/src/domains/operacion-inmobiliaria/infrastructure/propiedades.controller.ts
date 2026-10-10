@@ -21,6 +21,12 @@ export class PropiedadesController {
     return this.propiedades.listar(filtros);
   }
 
+  /** Antes de `:id`: si no, "barrios" se tomaría como un id. */
+  @Get('barrios')
+  barrios() {
+    return this.propiedades.barrios();
+  }
+
   @Get(':id')
   obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.propiedades.obtener(id);

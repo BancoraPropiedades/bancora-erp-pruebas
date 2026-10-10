@@ -323,6 +323,73 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
     });
   });
 
+  describe('Filtros del listado', () => {
+    const ids: Record<string, string> = {};
+    const barrio = `${RUN} Barrio Filtro`;
+
+    beforeAll(async () => {
+      const alta = async (clave: string, tipo: string, oferta?: { operacionCodigo: string; precio: number; monedaCodigo: string }) => {
+        const res = await agente.post('/api/propiedades').send({
+          tipoPropiedadCodigo: tipo,
+          direccionCalle: `${RUN} Filtro ${clave}`,
+          direccionAltura: '1',
+          direccionBarrio: barrio,
+        });
+        ids[clave] = res.body.id;
+        if (oferta) {
+          const o = await agente.post('/api/ofertas').send({
+            propiedadId: res.body.id,
+            estadoPublicacionCodigo: 'publicada',
+            vigenteDesde: '2026-10-01',
+            codigoReferencia: `${RUN}-f-${clave}`,
+            ...oferta,
+          });
+          expect(o.status).toBe(201);
+        }
+      };
+      await alta('casaVenta', 'casa', { operacionCodigo: 'venta', precio: 150000, monedaCodigo: 'USD' });
+      await alta('deptoAlquiler', 'departamento', { operacionCodigo: 'alquiler', precio: 600000, monedaCodigo: 'ARS' });
+      await alta('deptoVentaCaro', 'departamento', { operacionCodigo: 'venta', precio: 400000, monedaCodigo: 'USD' });
+      await alta('terrenoSinOferta', 'terreno');
+    });
+
+    const buscar = async (query: Record<string, string | number>) => {
+      const res = await agente.get('/api/propiedades').query({ barrio, ...query });
+      expect(res.status).toBe(200);
+      return (res.body as { id: string }[]).map((p) => p.id).sort();
+    };
+
+    it('por barrio (sin distinguir mayúsculas) y tipo', async () => {
+      expect(await buscar({ barrio: barrio.toUpperCase() })).toHaveLength(4);
+      expect(await buscar({ tipo: 'departamento' })).toEqual([ids.deptoAlquiler, ids.deptoVentaCaro].sort());
+    });
+
+    it('por operación con oferta vigente', async () => {
+      expect(await buscar({ operacion: 'venta' })).toEqual([ids.casaVenta, ids.deptoVentaCaro].sort());
+      expect(await buscar({ operacion: 'alquiler' })).toEqual([ids.deptoAlquiler]);
+    });
+
+    it('por rango de precio en una moneda, sobre la misma oferta', async () => {
+      expect(await buscar({ moneda: 'USD', precioMax: 200000 })).toEqual([ids.casaVenta]);
+      expect(await buscar({ moneda: 'USD', precioMin: 200000 })).toEqual([ids.deptoVentaCaro]);
+      expect(await buscar({ moneda: 'ARS', precioMin: 100000, operacion: 'venta' })).toEqual([]);
+    });
+
+    it('el listado trae el precio vigente y los barrios con su cantidad', async () => {
+      const res = await agente.get('/api/propiedades').query({ barrio, tipo: 'casa' });
+      expect(res.body[0].ofertas[0]).toMatchObject({ precio: '150000', moneda: { codigo: 'USD' }, operacion: { codigo: 'venta' } });
+      const barrios = await agente.get('/api/propiedades/barrios');
+      expect(barrios.body).toContainEqual({ barrio, cantidad: 4 });
+    });
+
+    it('precio sin moneda, rango invertido o valores inválidos se rechazan', async () => {
+      expect((await agente.get('/api/propiedades').query({ precioMin: 1 })).status).toBe(400);
+      expect((await agente.get('/api/propiedades').query({ moneda: 'USD', precioMin: 10, precioMax: 5 })).status).toBe(400);
+      expect((await agente.get('/api/propiedades').query({ operacion: 'permuta' })).status).toBe(400);
+      expect((await agente.get('/api/propiedades').query({ moneda: 'USD', precioMin: 'mucho' })).status).toBe(400);
+    });
+  });
+
   describe('Características de la Propiedad', () => {
     let id: string;
 
