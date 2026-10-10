@@ -1,4 +1,4 @@
-import { Raleway, Source_Sans_3 } from 'next/font/google';
+import localFont from 'next/font/local';
 import clsx from 'clsx';
 import { CommandPaletteProvider } from '@/features/command-palette/CommandPaletteContext';
 import { ThemeProvider } from '@/features/theme-toggle/ThemeProvider';
@@ -18,9 +18,15 @@ import '@/shared/design-system/tokens/base.css';
  * Tipografías reales de marca (docs/00_5_PRODUCT_PHILOSOPHY.md — Raleway/
  * Source Sans Pro) — hasta acá `bancora.css` las declaraba pero nunca se
  * cargaban en ningún lado, así que toda la app rendereaba en el fallback
- * de sistema. `next/font/google` las autohostea (sin llamada a Google en
- * runtime) y expone cada una como variable CSS que `bancora.css` consume
- * — cero cambios en el Design System, misma separación de siempre.
+ * de sistema. `next/font` las sirve desde el propio dominio y expone cada
+ * una como variable CSS que `bancora.css` consume — cero cambios en el
+ * Design System, misma separación de siempre.
+ *
+ * 2026-10-10: pasan de `next/font/google` a `next/font/local` con los woff2
+ * versionados en `./fonts/` (ver su README y licencias OFL). Con
+ * `next/font/google` cada `next build` descargaba las fuentes de
+ * fonts.googleapis.com y esa descarga fallaba de forma intermitente en CI.
+ * Son los mismos archivos variables (subset latin) que bajaba antes.
  *
  * "Source Sans Pro" ya no existe en el catálogo de Google Fonts (fue
  * renombrada) — se usa su sucesora directa "Source Sans 3", visualmente
@@ -29,8 +35,20 @@ import '@/shared/design-system/tokens/base.css';
  * Revisión estética 2026-09-22: se retiró Playfair Display (era la única
  * fuente en cursiva de la app) — dos familias rectas en vez de tres.
  */
-const raleway = Raleway({ subsets: ['latin'], weight: ['500', '600', '700', '800'], variable: '--font-raleway', display: 'swap' });
-const sourceSans = Source_Sans_3({ subsets: ['latin'], weight: ['400', '600', '700'], variable: '--font-source-sans', display: 'swap' });
+const raleway = localFont({
+  src: './fonts/Raleway-latin.woff2',
+  weight: '500 800',
+  style: 'normal',
+  variable: '--font-raleway',
+  display: 'swap',
+});
+const sourceSans = localFont({
+  src: './fonts/SourceSans3-latin.woff2',
+  weight: '400 700',
+  style: 'normal',
+  variable: '--font-source-sans',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'Bancora Propiedades — Sistema de Gestión',
