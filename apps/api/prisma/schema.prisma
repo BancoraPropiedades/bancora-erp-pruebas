@@ -144,6 +144,7 @@ model CatalogoValor {
   ofertasPorMoneda                 Oferta[]                     @relation("OfertaMoneda")
   ofertasPorEstadoPublicacion      Oferta[]                     @relation("OfertaEstadoPublicacion")
   ofertaCaracteristicas            OfertaCaracteristica[]       @relation("OfertaCaracteristicaValor")
+  propiedadCaracteristicas         PropiedadCaracteristica[]    @relation("PropiedadCaracteristicaValor")
   importacionesPorTipoFuente       Importacion[]                @relation("ImportacionTipoFuente")
   importacionItemsPorClasificacion ImportacionItem[]            @relation("ImportacionItemClasificacion")
   asignacionesRolPorTipo           AsignacionRol[]              @relation("AsignacionRolTipo")
@@ -459,6 +460,7 @@ model Propiedad {
   ofertas                Oferta[]
   imagenes               PropiedadImagen[]
   notas                  PropiedadNota[]
+  caracteristicas        PropiedadCaracteristica[]
   titularidades          Titularidad[]
   contratos              Contrato[]
   movimientosFinancieros MovimientoFinanciero[]
@@ -569,6 +571,21 @@ model OfertaCaracteristica {
 
   @@id([ofertaId, caracteristicaId])
   @@map("oferta_caracteristicas")
+}
+
+/// Características físicas del inmueble (pileta, parrilla, calefacción…),
+/// 2026-10-10: antes se cargaban en cada Oferta; las comerciales (amoblado,
+/// acepta mascotas, apto crédito) siguen allá. Ver `domain/caracteristicas.ts`.
+model PropiedadCaracteristica {
+  propiedadId      String        @map("propiedad_id") @db.Uuid
+  propiedad        Propiedad     @relation(fields: [propiedadId], references: [id], onDelete: Cascade)
+  caracteristicaId String        @map("caracteristica_id") @db.Uuid
+  caracteristica   CatalogoValor @relation("PropiedadCaracteristicaValor", fields: [caracteristicaId], references: [id])
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy        String?       @map("created_by") @db.Uuid
+
+  @@id([propiedadId, caracteristicaId])
+  @@map("propiedad_caracteristicas")
 }
 
 /// Titularidad — entidad explícita y distinta de la Asignación de Rol

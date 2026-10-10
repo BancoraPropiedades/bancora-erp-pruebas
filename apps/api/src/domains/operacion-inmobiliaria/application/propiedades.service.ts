@@ -4,6 +4,7 @@ import { AuditService } from '@infrastructure/audit/audit.service';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
+import { esCaracteristicaComercial } from '../domain/caracteristicas';
 import type { ActualizarPropiedadDto } from '../infrastructure/dto/actualizar-propiedad.dto';
 import type { CrearPropiedadDto } from '../infrastructure/dto/crear-propiedad.dto';
 import type { ListarPropiedadesQuery } from '../infrastructure/dto/listar-propiedades.query';
@@ -16,7 +17,8 @@ const INCLUDE_DETALLE = {
   expensasMoneda: true,
   imagenes: INCLUDE_PORTADA,
   _count: { select: { imagenes: true } },
-  ofertas: { include: { operacion: true, moneda: true, estadoPublicacion: true } },
+  ofertas: { include: { operacion: true, moneda: true, estadoPublicacion: true, caracteristicas: { include: { caracteristica: true } } } },
+  caracteristicas: { include: { caracteristica: true }, orderBy: { caracteristica: { orden: 'asc' } } },
 } as const;
 
 /** Campos de texto/número que se copian tal cual del DTO (los de catálogo se resuelven aparte). */
@@ -84,7 +86,7 @@ export class PropiedadesService {
   }
 
   async crear(dto: CrearPropiedadDto, actorId: string) {
-    const datos = await this.armarDatos(dto, null);
+    const datos = await this.armarDatos(dto, null, actorId);
     const propiedad = await this.prisma.propiedad.create({
       data: datos as Prisma.PropiedadUncheckedCreateInput,
       include: INCLUDE_DETALLE,
@@ -106,7 +108,7 @@ export class PropiedadesService {
     for (const campo of OBLIGATORIOS) {
       if (dto[campo] === null) throw new BadRequestException(`"${campo}" no puede quedar vacío.`);
     }
-    const datos = await this.armarDatos(dto, actual);
+    const datos = await this.armarDatos(dto, actual, actorId);
     const propiedad = await this.prisma.propiedad.update({ where: { id }, data: datos, include: INCLUDE_DETALLE });
     this.audit.record({
       actorId,
@@ -164,6 +166,7 @@ export class PropiedadesService {
   private async armarDatos(
     dto: CrearPropiedadDto | ActualizarPropiedadDto,
     actual: { expensasMonto: Prisma.Decimal | null; expensasMonedaId: string | null } | null,
+    actorId: string,
   ): Promise<Prisma.PropiedadUncheckedUpdateInput> {
     const datos: Record<string, unknown> = {};
     for (const campo of CAMPOS_DIRECTOS) {
@@ -186,6 +189,21 @@ export class PropiedadesService {
       throw new BadRequestException('Indicá la moneda de las expensas.');
     }
     if (montoFinal === null && monedaFinal !== null) datos.expensasMonedaId = null;
+
+    if (dto.caracteristicasCodigos !== undefined) {
+      const comerciales = dto.caracteristicasCodigos.filter(esCaracteristicaComercial);
+      if (comerciales.length) {
+        throw new BadRequestException(
+          `${comerciales.join(', ')} depende de cada operación: cargalo en la Oferta, no en la Propiedad.`,
+        );
+      }
+      const ids = await Promise.all(
+        dto.caracteristicasCodigos.map((c) => this.catalogos.obtenerId(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD, c)),
+      );
+      const nuevas = ids.map((caracteristicaId) => ({ caracteristicaId, createdBy: actorId }));
+      // En un alta se crean; en una edición se reemplaza el conjunto entero.
+      datos.caracteristicas = actual ? { deleteMany: {}, create: nuevas } : { create: nuevas };
+    }
 
     return datos;
   }

@@ -1,8 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
+import { esCaracteristicaComercial } from '../domain/caracteristicas';
 import { Prisma } from '@prisma/client';
 import type { ActualizarOfertaDto } from '../infrastructure/dto/actualizar-oferta.dto';
 import type { CrearOfertaDto } from '../infrastructure/dto/crear-oferta.dto';
@@ -43,6 +44,7 @@ export class OfertasService {
       this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, dto.monedaCodigo),
       this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_PUBLICACION_OFERTA, dto.estadoPublicacionCodigo),
     ]);
+    this.validarSoloComerciales(dto.caracteristicasCodigos);
     const caracteristicaIds = dto.caracteristicasCodigos
       ? await Promise.all(dto.caracteristicasCodigos.map((c) => this.catalogos.obtenerId(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD, c)))
       : [];
@@ -112,6 +114,7 @@ export class OfertasService {
     const estadoPublicacionId = dto.estadoPublicacionCodigo
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_PUBLICACION_OFERTA, dto.estadoPublicacionCodigo)
       : undefined;
+    this.validarSoloComerciales(dto.caracteristicasCodigos);
     const caracteristicaIds = dto.caracteristicasCodigos
       ? await Promise.all(dto.caracteristicasCodigos.map((c) => this.catalogos.obtenerId(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD, c)))
       : undefined;
@@ -167,5 +170,15 @@ export class OfertasService {
       occurredAt: new Date(),
     });
     return oferta;
+  }
+
+  /** Desde 2026-10-10 la Oferta solo lleva características comerciales; las físicas son de la Propiedad. */
+  private validarSoloComerciales(codigos: string[] | undefined): void {
+    const fisicas = (codigos ?? []).filter((c) => !esCaracteristicaComercial(c));
+    if (fisicas.length) {
+      throw new BadRequestException(
+        `${fisicas.join(', ')} es del inmueble: cargalo en la pestaña Características de la Propiedad.`,
+      );
+    }
   }
 }

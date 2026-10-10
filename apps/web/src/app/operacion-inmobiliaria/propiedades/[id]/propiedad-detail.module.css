@@ -396,3 +396,37 @@
   font-size: 0.76rem;
   color: var(--text-faint);
 }
+
+/* Pestaña Características (2026-10-10). */
+.caracteristicas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.caracteristica {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.caracteristica:hover {
+  border-color: var(--border-strong);
+}
+.caracteristica[data-activa='true'] {
+  background: var(--accent-soft, var(--warning-soft));
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+.caracteristica:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

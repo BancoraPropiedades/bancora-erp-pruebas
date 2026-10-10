@@ -1,4 +1,4 @@
-import { IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 
 /**
  * Alta de Propiedad (docs/02_DATABASE_DESIGN.md §6, ampliada 2026-09-30 con
@@ -102,4 +102,16 @@ export class CrearPropiedadDto {
   @IsString()
   @MaxLength(4000)
   notasInternas?: string | null;
+
+  /**
+   * Características FÍSICAS del inmueble (códigos de `caracteristica_propiedad`:
+   * pileta, parrilla, calefacción…). Si viene, reemplaza el conjunto. Las
+   * comerciales (amoblado, acepta mascotas, apto crédito) van en la Oferta.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  caracteristicasCodigos?: string[];
 }

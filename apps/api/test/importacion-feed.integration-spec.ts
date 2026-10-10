@@ -46,6 +46,7 @@ describe('Operación Inmobiliaria — importación del feed web (integración HT
     { id: 1, codAttribute: 'room_amount', nameAttribute: 'Ambientes', typeAttribute: 'number', attribute_group: { nameAttributeGroup: 'Información básica' } },
     { id: 24, codAttribute: 'Agua Corriente', nameAttribute: 'Agua Corriente', typeAttribute: 'boolean', attribute_group: { nameAttributeGroup: 'Servicios' } },
     { id: 53, codAttribute: 'Amoblado', nameAttribute: 'Amoblado', typeAttribute: 'boolean', attribute_group: { nameAttributeGroup: 'Otras' } },
+    { id: 73, codAttribute: 'Pileta', nameAttribute: 'Pileta', typeAttribute: 'boolean', attribute_group: { nameAttributeGroup: 'Otras' } },
   ];
   const propiedadFeed = (id: number, titulo: string, fotos: number): FeedPropiedad => ({
     id,
@@ -71,6 +72,7 @@ describe('Operación Inmobiliaria — importación del feed web (integración HT
       { idAttribute: 1, value: '3' },
       { idAttribute: 24, value: '1' },
       { idAttribute: 53, value: '1' },
+      { idAttribute: 73, value: '1' },
     ],
     main_asset: [{ id: id * 10, path: `/f/${id}-0.webp`, order: 0 }],
     asset: Array.from({ length: fotos - 1 }, (_, i) => ({ id: id * 10 + i + 1, path: `/f/${id}-${i + 1}.webp`, order: i + 1 })),
@@ -162,12 +164,18 @@ describe('Operación Inmobiliaria — importación del feed web (integración HT
 
     const nueva = await prisma.propiedad.findUnique({
       where: { referenciaExterna: `glassprop:${ids.nueva}` },
-      include: { ofertas: { include: { caracteristicas: { include: { caracteristica: true } } } }, imagenes: { orderBy: { orden: 'asc' } } },
+      include: {
+        ofertas: { include: { caracteristicas: { include: { caracteristica: true } } } },
+        caracteristicas: { include: { caracteristica: true } },
+        imagenes: { orderBy: { orden: 'asc' } },
+      },
     });
     expect(nueva).toMatchObject({ ambientes: 3, servicios: 'Agua Corriente', direccionAltura: 's/n', estado: 'DISPONIBLE' });
     expect(nueva!.ofertas).toHaveLength(1);
     expect(nueva!.ofertas[0]!.linkPublicacion).toBe(`https://feed.bancorapropiedades.com.ar/property/${ids.nueva}`);
+    // Comerciales en la Oferta, físicas en la Propiedad (2026-10-10).
     expect(nueva!.ofertas[0]!.caracteristicas.map((c) => c.caracteristica.codigo)).toEqual(['amoblado']);
+    expect(nueva!.caracteristicas.map((c) => c.caracteristica.codigo)).toEqual(['pileta']);
     expect(nueva!.imagenes.map((i) => [i.nombreOriginal, i.ancho, i.alto])).toEqual([
       [`glassprop-${ids.nueva * 10}.webp`, 1600, 1000],
       [`glassprop-${ids.nueva * 10 + 1}.webp`, 1600, 1000],
