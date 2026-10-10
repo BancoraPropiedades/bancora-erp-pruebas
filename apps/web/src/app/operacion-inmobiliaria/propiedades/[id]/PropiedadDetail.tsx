@@ -12,6 +12,7 @@ import { NuevaOfertaButton } from '../../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
 import { BitacoraPropiedad } from './BitacoraPropiedad';
+import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
@@ -188,15 +189,7 @@ export function PropiedadDetail({
 
       {tab === 'galeria' && <GaleriaPropiedad propiedadId={propiedad.id} />}
 
-      {tab === 'caracteristicas' && (
-        <Card>
-          <p className={styles.empty}>
-            La composición física ya se ve en Resumen. Las características cualitativas (calefacción, orientación,
-            amenities) no tienen todavía un campo propio en el modelo de Propiedad — se agregarán cuando el negocio lo
-            requiera, en lugar de guardarse como texto libre (docs/00_6_DATA_PHILOSOPHY.md §16.1).
-          </p>
-        </Card>
-      )}
+      {tab === 'caracteristicas' && <CaracteristicasPropiedad propiedad={propiedad} />}
 
       {tab === 'ubicacion' && (
         <Card>

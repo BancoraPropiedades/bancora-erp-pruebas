@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Oferta } from '@/shared/lib/api/types';
+import { esCaracteristicaComercial } from '@/shared/lib/caracteristicas';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from '../propiedades/[id]/propiedad-detail.module.css';
 
@@ -79,7 +80,9 @@ function OfertaFormDialog({
     }));
 
   const esVenta = c.operacionCodigo === 'venta';
+  // Solo las comerciales: las físicas (pileta, parrilla…) son de la Propiedad desde 2026-10-10.
   const visibles = (cat?.caracteristicas ?? [])
+    .filter((x) => esCaracteristicaComercial(x.codigo))
     .filter((x) => esVenta || !SOLO_VENTA.includes(x.codigo))
     .filter((x) => !esTerreno || SOLO_VENTA.includes(x.codigo))
     .sort((a, b) => {
@@ -194,7 +197,7 @@ function OfertaFormDialog({
 
               {visibles.length > 0 && (
                 <div className={styles.formSection}>
-                  <span className={styles.formSectionTitle}>Características</span>
+                  <span className={styles.formSectionTitle}>Condiciones de esta operación</span>
                   <div className={styles.formGrid}>
                     {visibles.map((x) => (
                       <label key={x.id} className={styles.checkboxRow}>

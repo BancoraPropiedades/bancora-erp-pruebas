@@ -193,6 +193,8 @@ export interface Propiedad {
   estadoActualizadoEn: string | null;
   createdAt: string;
   ofertas?: Oferta[];
+  /** Características físicas del inmueble (2026-10-10); las comerciales están en cada Oferta. */
+  caracteristicas?: { caracteristica: CatalogoValor }[];
   /** Solo la portada (primera foto); la galería completa se pide con `GET /propiedades/:id/imagenes`. */
   imagenes?: { id: string }[];
   _count?: { ofertas: number; imagenes?: number };
