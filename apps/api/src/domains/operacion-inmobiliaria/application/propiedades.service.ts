@@ -122,14 +122,27 @@ export class PropiedadesService {
   }
 
   /** Cambio de estado comercial — registra cuándo cambió y deja el antes/después en la auditoría. */
-  async cambiarEstado(id: string, estado: EstadoPropiedad, actorId: string) {
+  /** Cambia el estado y deja el motivo en la bitácora, en la misma transacción. */
+  async cambiarEstado(id: string, estado: EstadoPropiedad, nota: string, actorId: string) {
     const actual = await this.obtener(id);
     if (actual.estado === estado) return actual;
-    const propiedad = await this.prisma.propiedad.update({
-      where: { id },
-      data: { estado, estadoActualizadoEn: new Date() },
-      include: INCLUDE_DETALLE,
-    });
+    const [propiedad] = await this.prisma.$transaction([
+      this.prisma.propiedad.update({
+        where: { id },
+        data: { estado, estadoActualizadoEn: new Date() },
+        include: INCLUDE_DETALLE,
+      }),
+      this.prisma.propiedadNota.create({
+        data: {
+          propiedadId: id,
+          tipo: 'CAMBIO_ESTADO',
+          texto: nota.trim(),
+          estadoAnterior: actual.estado,
+          estadoNuevo: estado,
+          autorId: actorId,
+        },
+      }),
+    ]);
     this.audit.record({
       actorId,
       actorType: 'user',

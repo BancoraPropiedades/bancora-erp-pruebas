@@ -94,6 +94,7 @@ model Usuario {
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   tareasAsignadas        Tarea[]                 @relation("TareaAsignadoA")
+  notasPropiedad         PropiedadNota[]
   eventosAgenda          EventoAgenda[]          @relation("EventoAgendaAgenteAsignado")
   googleCalendarConexion GoogleCalendarConexion?
   googleCalendarEventos  GoogleCalendarEvento[]
@@ -399,7 +400,8 @@ model Mensaje {
 // =========================================================================
 
 /// Situación comercial de la Propiedad (2026-10-01). Valores fijos del ciclo de
-/// vida — se cambia a mano desde la ficha; el historial queda en `auditoria`.
+/// vida — se cambia a mano desde la ficha; cada cambio deja una nota con su
+/// motivo en la bitácora (`propiedad_notas`, 2026-10-10).
 enum EstadoPropiedad {
   DISPONIBLE
   RESERVADA
@@ -456,6 +458,7 @@ model Propiedad {
 
   ofertas                Oferta[]
   imagenes               PropiedadImagen[]
+  notas                  PropiedadNota[]
   titularidades          Titularidad[]
   contratos              Contrato[]
   movimientosFinancieros MovimientoFinanciero[]
@@ -489,6 +492,35 @@ model PropiedadImagen {
 
   @@index([propiedadId, orden])
   @@map("propiedad_imagenes")
+}
+
+enum TipoNotaPropiedad {
+  /// Nota escrita a mano en la bitácora.
+  NOTA
+  /// Cambio de estado comercial, con su motivo (obligatorio).
+  CAMBIO_ESTADO
+
+  @@map("tipo_nota_propiedad")
+}
+
+/// Bitácora de la Propiedad (2026-10-10, pedido del usuario): notas manuales
+/// y cambios de estado en una sola línea de tiempo, para recordar a qué se
+/// debió cada cambio. Inmutable por decisión del usuario: no hay edición ni
+/// borrado — lo que haya que corregir se corrige con una nota nueva.
+model PropiedadNota {
+  id             String            @id @default(uuid()) @db.Uuid
+  propiedadId    String            @map("propiedad_id") @db.Uuid
+  propiedad      Propiedad         @relation(fields: [propiedadId], references: [id], onDelete: Cascade)
+  tipo           TipoNotaPropiedad @default(NOTA)
+  texto          String
+  estadoAnterior EstadoPropiedad?  @map("estado_anterior")
+  estadoNuevo    EstadoPropiedad?  @map("estado_nuevo")
+  autorId        String            @map("autor_id") @db.Uuid
+  autor          Usuario           @relation(fields: [autorId], references: [id])
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([propiedadId, createdAt])
+  @@map("propiedad_notas")
 }
 
 /// Oferta — comercialización vigente de una Propiedad (docs/01_5_DOMAIN_MODEL.md

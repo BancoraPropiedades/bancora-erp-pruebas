@@ -295,15 +295,23 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
       expect(res.body.estadoActualizadoEn).toBeNull();
     });
 
+    it('sin motivo no cambia de estado (la nota es obligatoria)', async () => {
+      expect((await agente.patch(`/api/propiedades/${id}/estado`).send({ estado: 'RESERVADA' })).status).toBe(400);
+      expect((await agente.patch(`/api/propiedades/${id}/estado`).send({ estado: 'RESERVADA', nota: '  ' })).status).toBe(400);
+      expect((await agente.get(`/api/propiedades/${id}`)).body.estado).toBe('DISPONIBLE');
+    });
+
     it('cambia a reservada y registra cuándo', async () => {
-      const res = await agente.patch(`/api/propiedades/${id}/estado`).send({ estado: 'RESERVADA' });
+      const res = await agente
+        .patch(`/api/propiedades/${id}/estado`)
+        .send({ estado: 'RESERVADA', nota: 'Seña de USD 2.000 de Juan Pérez' });
       expect(res.status).toBe(200);
       expect(res.body.estado).toBe('RESERVADA');
       expect(res.body.estadoActualizadoEn).not.toBeNull();
     });
 
     it('un estado inexistente se rechaza (400)', async () => {
-      const res = await agente.patch(`/api/propiedades/${id}/estado`).send({ estado: 'PRESTADA' });
+      const res = await agente.patch(`/api/propiedades/${id}/estado`).send({ estado: 'PRESTADA', nota: 'x x x' });
       expect(res.status).toBe(400);
     });
 
@@ -312,6 +320,47 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
       expect(reservadas.body.map((p: { id: string }) => p.id)).toContain(id);
       const disponibles = await agente.get('/api/propiedades').query({ estado: 'DISPONIBLE', q: RUN });
       expect(disponibles.body.map((p: { id: string }) => p.id)).not.toContain(id);
+    });
+  });
+
+  describe('Bitácora de la Propiedad', () => {
+    let id: string;
+
+    beforeAll(async () => {
+      const res = await agente.post('/api/propiedades').send({
+        tipoPropiedadCodigo: 'casa',
+        direccionCalle: `${RUN} Bitacora`,
+        direccionAltura: '20',
+      });
+      id = res.body.id;
+    });
+
+    it('notas manuales y cambios de estado quedan en una sola línea de tiempo, la más nueva primero', async () => {
+      expect((await agente.post(`/api/propiedades/${id}/notas`).send({ texto: 'Visitó la familia Gómez' })).status).toBe(201);
+      await agente.patch(`/api/propiedades/${id}/estado`).send({ estado: 'RESERVADA', nota: 'Reservada por la familia Gómez' });
+
+      const res = await agente.get(`/api/propiedades/${id}/notas`);
+      expect(res.status).toBe(200);
+      expect(res.body).toHaveLength(2);
+      expect(res.body[0]).toMatchObject({
+        tipo: 'CAMBIO_ESTADO',
+        texto: 'Reservada por la familia Gómez',
+        estadoAnterior: 'DISPONIBLE',
+        estadoNuevo: 'RESERVADA',
+      });
+      expect(res.body[0].autor.nombreCompleto).toBeTruthy();
+      expect(res.body[1]).toMatchObject({ tipo: 'NOTA', texto: 'Visitó la familia Gómez', estadoNuevo: null });
+    });
+
+    it('una nota vacía se rechaza y las notas no se editan ni se borran', async () => {
+      expect((await agente.post(`/api/propiedades/${id}/notas`).send({ texto: '' })).status).toBe(400);
+      const [nota] = (await agente.get(`/api/propiedades/${id}/notas`)).body as { id: string }[];
+      expect((await agente.patch(`/api/propiedades/${id}/notas/${nota!.id}`).send({ texto: 'otra' })).status).toBe(404);
+      expect((await agente.delete(`/api/propiedades/${id}/notas/${nota!.id}`)).status).toBe(404);
+    });
+
+    it('una propiedad inexistente responde 404', async () => {
+      expect((await agente.get('/api/propiedades/00000000-0000-4000-8000-000000000000/notas')).status).toBe(404);
     });
   });
 });
