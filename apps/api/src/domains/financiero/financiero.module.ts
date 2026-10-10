@@ -4,10 +4,12 @@ import { AuditModule } from '@infrastructure/audit/audit.module';
 import { CarterasService } from './application/carteras.service';
 import { CobranzasService } from './application/cobranzas.service';
 import { GastosService } from './application/gastos.service';
+import { LiquidacionesService } from './application/liquidaciones.service';
 import { MovimientosFinancierosService } from './application/movimientos-financieros.service';
 import { CarterasController } from './infrastructure/carteras.controller';
 import { CobranzasController } from './infrastructure/cobranzas.controller';
 import { GastosController } from './infrastructure/gastos.controller';
+import { LiquidacionesController } from './infrastructure/liquidaciones.controller';
 import { MovimientosFinancierosController } from './infrastructure/movimientos-financieros.controller';
 
 /**
@@ -36,8 +38,8 @@ import { MovimientosFinancierosController } from './infrastructure/movimientos-f
  */
 @Module({
   imports: [PlataformaModule, AuditModule],
-  providers: [CarterasService, MovimientosFinancierosService, CobranzasService, GastosService],
-  controllers: [CarterasController, MovimientosFinancierosController, CobranzasController, GastosController],
+  providers: [CarterasService, MovimientosFinancierosService, CobranzasService, GastosService, LiquidacionesService],
+  controllers: [CarterasController, MovimientosFinancierosController, CobranzasController, GastosController, LiquidacionesController],
   exports: [CarterasService, MovimientosFinancierosService, CobranzasService, GastosService],
 })
 export class FinancieroModule {}
