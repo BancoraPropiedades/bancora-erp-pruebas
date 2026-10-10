@@ -1,31 +1,61 @@
 import clsx from 'clsx';
 import Link from 'next/link';
+import { ApiError } from '@/shared/lib/api/client';
 import { apiGetServidor } from '@/shared/lib/api/server';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
-import type { EstadoPropiedad, Propiedad } from '@/shared/lib/api/types';
+import type { CatalogoValor, EstadoPropiedad, Propiedad } from '@/shared/lib/api/types';
 import { estadoPropiedad, ESTADOS_PROPIEDAD } from '@/shared/lib/estado-propiedad';
+import { formatMonto } from '@/shared/lib/format';
 import { BuildingIcon } from '@/shared/lib/icons';
 import { Badge, DataTable, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
 import { ImportarFeedButton } from './ImportarFeedButton';
 import { NuevaPropiedadButton } from './PropiedadFormButton';
 
+/** Filtros que viajan en la URL (2026-10-10): se pueden compartir y sobreviven al "atrás". */
+const FILTROS = ['q', 'tipo', 'operacion', 'barrio', 'precioMin', 'precioMax', 'moneda'] as const;
+type Filtros = Partial<Record<(typeof FILTROS)[number] | 'estado', string>>;
+
 /**
  * Listado + búsqueda de Propiedades — la ficha de detalle
  * (`propiedades/[id]`) ya existía, sin ruta de listado (Etapa 2 del
  * roadmap, mismo gap que tenía Contactos). Alta desde acá (2026-09-30);
- * la edición está en la ficha.
+ * la edición está en la ficha. Filtros por tipo, operación, barrio y precio
+ * desde 2026-10-10 (los aplica la API).
  */
-export default async function PropiedadesPage({ searchParams }: { searchParams: Promise<{ q?: string; estado?: string }> }) {
-  const { q, estado: estadoTexto } = await searchParams;
-  const estado = ESTADOS_PROPIEDAD.find((e) => e.valor === estadoTexto)?.valor;
+export default async function PropiedadesPage({ searchParams }: { searchParams: Promise<Filtros> }) {
+  const filtros = await searchParams;
+  const estado = ESTADOS_PROPIEDAD.find((e) => e.valor === filtros.estado)?.valor;
+  // El precio solo filtra con una moneda; sin precio, la moneda no se manda.
+  const hayPrecio = Boolean(filtros.precioMin?.trim() || filtros.precioMax?.trim());
   const params = new URLSearchParams();
-  if (q) params.set('q', q);
+  for (const clave of FILTROS) {
+    const valor = filtros[clave]?.trim();
+    if (!valor || (clave === 'moneda' && !hayPrecio)) continue;
+    params.set(clave, valor);
+  }
   if (estado) params.set('estado', estado);
-  const propiedades = await apiGetServidor<Propiedad[]>(`/propiedades${params.size ? `?${params.toString()}` : ''}`);
+
+  const [tipos, barrios] = await Promise.all([
+    apiGetServidor<CatalogoValor[]>('/catalogos/tipo_propiedad').catch(() => [] as CatalogoValor[]),
+    apiGetServidor<{ barrio: string; cantidad: number }[]>('/propiedades/barrios').catch(
+      () => [] as { barrio: string; cantidad: number }[],
+    ),
+  ]);
+  let propiedades: Propiedad[] = [];
+  let errorFiltro: string | null = null;
+  try {
+    propiedades = await apiGetServidor<Propiedad[]>(`/propiedades${params.size ? `?${params.toString()}` : ''}`);
+  } catch (err) {
+    // Un filtro inválido (precio "desde" mayor que "hasta", etc.) no rompe la página.
+    if (!(err instanceof ApiError) || err.status !== 400) throw err;
+    errorFiltro = err.message;
+  }
+  const hayFiltros = FILTROS.some((c) => c !== 'moneda' && filtros[c]?.trim());
+
   const hrefEstado = (valor?: EstadoPropiedad) => {
-    const p = new URLSearchParams();
-    if (q) p.set('q', q);
+    const p = new URLSearchParams(params);
+    p.delete('estado');
     if (valor) p.set('estado', valor);
     return p.size ? `/operacion-inmobiliaria/propiedades?${p.toString()}` : '/operacion-inmobiliaria/propiedades';
   };
@@ -43,9 +73,77 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
-      <form className={styles.searchRow}>
-        <input type="search" name="q" defaultValue={q ?? ''} placeholder="Buscar por calle, barrio o zona…" />
+      <form className={styles.filtros}>
+        <label className={styles.filtroBusqueda}>
+          Buscar
+          <input type="search" name="q" defaultValue={filtros.q ?? ''} placeholder="Calle, barrio o zona…" />
+        </label>
+        <label>
+          Tipo
+          <select name="tipo" defaultValue={filtros.tipo ?? ''}>
+            <option value="">Todos</option>
+            {tipos.map((t) => (
+              <option key={t.id} value={t.codigo}>
+                {t.etiqueta}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Operación
+          <select name="operacion" defaultValue={filtros.operacion ?? ''}>
+            <option value="">Venta o alquiler</option>
+            <option value="venta">Venta</option>
+            <option value="alquiler">Alquiler</option>
+          </select>
+        </label>
+        <label>
+          Barrio
+          <select name="barrio" defaultValue={filtros.barrio ?? ''}>
+            <option value="">Todos</option>
+            {barrios.map((b) => (
+              <option key={b.barrio} value={b.barrio}>
+                {b.barrio} ({b.cantidad})
+              </option>
+            ))}
+          </select>
+        </label>
+        <fieldset className={styles.filtroPrecio}>
+          <legend>Precio</legend>
+          <select name="moneda" defaultValue={filtros.moneda ?? 'USD'} aria-label="Moneda">
+            <option value="USD">USD</option>
+            <option value="ARS">ARS</option>
+          </select>
+          <input
+            type="number"
+            name="precioMin"
+            min={0}
+            step="any"
+            defaultValue={filtros.precioMin ?? ''}
+            placeholder="Desde"
+            aria-label="Precio desde"
+          />
+          <input
+            type="number"
+            name="precioMax"
+            min={0}
+            step="any"
+            defaultValue={filtros.precioMax ?? ''}
+            placeholder="Hasta"
+            aria-label="Precio hasta"
+          />
+        </fieldset>
         {estado && <input type="hidden" name="estado" value={estado} />}
+        <div className={styles.filtroAcciones}>
+          <button type="submit" className={styles.botonFiltrar}>
+            Filtrar
+          </button>
+          {(hayFiltros || estado) && (
+            <Link href="/operacion-inmobiliaria/propiedades" className={styles.limpiarFiltros}>
+              Limpiar
+            </Link>
+          )}
+        </div>
       </form>
 
       <div className={styles.filterRow}>
@@ -59,22 +157,35 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
         ))}
       </div>
 
-      {propiedades.length === 0 ? (
+      {errorFiltro ? (
+        <p className={styles.errorFiltro}>{errorFiltro}</p>
+      ) : (
+        <p className={styles.resultados}>
+          {propiedades.length} {propiedades.length === 1 ? 'propiedad' : 'propiedades'}
+          {hayFiltros || estado ? ' con estos filtros' : ''}
+        </p>
+      )}
+
+      {errorFiltro ? null : propiedades.length === 0 ? (
         <EmptyState
           icon={BuildingIcon}
-          title={q ? `Sin resultados para "${q}"` : estado ? `No hay propiedades en estado ${estadoPropiedad(estado).etiqueta.toLowerCase()}` : 'Todavía no hay Propiedades'}
-          description={q ? 'Probá con otra calle, barrio o zona.' : 'Cargá la primera con el botón "Nueva propiedad".'}
+          title={hayFiltros || estado ? 'Ninguna propiedad cumple estos filtros' : 'Todavía no hay Propiedades'}
+          description={
+            hayFiltros || estado
+              ? 'Probá ampliando el precio, con otro barrio o con "Limpiar".'
+              : 'Cargá la primera con el botón "Nueva propiedad".'
+          }
         />
       ) : (
-        <DataTable minWidth={820}>
+        <DataTable minWidth={860}>
           <colgroup>
             <col style={{ width: '72px' }} />
             <col />
             <col style={{ width: '13%' }} />
             <col style={{ width: '11%' }} />
+            <col style={{ width: '16%' }} />
             <col style={{ width: '18%' }} />
-            <col style={{ width: '20%' }} />
-            <col style={{ width: '12%' }} />
+            <col style={{ width: '15%' }} />
           </colgroup>
           <thead>
             <tr>
@@ -84,7 +195,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
               <th>Estado</th>
               <th>Barrio / Zona</th>
               <th>Composición</th>
-              <th>Ofertas</th>
+              <th>Precio vigente</th>
             </tr>
           </thead>
           <tbody>
@@ -114,7 +225,16 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                   {propiedad.cocheras ? ` · ${propiedad.cocheras} coch.` : ''}
                 </td>
                 <td>
-                  <Badge>{propiedad._count?.ofertas ?? 0}</Badge>
+                  {propiedad.ofertas?.length ? (
+                    propiedad.ofertas.map((o) => (
+                      <span key={o.id} className={styles.precioLinea}>
+                        <span className={styles.precioOperacion}>{o.operacion.etiqueta}</span>
+                        {formatMonto(o.precio, o.moneda.codigo)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className={styles.sinPrecio}>Sin oferta</span>
+                  )}
                 </td>
               </tr>
             ))}
