@@ -5,13 +5,14 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import styles from './financiero.module.css';
 
-const SUBRUTAS = ['/financiero/movimientos', '/financiero/cobranzas', '/financiero/gastos'];
+const SUBRUTAS = ['/financiero/movimientos', '/financiero/cobranzas', '/financiero/gastos', '/financiero/liquidaciones'];
 
 const TABS = [
   { href: '/financiero', label: 'Carteras' },
   { href: '/financiero/movimientos', label: 'Movimientos' },
   { href: '/financiero/cobranzas', label: 'Cobranzas' },
   { href: '/financiero/gastos', label: 'Gastos' },
+  { href: '/financiero/liquidaciones', label: 'Liquidaciones' },
 ];
 
 /**

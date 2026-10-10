@@ -11,6 +11,7 @@ import { anonimo, crearAppHttp, type Navegador, sesion, usuariosSeed } from './h
  */
 describe('Financiero — Liquidaciones (integración HTTP real)', () => {
   const RUN = `TEST-LIQ-${Date.now()}`;
+  const inicio = new Date();
   let app: INestApplication;
   let prisma: PrismaService;
   let admin: Navegador;
@@ -18,6 +19,7 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
   let actorId: string;
   let propiedadId: string;
   let propiedadSinTitularId: string;
+  let propiedadDuenoNuevoId: string;
   const contactos: Record<'ana' | 'beto', string> = { ana: '', beto: '' };
 
   const valor = async (tipo: string, codigo: string) =>
@@ -91,6 +93,16 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
       });
     await gasto(50000, 'BANCORA');
     await gasto(20000, 'PROPIETARIO');
+    // Propiedad cuyo único dueño se cargó a mitad de mes (sin nadie antes): se liquida igual.
+    propiedadDuenoNuevoId = (
+      await prisma.propiedad.create({ data: { tipoPropiedadId: tipoCasa, direccionCalle: `${RUN} Dueño nuevo`, direccionAltura: '2' } })
+    ).id;
+    await prisma.titularidad.create({
+      data: { propiedadId: propiedadDuenoNuevoId, contactoId: contactos.ana, porcentaje: 100, vigenteDesde: new Date('2026-09-15') },
+    });
+    await prisma.gasto.create({
+      data: { propiedadId: propiedadDuenoNuevoId, fecha: new Date('2026-09-20'), importe: 500, monedaId: ars, porcentajeResponsablePropietario: 100, pagador: 'BANCORA', responsableId: actorId },
+    });
     // Un gasto en la propiedad sin titular, para que aparezca como omitida.
     await prisma.gasto.create({
       data: {
@@ -106,12 +118,13 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
   }, 30_000);
 
   afterAll(async () => {
-    const ids = [propiedadId, propiedadSinTitularId];
-    await prisma.liquidacion.deleteMany({ where: { propiedadId: { in: ids } } });
+    const ids = [propiedadId, propiedadSinTitularId, propiedadDuenoNuevoId];
+    // La generación en lote también arma borradores de otras propiedades con movimientos en el mes: se borran todos los de esta corrida.
+    await prisma.liquidacion.deleteMany({ where: { OR: [{ propiedadId: { in: ids } }, { createdAt: { gte: inicio } }] } });
     await prisma.gasto.deleteMany({ where: { propiedadId: { in: ids } } });
     await prisma.cobranza.deleteMany({ where: { contrato: { propiedadId } } });
     await prisma.contrato.deleteMany({ where: { propiedadId } });
-    await prisma.titularidad.deleteMany({ where: { propiedadId } });
+    await prisma.titularidad.deleteMany({ where: { propiedadId: { in: ids } } });
     await prisma.contacto.deleteMany({ where: { numeroDocumento: { startsWith: RUN } } });
     await prisma.propiedad.deleteMany({ where: { id: { in: ids } } });
     await prisma.$disconnect();
@@ -135,7 +148,11 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
     expect(res.body.periodo).toBe('2026-09');
     const lista = await admin.get('/api/financiero/liquidaciones').query({ anio: 2026, mes: 9, propiedadId });
     expect(lista.body).toHaveLength(2);
-    expect(res.body.omitidas.map((o: { propiedadId: string }) => o.propiedadId)).toContain(propiedadSinTitularId);
+    const omitidas = res.body.omitidas.map((o: { propiedadId: string }) => o.propiedadId);
+    expect(omitidas).toContain(propiedadSinTitularId);
+    expect(omitidas).not.toContain(propiedadDuenoNuevoId);
+    const delDuenoNuevo = await admin.get('/api/financiero/liquidaciones').query({ anio: 2026, mes: 9, propiedadId: propiedadDuenoNuevoId });
+    expect(delDuenoNuevo.body).toHaveLength(1);
   });
 
   it('en pesos y sin tipo de cambio: calcula lo que puede y no deja cerrar', async () => {

@@ -1,0 +1,30 @@
+/*
+ * Impresión de la hoja de Liquidación (2026-10-10). Global porque tiene que
+ * ocultar el resto de la app (riel, encabezado), algo que un CSS Module no
+ * puede tocar. Solo actúa cuando la página contiene la hoja (:has), así no
+ * afecta otras pantallas aunque el estilo quede cargado al navegar.
+ */
+@media print {
+  body:has(.hoja-liquidacion) * {
+    visibility: hidden;
+  }
+  body:has(.hoja-liquidacion) .hoja-liquidacion,
+  body:has(.hoja-liquidacion) .hoja-liquidacion * {
+    visibility: visible;
+  }
+  body:has(.hoja-liquidacion) .hoja-liquidacion {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+}

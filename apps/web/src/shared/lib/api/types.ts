@@ -20,6 +20,72 @@ export interface Usuario {
   rolAcceso: string;
 }
 
+export type EstadoLiquidacion = 'BORRADOR' | 'CERRADA' | 'PAGADA';
+
+/** Liquidación al propietario (2026-10-10). Importes como string (Decimal de la API). */
+export interface Liquidacion {
+  id: string;
+  propiedadId: string;
+  propiedad: { id: string; direccionCalle: string; direccionAltura: string; direccionUnidad: string | null };
+  contactoId: string;
+  contacto: { id: string; nombreCompleto: string; email: string | null; telefono: string | null };
+  porcentajeTitularidad: string;
+  periodoDesde: string;
+  periodoHasta: string;
+  estado: EstadoLiquidacion;
+  moneda: CatalogoValor;
+  /** Pesos por 1 dólar. */
+  tipoCambio: string | null;
+  comisionPorcentajeAplicada: string | null;
+  totalBruto: string;
+  totalGastos: string;
+  comision: string;
+  totalNeto: string;
+  faltaTipoCambio: boolean;
+  calculadaAt: string;
+  cerradaAt: string | null;
+}
+
+export interface LiquidacionCobranzaLinea {
+  id: string;
+  cobranzaId: string;
+  fechaCobro: string;
+  concepto: string;
+  importe: string;
+  monedaCodigo: string;
+  importeConvertido: string | null;
+  importeImputado: string | null;
+  comisionPorcentaje: string;
+  comision: string | null;
+}
+
+export interface LiquidacionGastoLinea {
+  id: string;
+  gastoId: string;
+  fecha: string;
+  concepto: string;
+  importe: string;
+  monedaCodigo: string;
+  importeConvertido: string | null;
+  porcentajeResponsablePropietario: string;
+  pagador: PagadorGasto;
+  seDescuenta: boolean;
+  importeImputado: string | null;
+}
+
+export interface LiquidacionDetalle extends Liquidacion {
+  cobranzas: LiquidacionCobranzaLinea[];
+  gastos: LiquidacionGastoLinea[];
+}
+
+export interface ResultadoGeneracionLiquidaciones {
+  periodo: string;
+  creadas: number;
+  actualizadas: number;
+  yaCerradas: number;
+  omitidas: { propiedadId: string; direccion: string; motivo: string }[];
+}
+
 export type CategoriaDocumentoPropiedad =
   | 'ESCRITURA'
   | 'PLANO'

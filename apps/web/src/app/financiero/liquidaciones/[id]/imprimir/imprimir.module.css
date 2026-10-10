@@ -1,0 +1,158 @@
+/* Hoja de Liquidación para imprimir o guardar como PDF (2026-10-10). */
+.barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 210mm;
+  margin: 0 auto 1rem;
+  font-size: 0.86rem;
+}
+
+.hoja {
+  position: relative;
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 18mm 16mm;
+  background: #ffffff;
+  color: #2e2e2e;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  font-size: 10.5pt;
+  line-height: 1.45;
+}
+.marcaAgua {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 72pt;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: rgba(181, 83, 60, 0.12);
+  transform: rotate(-24deg);
+  pointer-events: none;
+}
+
+.encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 6mm;
+  border-bottom: 2px solid #dca13b;
+  margin-bottom: 6mm;
+}
+.logo {
+  height: 16mm;
+  width: auto;
+}
+.titulo {
+  text-align: right;
+}
+.titulo h1 {
+  margin: 0;
+  font-size: 16pt;
+}
+.titulo p {
+  margin: 0.15rem 0 0;
+  color: #6b6b6b;
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4mm;
+  margin-bottom: 6mm;
+}
+.datos div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.datos span {
+  font-size: 8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8a8a8a;
+}
+.datos em {
+  font-style: normal;
+  font-size: 9pt;
+  color: #6b6b6b;
+}
+
+.hoja h2 {
+  font-size: 11pt;
+  margin: 6mm 0 2mm;
+}
+.hoja table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.hoja th {
+  text-align: left;
+  font-size: 8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6b6b6b;
+  border-bottom: 1px solid #cfcac0;
+  padding: 1.5mm 2mm;
+}
+.hoja td {
+  border-bottom: 1px solid #ece9e2;
+  padding: 1.8mm 2mm;
+}
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.nota {
+  margin: 2mm 0 0;
+  font-size: 9pt;
+  color: #6b6b6b;
+}
+
+.totales {
+  margin: 8mm 0 0 auto;
+  width: 70%;
+  display: flex;
+  flex-direction: column;
+}
+.totales div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.6mm 0;
+  border-bottom: 1px solid #ece9e2;
+  font-variant-numeric: tabular-nums;
+}
+.totales .neto {
+  border-bottom: none;
+  border-top: 2px solid #2e2e2e;
+  margin-top: 1mm;
+  padding-top: 2.5mm;
+  font-size: 13pt;
+  font-weight: 700;
+}
+
+.pie {
+  margin-top: 12mm;
+  padding-top: 3mm;
+  border-top: 1px solid #ece9e2;
+  font-size: 8.5pt;
+  color: #8a8a8a;
+}
+.pie p {
+  margin: 0.2rem 0;
+}
+
+/* Al imprimir: `imprimir-global.css` oculta el resto de la app (CSS Modules no admite selectores globales). */
+@media print {
+  .barra {
+    display: none;
+  }
+}

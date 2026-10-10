@@ -86,10 +86,10 @@ export class LiquidacionesService {
         resultado.omitidas.push({ propiedadId: id, direccion, motivo: 'No tiene propietarios cargados en ese mes.' });
         continue;
       }
-      // Invariante 32: la composición de titularidad tiene que ser constante en todo el período.
-      const cambiaEnElMes = titularidades.some(
-        (t) => t.vigenteDesde > desde || (t.vigenteHasta !== null && t.vigenteHasta < hasta),
-      );
+      // Invariante 32: la composición de titularidad tiene que ser constante en el período. Un cambio
+      // de dueño se ve como una titularidad que TERMINA dentro del mes; la que solo EMPIEZA en el mes sin
+      // nadie antes es el primer dueño cargado (pasa seguido: se carga con la fecha del día) y es válida.
+      const cambiaEnElMes = titularidades.some((t) => t.vigenteHasta !== null && t.vigenteHasta < hasta);
       if (cambiaEnElMes) {
         resultado.omitidas.push({
           propiedadId: id,

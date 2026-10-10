@@ -459,3 +459,19 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Pestaña Liquidaciones (2026-10-10). */
+.filaGenerar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.filaGenerar input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+  font-size: 0.84rem;
+  color: var(--text);
+}
