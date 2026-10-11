@@ -1,0 +1,170 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { apiGet } from '@/shared/lib/api/client';
+import type { LiquidacionDetalle } from '@/shared/lib/api/types';
+import { formatDia, formatMonto } from '@/shared/lib/format';
+import { ETIQUETA_PAGADOR, nombrePeriodo } from '@/shared/lib/liquidaciones';
+import { Button } from '@/shared/ui';
+import styles from './imprimir.module.css';
+import './imprimir-global.css';
+
+/**
+ * Hoja de la Liquidación para el propietario (2026-10-10): se imprime o se
+ * guarda como PDF desde el navegador ("Imprimir" → "Guardar como PDF"). Al
+ * imprimir se oculta todo el resto de la app (ver `imprimir-global.css`).
+ */
+export default function ImprimirLiquidacionPage() {
+  const { id } = useParams<{ id: string }>();
+  const [liq, setLiq] = useState<LiquidacionDetalle | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    apiGet<LiquidacionDetalle>(`/financiero/liquidaciones/${id}`)
+      .then(setLiq)
+      .catch((err) => setError(err instanceof Error ? err.message : 'No se pudo cargar la liquidación.'));
+  }, [id]);
+
+  if (!liq) return error ? <p>{error}</p> : null;
+
+  const m = liq.moneda.codigo;
+  const borrador = liq.estado === 'BORRADOR';
+  const titular = Number(liq.porcentajeTitularidad);
+  const gastosQueDescuentan = liq.gastos.filter((g) => g.seDescuenta);
+  const gastosInformativos = liq.gastos.filter((g) => !g.seDescuenta);
+  const direccion = [`${liq.propiedad.direccionCalle} ${liq.propiedad.direccionAltura}`, liq.propiedad.direccionUnidad]
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <div>
+      <div className={styles.barra}>
+        <Link href={`/financiero/liquidaciones/${liq.id}`}>← Volver a la liquidación</Link>
+        <Button variant="primary" onClick={() => window.print()}>
+          Imprimir / Guardar PDF
+        </Button>
+      </div>
+
+      <article className={`${styles.hoja} hoja-liquidacion`}>
+        {borrador && <div className={styles.marcaAgua}>BORRADOR</div>}
+        <header className={styles.encabezado}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- logo estático de la marca */}
+          <img src="/brand/logo-ink.svg" alt="Bancora Propiedades" className={styles.logo} />
+          <div className={styles.titulo}>
+            <h1>Liquidación de alquiler</h1>
+            <p>{nombrePeriodo(liq.periodoDesde)}</p>
+          </div>
+        </header>
+
+        <section className={styles.datos}>
+          <div>
+            <span>Propietario</span>
+            <strong>{liq.contacto.nombreCompleto}</strong>
+            {titular !== 100 && <em>Titular del {titular}% de la propiedad</em>}
+          </div>
+          <div>
+            <span>Propiedad</span>
+            <strong>{direccion}</strong>
+          </div>
+          <div>
+            <span>Período</span>
+            <strong>
+              {formatDia(liq.periodoDesde)} al {formatDia(liq.periodoHasta)}
+            </strong>
+          </div>
+        </section>
+
+        <h2>Cobranzas</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th className={styles.num}>Importe</th>
+              <th className={styles.num}>{titular !== 100 ? `Su ${titular}%` : 'Imputado'}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {liq.cobranzas.length === 0 && (
+              <tr>
+                <td colSpan={4}>Sin cobranzas en el período.</td>
+              </tr>
+            )}
+            {liq.cobranzas.map((c) => (
+              <tr key={c.id}>
+                <td>{formatDia(c.fechaCobro)}</td>
+                <td>{c.concepto}</td>
+                <td className={styles.num}>{formatMonto(c.importe, c.monedaCodigo)}</td>
+                <td className={styles.num}>{c.importeImputado ? formatMonto(c.importeImputado, m) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <h2>Gastos a cargo del propietario</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto</th>
+              <th>Pagó</th>
+              <th className={styles.num}>Importe</th>
+              <th className={styles.num}>Descuenta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gastosQueDescuentan.length === 0 && (
+              <tr>
+                <td colSpan={5}>Sin gastos a descontar en el período.</td>
+              </tr>
+            )}
+            {gastosQueDescuentan.map((g) => (
+              <tr key={g.id}>
+                <td>{formatDia(g.fecha)}</td>
+                <td>{g.concepto}</td>
+                <td>{ETIQUETA_PAGADOR[g.pagador]}</td>
+                <td className={styles.num}>{formatMonto(g.importe, g.monedaCodigo)}</td>
+                <td className={styles.num}>{g.importeImputado ? formatMonto(g.importeImputado, m) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {gastosInformativos.length > 0 && (
+          <p className={styles.nota}>
+            Además se registraron {gastosInformativos.length} gasto(s) que no se descuentan (pagados por usted o a cargo
+            del inquilino).
+          </p>
+        )}
+
+        <section className={styles.totales}>
+          <div>
+            <span>Total cobrado</span>
+            <span>{formatMonto(liq.totalBruto, m)}</span>
+          </div>
+          <div>
+            <span>Gastos</span>
+            <span>− {formatMonto(liq.totalGastos, m)}</span>
+          </div>
+          <div>
+            <span>Honorarios de administración{liq.comisionPorcentajeAplicada ? ` (${Number(liq.comisionPorcentajeAplicada)}%)` : ''}</span>
+            <span>− {formatMonto(liq.comision, m)}</span>
+          </div>
+          <div className={styles.neto}>
+            <span>{Number(liq.totalNeto) >= 0 ? 'Neto a rendir' : 'Saldo a favor de Bancora'}</span>
+            <span>{formatMonto(liq.totalNeto, m)}</span>
+          </div>
+        </section>
+
+        <footer className={styles.pie}>
+          {liq.tipoCambio && <p>Importes convertidos a {m} con un tipo de cambio de {Number(liq.tipoCambio)} pesos por dólar.</p>}
+          <p>
+            Bancora Propiedades · San Carlos de Bariloche
+            {liq.cerradaAt ? ` · Liquidación cerrada el ${formatDia(liq.cerradaAt)}` : ' · Borrador sujeto a cambios'}
+          </p>
+        </footer>
+      </article>
+    </div>
+  );
+}

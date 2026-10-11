@@ -6,8 +6,7 @@ import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
-import { CreditCardIcon, UsersIcon } from '@/shared/lib/icons';
-import { Badge, Card, EmptyState, Tabs } from '@/shared/ui';
+import { Badge, Card, Tabs } from '@/shared/ui';
 import { NuevaOfertaButton } from '../../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
@@ -15,6 +14,7 @@ import { BitacoraPropiedad } from './BitacoraPropiedad';
 import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
 import { DocumentosPropiedad } from './DocumentosPropiedad';
 import { GastosPropiedad } from './GastosPropiedad';
+import { LiquidacionesPropiedad } from './LiquidacionesPropiedad';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
@@ -35,24 +35,6 @@ const TABS = [
   { key: 'historial', label: 'Historial' },
 ] as const;
 
-/**
- * Tabs cuyo dominio de negocio todavía no existe en el backend (Etapa 3
- * solo implementó Propiedad de solo lectura — ver README del dominio
- * Operación Inmobiliaria). En vez de inventar datos, cada una muestra
- * honestamente que ese dominio no está implementado todavía, siguiendo el
- * mismo patrón que ya usan las páginas de Financiero/Reportes/Plataforma
- * y el principio de docs/00_6_DATA_PHILOSOPHY.md §1.1 ("si un dato no
- * representa algo real de la operación, no pertenece al sistema").
- */
-const NO_IMPLEMENTADO: Record<string, { icon: typeof UsersIcon; title: string; description: string }> = {
-  liquidaciones: {
-    icon: CreditCardIcon,
-    title: 'Liquidaciones: próximamente',
-    description:
-      'La liquidación al propietario (cobranzas menos gastos y comisión) es el próximo módulo del plan. Mientras tanto, los gastos de esta propiedad están en la pestaña Gastos.',
-  },
-};
-
 export function PropiedadDetail({
   propiedad,
   titularidades,
@@ -70,7 +52,6 @@ export function PropiedadDetail({
   const portadaId = propiedad.imagenes?.[0]?.id;
   const cantidadFotos = propiedad._count?.imagenes ?? 0;
   const ofertas = propiedad.ofertas ?? [];
-  const noImplementado = NO_IMPLEMENTADO[tab];
   const titularesVigentes = titularidades.filter((t) => !t.vigenteHasta);
   const contratoConAlquiler = contratos.find((c) => c.alquiler);
   const contratoActivable = contratos.find(
@@ -331,13 +312,12 @@ export function PropiedadDetail({
       {/* La key recarga la bitácora cuando cambia el estado desde el encabezado. */}
       {tab === 'gastos' && <GastosPropiedad propiedadId={propiedad.id} etiqueta={direccion} />}
 
+      {tab === 'liquidaciones' && <LiquidacionesPropiedad propiedadId={propiedad.id} />}
+
       {tab === 'documentos' && <DocumentosPropiedad propiedadId={propiedad.id} />}
 
       {tab === 'historial' && <BitacoraPropiedad key={propiedad.estadoActualizadoEn ?? 'inicial'} propiedadId={propiedad.id} />}
 
-      {noImplementado && (
-        <EmptyState icon={noImplementado.icon} title={noImplementado.title} description={noImplementado.description} />
-      )}
     </div>
   );
 }

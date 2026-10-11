@@ -165,6 +165,7 @@ model CatalogoValor {
   gastosPorCategoria               Gasto[]                      @relation("GastoCategoria")
   gastosPorMoneda                  Gasto[]                      @relation("GastoMoneda")
   eventosAgendaPorTipo             EventoAgenda[]               @relation("EventoAgendaTipo")
+  liquidacionesPorMoneda           Liquidacion[]                @relation("LiquidacionMoneda")
 
   @@unique([catalogoTipoId, codigo])
   @@map("catalogo_valores")
@@ -215,6 +216,7 @@ model Contacto {
   movimientosFinancieros MovimientoFinanciero[]
   tareas                 Tarea[]
   eventosAgenda          EventoAgenda[]
+  liquidaciones          Liquidacion[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -469,6 +471,7 @@ model Propiedad {
   gastos                 Gasto[]
   tareas                 Tarea[]
   eventosAgenda          EventoAgenda[]
+  liquidaciones          Liquidacion[]
 
   @@index([direccionBarrio, direccionZona])
   @@index([estado])
@@ -634,21 +637,22 @@ model PropiedadCaracteristica {
 /// de base de datos queda como refuerzo diferido (docs/02_DATABASE_DESIGN.md
 /// §27.3), igual criterio que `AsignacionRol`.
 model Titularidad {
-  id           String    @id @default(uuid()) @db.Uuid
-  propiedadId  String    @map("propiedad_id") @db.Uuid
-  propiedad    Propiedad @relation(fields: [propiedadId], references: [id])
-  contactoId   String    @map("contacto_id") @db.Uuid
-  contacto     Contacto  @relation(fields: [contactoId], references: [id])
+  id            String        @id @default(uuid()) @db.Uuid
+  propiedadId   String        @map("propiedad_id") @db.Uuid
+  propiedad     Propiedad     @relation(fields: [propiedadId], references: [id])
+  contactoId    String        @map("contacto_id") @db.Uuid
+  contacto      Contacto      @relation(fields: [contactoId], references: [id])
   /// VO Porcentaje de titularidad (0-100%] — validado en Aplicación.
-  porcentaje   Decimal   @db.Decimal(5, 2)
-  vigenteDesde DateTime  @map("vigente_desde") @db.Date
+  porcentaje    Decimal       @db.Decimal(5, 2)
+  vigenteDesde  DateTime      @map("vigente_desde") @db.Date
   /// Nulo = titularidad vigente. Un cambio de titularidad cierra esta fila
   /// y abre una nueva — nunca se sobrescribe `contactoId` de una existente.
-  vigenteHasta DateTime? @map("vigente_hasta") @db.Date
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy    String?   @map("created_by") @db.Uuid
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  updatedBy    String?   @map("updated_by") @db.Uuid
+  vigenteHasta  DateTime?     @map("vigente_hasta") @db.Date
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy     String?       @map("created_by") @db.Uuid
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String?       @map("updated_by") @db.Uuid
+  liquidaciones Liquidacion[]
 
   @@index([propiedadId])
   @@index([contactoId])
@@ -960,7 +964,8 @@ model Cobranza {
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy        String?       @map("created_by") @db.Uuid
 
-  movimientos MovimientoFinanciero[]
+  movimientos   MovimientoFinanciero[]
+  liquidaciones LiquidacionCobranza[]
 
   @@index([alquilerId, periodoDevengado])
   @@index([contratoId])
@@ -1012,7 +1017,8 @@ model Gasto {
   createdAt                        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy                        String?        @map("created_by") @db.Uuid
 
-  movimientos MovimientoFinanciero[]
+  movimientos   MovimientoFinanciero[]
+  liquidaciones LiquidacionGasto[]
 
   @@index([propiedadId, fecha])
   @@index([contratoId])
@@ -1423,4 +1429,117 @@ model Auditoria {
   @@index([entidadTipo, entidadId, ocurridoEn])
   @@index([usuarioId, ocurridoEn])
   @@map("auditoria")
+}
+
+// =========================================================================
+// Financiero — Liquidación (2026-10-10, módulo 3 del plan). Diseño:
+// docs/01_5_DOMAIN_MODEL.md v1.6 (invariantes 15, 29, 32) y
+// docs/02_DATABASE_DESIGN.md §liquidaciones. Decisiones del usuario:
+// períodos MENSUALES generados en lote; una moneda por Liquidación con
+// conversión por tipo de cambio cargado a mano; entrega al propietario como
+// hoja imprimible. Simplificaciones respecto del diseño: la titularidad
+// usada queda en la propia fila (una Liquidación = un titular con
+// composición constante en el mes) en vez de `liquidacion_detalle_titularidad`,
+// y el período mensual reemplaza al EXCLUDE por rangos (alcanza un UNIQUE).
+// =========================================================================
+
+enum EstadoLiquidacion {
+  /// Se recalcula a pedido (cobranzas/gastos nuevos, moneda, tipo de cambio).
+  BORRADOR
+  /// Snapshot inmutable: el detalle no vuelve a calcularse.
+  CERRADA
+  /// Previsto por el diseño (pago con Movimiento Financiero); sin UI todavía.
+  PAGADA
+
+  @@map("estado_liquidacion")
+}
+
+/// Rendición de cuentas a UN propietario por UNA propiedad en UN mes.
+model Liquidacion {
+  id                         String            @id @default(uuid()) @db.Uuid
+  propiedadId                String            @map("propiedad_id") @db.Uuid
+  propiedad                  Propiedad         @relation(fields: [propiedadId], references: [id])
+  contactoId                 String            @map("contacto_id") @db.Uuid
+  contacto                   Contacto          @relation(fields: [contactoId], references: [id])
+  titularidadId              String            @map("titularidad_id") @db.Uuid
+  titularidad                Titularidad       @relation(fields: [titularidadId], references: [id])
+  /// Porcentaje de titularidad usado en el cálculo (snapshot).
+  porcentajeTitularidad      Decimal           @map("porcentaje_titularidad") @db.Decimal(5, 2)
+  periodoDesde               DateTime          @map("periodo_desde") @db.Date
+  periodoHasta               DateTime          @map("periodo_hasta") @db.Date
+  estado                     EstadoLiquidacion @default(BORRADOR)
+  /// Moneda en la que se expresa toda la Liquidación.
+  monedaId                   String            @map("moneda_id") @db.Uuid
+  moneda                     CatalogoValor     @relation("LiquidacionMoneda", fields: [monedaId], references: [id])
+  /// Pesos por 1 dólar. Obligatorio para cerrar si hubo importes en otra moneda.
+  tipoCambio                 Decimal?          @map("tipo_cambio") @db.Decimal(14, 4)
+  /// Comisión efectiva sobre lo cobrado (si hubo contratos con distinto %, el ponderado).
+  comisionPorcentajeAplicada Decimal?          @map("comision_porcentaje_aplicada") @db.Decimal(7, 4)
+  totalBruto                 Decimal           @default(0) @map("total_bruto") @db.Decimal(14, 2)
+  totalGastos                Decimal           @default(0) @map("total_gastos") @db.Decimal(14, 2)
+  comision                   Decimal           @default(0) @db.Decimal(14, 2)
+  totalNeto                  Decimal           @default(0) @map("total_neto") @db.Decimal(14, 2)
+  /// Hay importes en otra moneda sin tipo de cambio: los totales están incompletos.
+  faltaTipoCambio            Boolean           @default(false) @map("falta_tipo_cambio")
+  calculadaAt                DateTime          @default(now()) @map("calculada_at") @db.Timestamptz(6)
+  cerradaAt                  DateTime?         @map("cerrada_at") @db.Timestamptz(6)
+  cerradaPor                 String?           @map("cerrada_por") @db.Uuid
+  movimientoId               String?           @map("movimiento_id") @db.Uuid
+  pagadaAt                   DateTime?         @map("pagada_at") @db.Timestamptz(6)
+  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy                  String?           @map("created_by") @db.Uuid
+  updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy                  String?           @map("updated_by") @db.Uuid
+
+  cobranzas LiquidacionCobranza[]
+  gastos    LiquidacionGasto[]
+
+  @@unique([propiedadId, contactoId, periodoDesde])
+  @@index([periodoDesde, estado])
+  @@map("liquidaciones")
+}
+
+/// Detalle de cobranzas de una Liquidación (snapshot al calcular; congelado al cerrar).
+model LiquidacionCobranza {
+  id                 String      @id @default(uuid()) @db.Uuid
+  liquidacionId      String      @map("liquidacion_id") @db.Uuid
+  liquidacion        Liquidacion @relation(fields: [liquidacionId], references: [id], onDelete: Cascade)
+  cobranzaId         String      @map("cobranza_id") @db.Uuid
+  cobranza           Cobranza    @relation(fields: [cobranzaId], references: [id])
+  fechaCobro         DateTime    @map("fecha_cobro") @db.Date
+  concepto           String
+  importe            Decimal     @db.Decimal(14, 2)
+  monedaCodigo       String      @map("moneda_codigo")
+  /// En la moneda de la Liquidación; nulo si falta el tipo de cambio.
+  importeConvertido  Decimal?    @map("importe_convertido") @db.Decimal(14, 2)
+  /// Porción del titular (convertido × % titularidad).
+  importeImputado    Decimal?    @map("importe_imputado") @db.Decimal(14, 2)
+  comisionPorcentaje Decimal     @default(0) @map("comision_porcentaje") @db.Decimal(7, 4)
+  comision           Decimal?    @db.Decimal(14, 2)
+
+  @@index([liquidacionId])
+  @@map("liquidacion_cobranzas")
+}
+
+/// Detalle de gastos de una Liquidación (snapshot al calcular; congelado al cerrar).
+model LiquidacionGasto {
+  id                               String       @id @default(uuid()) @db.Uuid
+  liquidacionId                    String       @map("liquidacion_id") @db.Uuid
+  liquidacion                      Liquidacion  @relation(fields: [liquidacionId], references: [id], onDelete: Cascade)
+  gastoId                          String       @map("gasto_id") @db.Uuid
+  gasto                            Gasto        @relation(fields: [gastoId], references: [id])
+  fecha                            DateTime     @db.Date
+  concepto                         String
+  importe                          Decimal      @db.Decimal(14, 2)
+  monedaCodigo                     String       @map("moneda_codigo")
+  importeConvertido                Decimal?     @map("importe_convertido") @db.Decimal(14, 2)
+  porcentajeResponsablePropietario Decimal      @map("porcentaje_responsable_propietario") @db.Decimal(5, 2)
+  pagador                          PagadorGasto
+  /// No se descuenta si lo pagó el propio propietario (ya salió de su bolsillo).
+  seDescuenta                      Boolean      @map("se_descuenta")
+  /// Lo que descuenta a este titular (convertido × % responsable × % titularidad); 0 si no se descuenta.
+  importeImputado                  Decimal?     @map("importe_imputado") @db.Decimal(14, 2)
+
+  @@index([liquidacionId])
+  @@map("liquidacion_gastos")
 }

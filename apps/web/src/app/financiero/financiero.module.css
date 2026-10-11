@@ -122,3 +122,149 @@
   width: 16px;
   height: 16px;
 }
+
+/* Liquidaciones (2026-10-10). */
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ayuda {
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+.barraLiquidaciones {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+.barraLiquidaciones label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+.barraLiquidaciones input,
+.filaBorrador input,
+.filaBorrador select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--text);
+}
+.barraLiquidaciones .ayuda {
+  flex-basis: 100%;
+}
+.resultadoGeneracion {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 1rem;
+  font-size: 0.86rem;
+}
+.resultadoGeneracion p {
+  margin: 0;
+  font-weight: 600;
+}
+.resultadoGeneracion ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--text-dim);
+}
+.avisoFila {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--danger);
+  margin-top: 0.1rem;
+}
+.totalesLiquidacion {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.totalesLiquidacion > * {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.totalEtiqueta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+.totalValor {
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.totalNeto {
+  color: var(--accent-text, var(--text));
+}
+.panelBorrador {
+  margin-bottom: 1.25rem;
+}
+.filaBorrador {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 1rem;
+}
+.filaBorrador label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.filaInline {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.filaInline input {
+  flex: 1;
+  min-width: 0;
+}
+.avisoTc {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  font-size: 0.84rem;
+}
+.accionesBorrador {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+.accionesBorrador .ayuda {
+  margin-right: auto;
+}
+@media (max-width: 860px) {
+  .totalesLiquidacion {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filaBorrador {
+    grid-template-columns: 1fr;
+  }
+}
