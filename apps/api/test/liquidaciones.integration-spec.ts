@@ -21,7 +21,7 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
   let propiedadSinTitularId: string;
   let propiedadDuenoNuevoId: string;
   const contactos: Record<'ana' | 'beto', string> = { ana: '', beto: '' };
-  const carteras: Record<'pesos' | 'pesosVacia' | 'dolares', string> = { pesos: '', pesosVacia: '', dolares: '' };
+  const carteras: Record<'pesos' | 'pesosVacia' | 'dolares' | 'personal', string> = { pesos: '', pesosVacia: '', dolares: '', personal: '' };
 
   const valor = async (tipo: string, codigo: string) =>
     (await prisma.catalogoValor.findFirstOrThrow({ where: { codigo, catalogoTipo: { codigo: tipo } } })).id;
@@ -109,6 +109,12 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
     for (const [clave, monedaId] of [['pesos', ars], ['pesosVacia', ars], ['dolares', usd]] as const) {
       carteras[clave] = (await prisma.cartera.create({ data: { ambito: 'EMPRESARIAL', tipoId: caja, monedaId, nombre: `${RUN} ${clave}` } })).id;
     }
+    carteras.personal = (
+      await prisma.cartera.create({ data: { ambito: 'PERSONAL', contactoId: contactos.ana, tipoId: caja, monedaId: ars, nombre: `${RUN} personal` } })
+    ).id;
+    await prisma.movimientoFinanciero.create({
+      data: { tipo: 'INGRESO', importe: 1000000, monedaId: ars, fecha: new Date('2026-09-01'), carteraDestinoId: carteras.personal, responsableId: actorId },
+    });
     await prisma.movimientoFinanciero.create({
       data: { tipo: 'INGRESO', importe: 1000000, monedaId: ars, fecha: new Date('2026-09-01'), carteraDestinoId: carteras.pesos, responsableId: actorId },
     });
@@ -205,6 +211,7 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
     expect((await agente.post(`/api/financiero/liquidaciones/${id}/pagar`).send({ fecha: '2026-10-05', carteraOrigenId: carteras.pesos })).status).toBe(403);
     expect((await pagar({ fecha: '2026-10-05' })).status).toBe(400);
     expect((await pagar({ fecha: '2026-10-05', carteraOrigenId: carteras.dolares })).status).toBe(400);
+    expect((await pagar({ fecha: '2026-10-05', carteraOrigenId: carteras.personal })).status).toBe(400);
     expect((await pagar({ fecha: '2026-10-05', carteraOrigenId: carteras.pesosVacia })).status).toBe(422);
     expect((await admin.get(`/api/financiero/liquidaciones/${id}`)).body.estado).toBe('CERRADA');
 

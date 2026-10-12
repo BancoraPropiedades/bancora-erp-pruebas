@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EstadoLiquidacion, Prisma, TipoMovimientoFinanciero } from '@prisma/client';
+import { AmbitoCartera, EstadoLiquidacion, Prisma, TipoMovimientoFinanciero } from '@prisma/client';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
@@ -226,6 +226,9 @@ export class LiquidacionesService {
       if (!datos.carteraOrigenId) throw new BadRequestException('Elegí la cartera de la que sale el pago.');
       const cartera = await this.prisma.cartera.findUnique({ where: { id: datos.carteraOrigenId } });
       if (!cartera) throw new NotFoundException(`Cartera ${datos.carteraOrigenId} no existe.`);
+      if (cartera.ambito !== AmbitoCartera.EMPRESARIAL) {
+        throw new BadRequestException('El pago al propietario sale de una cartera de Bancora (empresarial), no de una personal.');
+      }
       if (cartera.monedaId !== liquidacion.monedaId) {
         throw new BadRequestException(`La cartera tiene que ser en ${liquidacion.moneda.codigo}, la moneda de la liquidación.`);
       }
