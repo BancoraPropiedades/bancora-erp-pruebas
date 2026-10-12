@@ -906,6 +906,8 @@ model MovimientoFinanciero {
   /// Slice 3 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_3.md) — se completa cuando este Movimiento ES el egreso real de un Gasto pagado por Bancora. Única FK del vínculo Gasto↔Movimiento (docs/02_DATABASE_DESIGN.md v1.5 corrige la duplicación que tenía v1.3).
   gastoId            String?                  @map("gasto_id") @db.Uuid
   gasto              Gasto?                   @relation(fields: [gastoId], references: [id])
+  /// Liquidación al propietario que este egreso pagó (la FK vive en liquidaciones.movimiento_id).
+  liquidacion        Liquidacion?
   /// Idempotencia (spec técnica sección H) — NULL no colisiona con otro NULL en un UNIQUE de Postgres.
   idempotencyKey     String?                  @unique @map("idempotency_key")
   /// "Ninguna operación financiera sin responsable identificado" (docs/00_6_DATA_PHILOSOPHY.md §8.3).
@@ -1448,7 +1450,7 @@ enum EstadoLiquidacion {
   BORRADOR
   /// Snapshot inmutable: el detalle no vuelve a calcularse.
   CERRADA
-  /// Previsto por el diseño (pago con Movimiento Financiero); sin UI todavía.
+  /// Se le pagó al propietario: un egreso de Tesorería (o nada, si el neto no era positivo).
   PAGADA
 
   @@map("estado_liquidacion")
@@ -1456,40 +1458,43 @@ enum EstadoLiquidacion {
 
 /// Rendición de cuentas a UN propietario por UNA propiedad en UN mes.
 model Liquidacion {
-  id                         String            @id @default(uuid()) @db.Uuid
-  propiedadId                String            @map("propiedad_id") @db.Uuid
-  propiedad                  Propiedad         @relation(fields: [propiedadId], references: [id])
-  contactoId                 String            @map("contacto_id") @db.Uuid
-  contacto                   Contacto          @relation(fields: [contactoId], references: [id])
-  titularidadId              String            @map("titularidad_id") @db.Uuid
-  titularidad                Titularidad       @relation(fields: [titularidadId], references: [id])
+  id                         String                @id @default(uuid()) @db.Uuid
+  propiedadId                String                @map("propiedad_id") @db.Uuid
+  propiedad                  Propiedad             @relation(fields: [propiedadId], references: [id])
+  contactoId                 String                @map("contacto_id") @db.Uuid
+  contacto                   Contacto              @relation(fields: [contactoId], references: [id])
+  titularidadId              String                @map("titularidad_id") @db.Uuid
+  titularidad                Titularidad           @relation(fields: [titularidadId], references: [id])
   /// Porcentaje de titularidad usado en el cálculo (snapshot).
-  porcentajeTitularidad      Decimal           @map("porcentaje_titularidad") @db.Decimal(5, 2)
-  periodoDesde               DateTime          @map("periodo_desde") @db.Date
-  periodoHasta               DateTime          @map("periodo_hasta") @db.Date
-  estado                     EstadoLiquidacion @default(BORRADOR)
+  porcentajeTitularidad      Decimal               @map("porcentaje_titularidad") @db.Decimal(5, 2)
+  periodoDesde               DateTime              @map("periodo_desde") @db.Date
+  periodoHasta               DateTime              @map("periodo_hasta") @db.Date
+  estado                     EstadoLiquidacion     @default(BORRADOR)
   /// Moneda en la que se expresa toda la Liquidación.
-  monedaId                   String            @map("moneda_id") @db.Uuid
-  moneda                     CatalogoValor     @relation("LiquidacionMoneda", fields: [monedaId], references: [id])
+  monedaId                   String                @map("moneda_id") @db.Uuid
+  moneda                     CatalogoValor         @relation("LiquidacionMoneda", fields: [monedaId], references: [id])
   /// Pesos por 1 dólar. Obligatorio para cerrar si hubo importes en otra moneda.
-  tipoCambio                 Decimal?          @map("tipo_cambio") @db.Decimal(14, 4)
+  tipoCambio                 Decimal?              @map("tipo_cambio") @db.Decimal(14, 4)
   /// Comisión efectiva sobre lo cobrado (si hubo contratos con distinto %, el ponderado).
-  comisionPorcentajeAplicada Decimal?          @map("comision_porcentaje_aplicada") @db.Decimal(7, 4)
-  totalBruto                 Decimal           @default(0) @map("total_bruto") @db.Decimal(14, 2)
-  totalGastos                Decimal           @default(0) @map("total_gastos") @db.Decimal(14, 2)
-  comision                   Decimal           @default(0) @db.Decimal(14, 2)
-  totalNeto                  Decimal           @default(0) @map("total_neto") @db.Decimal(14, 2)
+  comisionPorcentajeAplicada Decimal?              @map("comision_porcentaje_aplicada") @db.Decimal(7, 4)
+  totalBruto                 Decimal               @default(0) @map("total_bruto") @db.Decimal(14, 2)
+  totalGastos                Decimal               @default(0) @map("total_gastos") @db.Decimal(14, 2)
+  comision                   Decimal               @default(0) @db.Decimal(14, 2)
+  totalNeto                  Decimal               @default(0) @map("total_neto") @db.Decimal(14, 2)
   /// Hay importes en otra moneda sin tipo de cambio: los totales están incompletos.
-  faltaTipoCambio            Boolean           @default(false) @map("falta_tipo_cambio")
-  calculadaAt                DateTime          @default(now()) @map("calculada_at") @db.Timestamptz(6)
-  cerradaAt                  DateTime?         @map("cerrada_at") @db.Timestamptz(6)
-  cerradaPor                 String?           @map("cerrada_por") @db.Uuid
-  movimientoId               String?           @map("movimiento_id") @db.Uuid
-  pagadaAt                   DateTime?         @map("pagada_at") @db.Timestamptz(6)
-  createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy                  String?           @map("created_by") @db.Uuid
-  updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
-  updatedBy                  String?           @map("updated_by") @db.Uuid
+  faltaTipoCambio            Boolean               @default(false) @map("falta_tipo_cambio")
+  calculadaAt                DateTime              @default(now()) @map("calculada_at") @db.Timestamptz(6)
+  cerradaAt                  DateTime?             @map("cerrada_at") @db.Timestamptz(6)
+  cerradaPor                 String?               @map("cerrada_por") @db.Uuid
+  /// Egreso de Tesorería con el que se le pagó al propietario (nulo si el neto no era positivo).
+  movimientoId               String?               @unique @map("movimiento_id") @db.Uuid
+  movimiento                 MovimientoFinanciero? @relation(fields: [movimientoId], references: [id])
+  pagadaAt                   DateTime?             @map("pagada_at") @db.Timestamptz(6)
+  pagadaPor                  String?               @map("pagada_por") @db.Uuid
+  createdAt                  DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy                  String?               @map("created_by") @db.Uuid
+  updatedAt                  DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy                  String?               @map("updated_by") @db.Uuid
 
   cobranzas LiquidacionCobranza[]
   gastos    LiquidacionGasto[]

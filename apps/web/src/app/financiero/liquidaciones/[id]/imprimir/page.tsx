@@ -162,6 +162,7 @@ export default function ImprimirLiquidacionPage() {
           <p>
             Bancora Propiedades · San Carlos de Bariloche
             {liq.cerradaAt ? ` · Liquidación cerrada el ${formatDia(liq.cerradaAt)}` : ' · Borrador sujeto a cambios'}
+            {liq.movimiento ? ` · Pagada el ${formatDia(liq.movimiento.fecha)}` : ''}
           </p>
         </footer>
       </article>

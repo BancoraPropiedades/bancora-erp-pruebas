@@ -3,7 +3,7 @@ import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { AccessRole } from '@infrastructure/permissions/access-role.enum';
 import { Roles } from '@infrastructure/permissions/roles.decorator';
 import { LiquidacionesService } from '../application/liquidaciones.service';
-import { ActualizarLiquidacionDto, GenerarLiquidacionesDto, ListarLiquidacionesQuery } from './dto/liquidacion.dto';
+import { ActualizarLiquidacionDto, GenerarLiquidacionesDto, ListarLiquidacionesQuery, PagarLiquidacionDto } from './dto/liquidacion.dto';
 
 /**
  * Liquidaciones al propietario (2026-10-10). Mismos roles que el resto de
@@ -45,6 +45,12 @@ export class LiquidacionesController {
   @HttpCode(HttpStatus.OK)
   cerrar(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
     return this.liquidaciones.cerrar(id, actorId);
+  }
+
+  @Post(':id/pagar')
+  @HttpCode(HttpStatus.OK)
+  pagar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: PagarLiquidacionDto, @CurrentUserId() actorId: string) {
+    return this.liquidaciones.pagar(id, dto, actorId);
   }
 
   @Delete(':id')
