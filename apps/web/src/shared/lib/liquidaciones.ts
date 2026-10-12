@@ -4,8 +4,8 @@ import type { EstadoLiquidacion } from './api/types';
 /** Etiqueta y color de cada estado de una Liquidación (2026-10-10). */
 export const ESTADO_LIQUIDACION: Record<EstadoLiquidacion, { etiqueta: string; variante: BadgeVariant }> = {
   BORRADOR: { etiqueta: 'Borrador', variante: 'warning' },
-  CERRADA: { etiqueta: 'Cerrada', variante: 'success' },
-  PAGADA: { etiqueta: 'Pagada', variante: 'info' },
+  CERRADA: { etiqueta: 'Cerrada', variante: 'info' },
+  PAGADA: { etiqueta: 'Pagada', variante: 'success' },
 };
 
 export const ETIQUETA_PAGADOR: Record<string, string> = {

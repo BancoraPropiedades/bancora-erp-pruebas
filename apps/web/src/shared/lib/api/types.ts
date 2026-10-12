@@ -44,6 +44,8 @@ export interface Liquidacion {
   faltaTipoCambio: boolean;
   calculadaAt: string;
   cerradaAt: string | null;
+  pagadaAt: string | null;
+  movimientoId: string | null;
 }
 
 export interface LiquidacionCobranzaLinea {
@@ -76,6 +78,8 @@ export interface LiquidacionGastoLinea {
 export interface LiquidacionDetalle extends Liquidacion {
   cobranzas: LiquidacionCobranzaLinea[];
   gastos: LiquidacionGastoLinea[];
+  /** Egreso de Tesorería con el que se pagó (nulo si no está pagada o si el neto no era positivo). */
+  movimiento: { id: string; fecha: string; importe: string; carteraOrigen: { id: string; nombre: string } | null } | null;
 }
 
 export interface ResultadoGeneracionLiquidaciones {

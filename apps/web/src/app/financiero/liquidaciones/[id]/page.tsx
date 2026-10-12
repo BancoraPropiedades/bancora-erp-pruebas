@@ -21,10 +21,12 @@ import {
   DialogTrigger,
 } from '@/shared/ui';
 import styles from '../../financiero.module.css';
+import { PagarLiquidacion } from './PagarLiquidacion';
 
 /**
  * Detalle de una Liquidación (2026-10-10). En borrador: moneda, tipo de
- * cambio, recalcular, cerrar o descartar. Cerrada: solo lectura e imprimir.
+ * cambio, recalcular, cerrar o descartar. Cerrada: imprimir y registrar el
+ * pago al propietario (egreso de Tesorería). Pagada: solo lectura.
  */
 export default function LiquidacionPage() {
   const { id } = useParams<{ id: string }>();
@@ -64,6 +66,7 @@ export default function LiquidacionPage() {
 
   const m = liq.moneda.codigo;
   const borrador = liq.estado === 'BORRADOR';
+  const cerrada = liq.estado === 'CERRADA';
   const otraMoneda = m === 'ARS' ? 'USD' : 'ARS';
   const hayOtraMoneda = [...liq.cobranzas, ...liq.gastos].some((l) => l.monedaCodigo !== m);
   const titular = Number(liq.porcentajeTitularidad);
@@ -85,9 +88,10 @@ export default function LiquidacionPage() {
           </p>
         </div>
         <div className={styles.headerActions}>
-          <Button asChild variant={borrador ? 'ghost' : 'primary'}>
+          <Button asChild variant={liq.estado === 'PAGADA' ? 'primary' : 'ghost'}>
             <Link href={`/financiero/liquidaciones/${liq.id}/imprimir`}>{borrador ? 'Vista previa' : 'Imprimir / PDF'}</Link>
           </Button>
+          {cerrada && <PagarLiquidacion liq={liq} onPagada={cargar} />}
         </div>
       </div>
 
@@ -178,7 +182,22 @@ export default function LiquidacionPage() {
       {!borrador && liq.cerradaAt && (
         <p className={styles.ayuda}>
           Cerrada el {formatFechaHora(liq.cerradaAt)}
-          {liq.tipoCambio ? ` · tipo de cambio ${Number(liq.tipoCambio)}` : ''}. Su detalle ya no cambia.
+          {liq.tipoCambio ? ` (tipo de cambio ${Number(liq.tipoCambio)})` : ''}: su detalle ya no cambia.
+          {liq.pagadaAt &&
+            (liq.movimiento ? (
+              <>
+                {' '}
+                Pagada el {formatDia(liq.movimiento.fecha)}: {formatMonto(liq.movimiento.importe, m)} desde{' '}
+                {liq.movimiento.carteraOrigen ? (
+                  <Link href={`/financiero/${liq.movimiento.carteraOrigen.id}`}>{liq.movimiento.carteraOrigen.nombre}</Link>
+                ) : (
+                  'Tesorería'
+                )}
+                .
+              </>
+            ) : (
+              ` Saldada el ${formatFechaHora(liq.pagadaAt)}, sin movimiento de caja (el neto no era positivo).`
+            ))}
         </p>
       )}
 
