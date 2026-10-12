@@ -7,7 +7,7 @@ import { anonimo, crearAppHttp, type Navegador, sesion, usuariosSeed } from './h
  * Liquidaciones (2026-10-10) por HTTP real contra Postgres real: generación
  * mensual en lote, co-titularidad, comisión del contrato, gastos (incluido
  * el que pagó el propio propietario, que no se descuenta), conversión de
- * moneda, cierre inmutable y permisos.
+ * moneda, cierre inmutable, pago al propietario (egreso de Tesorería) y permisos.
  */
 describe('Financiero — Liquidaciones (integración HTTP real)', () => {
   const RUN = `TEST-LIQ-${Date.now()}`;
@@ -21,6 +21,7 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
   let propiedadSinTitularId: string;
   let propiedadDuenoNuevoId: string;
   const contactos: Record<'ana' | 'beto', string> = { ana: '', beto: '' };
+  const carteras: Record<'pesos' | 'pesosVacia' | 'dolares', string> = { pesos: '', pesosVacia: '', dolares: '' };
 
   const valor = async (tipo: string, codigo: string) =>
     (await prisma.catalogoValor.findFirstOrThrow({ where: { codigo, catalogoTipo: { codigo: tipo } } })).id;
@@ -103,6 +104,14 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
     await prisma.gasto.create({
       data: { propiedadId: propiedadDuenoNuevoId, fecha: new Date('2026-09-20'), importe: 500, monedaId: ars, porcentajeResponsablePropietario: 100, pagador: 'BANCORA', responsableId: actorId },
     });
+    // Carteras para pagar: una en pesos con saldo, otra en pesos vacía y una en dólares.
+    const caja = await valor('tipo_cartera', 'caja');
+    for (const [clave, monedaId] of [['pesos', ars], ['pesosVacia', ars], ['dolares', usd]] as const) {
+      carteras[clave] = (await prisma.cartera.create({ data: { ambito: 'EMPRESARIAL', tipoId: caja, monedaId, nombre: `${RUN} ${clave}` } })).id;
+    }
+    await prisma.movimientoFinanciero.create({
+      data: { tipo: 'INGRESO', importe: 1000000, monedaId: ars, fecha: new Date('2026-09-01'), carteraDestinoId: carteras.pesos, responsableId: actorId },
+    });
     // Un gasto en la propiedad sin titular, para que aparezca como omitida.
     await prisma.gasto.create({
       data: {
@@ -121,6 +130,9 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
     const ids = [propiedadId, propiedadSinTitularId, propiedadDuenoNuevoId];
     // La generación en lote también arma borradores de otras propiedades con movimientos en el mes: se borran todos los de esta corrida.
     await prisma.liquidacion.deleteMany({ where: { OR: [{ propiedadId: { in: ids } }, { createdAt: { gte: inicio } }] } });
+    const carteraIds = Object.values(carteras).filter(Boolean);
+    await prisma.movimientoFinanciero.deleteMany({ where: { OR: [{ carteraOrigenId: { in: carteraIds } }, { carteraDestinoId: { in: carteraIds } }] } });
+    await prisma.cartera.deleteMany({ where: { id: { in: carteraIds } } });
     await prisma.gasto.deleteMany({ where: { propiedadId: { in: ids } } });
     await prisma.cobranza.deleteMany({ where: { contrato: { propiedadId } } });
     await prisma.contrato.deleteMany({ where: { propiedadId } });
@@ -185,6 +197,37 @@ describe('Financiero — Liquidaciones (integración HTTP real)', () => {
     const regenerar = await admin.post('/api/financiero/liquidaciones/generar').send({ anio: 2026, mes: 9, propiedadId });
     expect(regenerar.body).toMatchObject({ yaCerradas: 1, actualizadas: 1 });
     expect((await admin.get(`/api/financiero/liquidaciones/${id}`)).body.totalNeto).toBe('574800');
+  });
+
+  it('pagar una cerrada genera el egreso desde una cartera en su moneda, una sola vez', async () => {
+    const { id } = await deAna();
+    const pagar = (body: object) => admin.post(`/api/financiero/liquidaciones/${id}/pagar`).send(body);
+    expect((await agente.post(`/api/financiero/liquidaciones/${id}/pagar`).send({ fecha: '2026-10-05', carteraOrigenId: carteras.pesos })).status).toBe(403);
+    expect((await pagar({ fecha: '2026-10-05' })).status).toBe(400);
+    expect((await pagar({ fecha: '2026-10-05', carteraOrigenId: carteras.dolares })).status).toBe(400);
+    expect((await pagar({ fecha: '2026-10-05', carteraOrigenId: carteras.pesosVacia })).status).toBe(422);
+    expect((await admin.get(`/api/financiero/liquidaciones/${id}`)).body.estado).toBe('CERRADA');
+
+    const pagada = await pagar({ fecha: '2026-10-05', carteraOrigenId: carteras.pesos });
+    expect(pagada.status).toBe(200);
+    expect(pagada.body).toMatchObject({ estado: 'PAGADA', movimiento: { importe: '574800', carteraOrigen: { id: carteras.pesos } } });
+    expect(pagada.body.pagadaAt).toBeTruthy();
+    const egreso = await prisma.movimientoFinanciero.findUniqueOrThrow({ where: { id: pagada.body.movimiento.id }, include: { categoria: true } });
+    expect(egreso).toMatchObject({ tipo: 'EGRESO', contactoId: contactos.ana, propiedadId });
+    expect(egreso.categoria?.codigo).toBe('liquidacion_propietario');
+
+    expect((await pagar({ fecha: '2026-10-05', carteraOrigenId: carteras.pesos })).status).toBe(409);
+  });
+
+  it('un borrador no se paga, y una cerrada con neto negativo queda saldada sin egreso', async () => {
+    const borrador = await admin.get('/api/financiero/liquidaciones').query({ anio: 2026, mes: 9, propiedadId, estado: 'BORRADOR' });
+    expect((await admin.post(`/api/financiero/liquidaciones/${borrador.body[0].id}/pagar`).send({ fecha: '2026-10-05' })).status).toBe(409);
+
+    const [delDuenoNuevo] = (await admin.get('/api/financiero/liquidaciones').query({ anio: 2026, mes: 9, propiedadId: propiedadDuenoNuevoId })).body;
+    expect((await admin.post(`/api/financiero/liquidaciones/${delDuenoNuevo.id}/cerrar`)).status).toBe(200);
+    const saldada = await admin.post(`/api/financiero/liquidaciones/${delDuenoNuevo.id}/pagar`).send({ fecha: '2026-10-05' });
+    expect(saldada.status).toBe(200);
+    expect(saldada.body).toMatchObject({ estado: 'PAGADA', totalNeto: '-500', movimiento: null });
   });
 
   it('un borrador se puede descartar', async () => {

@@ -1,6 +1,6 @@
 import { EstadoLiquidacion } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsInt, IsNumber, IsOptional, IsPositive, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 
 /** Generar las Liquidaciones de un mes (todas las propiedades con movimientos, o una). */
 export class GenerarLiquidacionesDto {
@@ -55,4 +55,14 @@ export class ListarLiquidacionesQuery {
   @IsOptional()
   @IsEnum(EstadoLiquidacion)
   estado?: EstadoLiquidacion;
+}
+
+/** Pago al propietario de una Liquidación cerrada. La cartera no hace falta si el neto no es positivo. */
+export class PagarLiquidacionDto {
+  @IsOptional()
+  @IsUUID()
+  carteraOrigenId?: string;
+
+  @IsDateString()
+  fecha!: string;
 }

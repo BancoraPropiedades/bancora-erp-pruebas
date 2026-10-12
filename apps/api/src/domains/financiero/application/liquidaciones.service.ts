@@ -1,10 +1,14 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { EstadoLiquidacion, Prisma } from '@prisma/client';
+import { EstadoLiquidacion, Prisma, TipoMovimientoFinanciero } from '@prisma/client';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
 import { calcularLiquidacion, type MonedaLiquidacion, rangoDelMes } from '../domain/liquidacion-calculo';
+import { MovimientosFinancierosService } from './movimientos-financieros.service';
+
+/** Categoría del egreso con el que se le paga al propietario (catálogo `categoria_movimiento_financiero`). */
+const CATEGORIA_PAGO_LIQUIDACION = 'liquidacion_propietario';
 
 const INCLUDE_LISTADO = {
   propiedad: { select: { id: true, direccionCalle: true, direccionAltura: true, direccionUnidad: true } },
@@ -16,6 +20,7 @@ const INCLUDE_DETALLE = {
   ...INCLUDE_LISTADO,
   cobranzas: { orderBy: { fechaCobro: 'asc' as const } },
   gastos: { orderBy: { fecha: 'asc' as const } },
+  movimiento: { select: { id: true, fecha: true, importe: true, carteraOrigen: { select: { id: true, nombre: true } } } },
 } as const;
 
 export interface ResultadoGeneracion {
@@ -39,6 +44,7 @@ export class LiquidacionesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly catalogos: CatalogosService,
+    private readonly movimientos: MovimientosFinancierosService,
   ) {}
 
   listar(filtros: { anio?: number; mes?: number; propiedadId?: string; estado?: EstadoLiquidacion }) {
@@ -195,6 +201,83 @@ export class LiquidacionesService {
       occurredAt: new Date(),
     });
     return cerrada;
+  }
+
+  /**
+   * Registra el pago al propietario de una Liquidación CERRADA: un EGRESO de
+   * Tesorería por el neto, desde una Cartera en la misma moneda, y la
+   * Liquidación pasa a PAGADA — todo en una transacción. Si el neto no es
+   * positivo no hay plata que mover: queda PAGADA (saldada) sin egreso; lo que
+   * el propietario deba se cobra aparte.
+   */
+  async pagar(id: string, datos: { carteraOrigenId?: string; fecha: string }, actorId: string) {
+    const liquidacion = await this.prisma.liquidacion.findUnique({
+      where: { id },
+      include: { moneda: true, propiedad: { select: { direccionCalle: true, direccionAltura: true } } },
+    });
+    if (!liquidacion) throw new NotFoundException(`Liquidación ${id} no existe.`);
+    if (liquidacion.estado === EstadoLiquidacion.BORRADOR) {
+      throw new ConflictException('Cerrá la liquidación antes de registrar el pago.');
+    }
+    if (liquidacion.estado === EstadoLiquidacion.PAGADA) throw new ConflictException('La liquidación ya está pagada.');
+
+    const hayQuePagar = liquidacion.totalNeto.gt(0);
+    if (hayQuePagar) {
+      if (!datos.carteraOrigenId) throw new BadRequestException('Elegí la cartera de la que sale el pago.');
+      const cartera = await this.prisma.cartera.findUnique({ where: { id: datos.carteraOrigenId } });
+      if (!cartera) throw new NotFoundException(`Cartera ${datos.carteraOrigenId} no existe.`);
+      if (cartera.monedaId !== liquidacion.monedaId) {
+        throw new BadRequestException(`La cartera tiene que ser en ${liquidacion.moneda.codigo}, la moneda de la liquidación.`);
+      }
+    }
+    const categoriaId = hayQuePagar
+      ? await this.catalogos.obtenerId(CATALOGO_TIPOS.CATEGORIA_MOVIMIENTO_FINANCIERO, CATEGORIA_PAGO_LIQUIDACION)
+      : undefined;
+    const periodo = liquidacion.periodoDesde.toISOString().slice(0, 7);
+
+    await this.prisma.$transaction(async (tx) => {
+      // El cambio de estado condicionado evita pagar dos veces si llegan dos pedidos juntos.
+      const tomada = await tx.liquidacion.updateMany({
+        where: { id, estado: EstadoLiquidacion.CERRADA },
+        data: { estado: EstadoLiquidacion.PAGADA, pagadaAt: new Date(), pagadaPor: actorId, updatedBy: actorId },
+      });
+      if (tomada.count === 0) throw new ConflictException('La liquidación ya está pagada.');
+      if (!hayQuePagar) return;
+
+      const movimiento = await this.movimientos.crearMovimientoEnTx(
+        tx,
+        {
+          tipo: TipoMovimientoFinanciero.EGRESO,
+          importe: liquidacion.totalNeto.toNumber(),
+          monedaId: liquidacion.monedaId,
+          fecha: new Date(datos.fecha),
+          carteraOrigenId: datos.carteraOrigenId,
+          categoriaId,
+          contactoId: liquidacion.contactoId,
+          propiedadId: liquidacion.propiedadId,
+          concepto: `Liquidación ${periodo} — ${liquidacion.propiedad.direccionCalle} ${liquidacion.propiedad.direccionAltura}`,
+          responsableId: actorId,
+        },
+        { createdBy: actorId },
+      );
+      await tx.liquidacion.update({ where: { id }, data: { movimientoId: movimiento.id } });
+    });
+
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'liquidacion.pagada',
+      entityType: 'Liquidacion',
+      entityId: id,
+      after: {
+        totalNeto: liquidacion.totalNeto.toString(),
+        moneda: liquidacion.moneda.codigo,
+        carteraOrigenId: hayQuePagar ? datos.carteraOrigenId : null,
+        fecha: datos.fecha,
+      },
+      occurredAt: new Date(),
+    });
+    return this.obtener(id);
   }
 
   /** Solo un borrador se puede descartar (se puede volver a generar). */

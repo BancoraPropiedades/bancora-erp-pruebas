@@ -164,6 +164,7 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     { codigo: 'impuestos', etiqueta: 'Impuestos' },
     { codigo: 'mantenimiento', etiqueta: 'Mantenimiento' },
     { codigo: 'gastos_operativos', etiqueta: 'Gastos operativos de Bancora' },
+    { codigo: 'liquidacion_propietario', etiqueta: 'Liquidación al propietario' },
     { codigo: 'otro', etiqueta: 'Otro' },
   ],
   centro_gasto: [
