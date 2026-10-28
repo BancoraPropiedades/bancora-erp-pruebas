@@ -6,7 +6,7 @@ import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import type { EstadoEventoAgendaCambiable, EstadoTarea, EventoAgenda, ResultadoSincronizacionGoogle, Tarea } from '@/shared/lib/api/types';
 import { formatFechaHora } from '@/shared/lib/format';
-import { Badge, Button, EmptyState, IconButton, Switch } from '@/shared/ui';
+import { Badge, Button, DataTable, dataTable, DataTableActions, EmptyState, IconButton, Switch } from '@/shared/ui';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from '@/shared/lib/icons';
 import { CalendarioMes } from './CalendarioMes';
 import { CalendarioSemana } from './CalendarioSemana';
@@ -271,9 +271,9 @@ export default function AgendaPage() {
           grupos.map(({ dia, eventos: eventosDelDia }) => (
             <div key={dia} className={prodStyles.dayGroup}>
               <h3 className={prodStyles.dayHeading}>{formatFechaHora(`${dia}T12:00:00-03:00`).split(',')[0]}</h3>
-              <div className={prodStyles.ledger}>
-                {/* Mismo colgroup en todos los días: las columnas quedan alineadas entre tablas y no se corren según el contenido. */}
-                <table className={clsx(prodStyles.table, styles.tablaLista)}>
+              {/* Mismo colgroup en todos los días: las columnas quedan alineadas entre tablas y no se corren según el contenido.
+                  Era una tabla con el estilo viejo (".ledger") que se borró en la migración a DataTable (PR #16): quedaba sin tarjeta. */}
+              <DataTable minWidth={820} className={styles.tablaLista} aria-label={`Eventos del ${dia}`}>
                   <colgroup>
                     <col style={{ width: '4.5rem' }} />
                     <col style={{ width: '8rem' }} />
@@ -292,7 +292,7 @@ export default function AgendaPage() {
                           <div className={styles.celdaRecortada} title={evento.titulo}>
                             {evento.titulo}
                           </div>
-                          <div className={clsx(prodStyles.rowMetaSmall, styles.celdaRecortada)}>
+                          <div className={clsx(dataTable.secundario, styles.celdaRecortada)}>
                             {evento.agenteAsignado.nombreCompleto}
                             {evento.contacto ? ` · ${evento.contacto.nombreCompleto}` : ''}
                             {evento.propiedad ? ` · ${evento.propiedad.direccionCalle} ${evento.propiedad.direccionAltura}` : ''}
@@ -303,7 +303,7 @@ export default function AgendaPage() {
                           <Badge variant={VARIANTE_ESTADO[evento.estado]}>{ETIQUETA_ESTADO[evento.estado]}</Badge>
                         </td>
                         <td>
-                          <div className={prodStyles.rowActions}>
+                          <DataTableActions>
                             <Button size="sm" variant="ghost" onClick={() => marcar(evento.id, 'REALIZADO')}>
                               Realizado
                             </Button>
@@ -313,13 +313,12 @@ export default function AgendaPage() {
                             <Button size="sm" variant="ghost" onClick={() => setSeleccionado(evento)}>
                               Más…
                             </Button>
-                          </div>
+                          </DataTableActions>
                         </td>
                       </tr>
                     ))}
                   </tbody>
-                </table>
-              </div>
+              </DataTable>
             </div>
           ))
         ))}
