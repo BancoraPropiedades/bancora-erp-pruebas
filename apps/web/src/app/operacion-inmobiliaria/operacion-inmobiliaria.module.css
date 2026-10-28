@@ -146,15 +146,29 @@
   font-size: 0.85rem;
 }
 /* Miniatura de portada en el listado de propiedades (2026-10-01). */
+/* Portada en el listado (2026-10-28, pedido del usuario): 180 px en
+   computadora para verla sin zoom, más chica en celulares. Proporción 4:3. */
+/* 180 px de foto + 2 rem de margen interno de la celda (DataTable). */
+.columnaPortada {
+  width: calc(180px + 2rem);
+}
 .miniatura,
 .miniaturaVacia {
   display: block;
-  width: 56px;
-  height: 42px;
+  width: 180px;
+  aspect-ratio: 4 / 3;
+  height: auto;
   border-radius: var(--radius-sm);
   border: 1px solid var(--hairline);
   background: var(--bg-sunken);
   object-fit: cover;
+}
+.miniaturaVacia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--text-faint);
 }
 .headerAcciones {
   display: flex;
@@ -286,5 +300,15 @@
   .filtroPrecio,
   .filtroAcciones {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .columnaPortada {
+    width: calc(96px + 2rem);
+  }
+  .miniatura,
+  .miniaturaVacia {
+    width: 96px;
   }
 }

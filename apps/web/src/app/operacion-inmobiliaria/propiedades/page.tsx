@@ -180,15 +180,14 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
           }
         />
       ) : (
-        <DataTable minWidth={860}>
+        <DataTable minWidth={960}>
           <colgroup>
-            <col style={{ width: '72px' }} />
+            <col className={styles.columnaPortada} />
             <col />
+            <col style={{ width: '12%' }} />
             <col style={{ width: '13%' }} />
-            <col style={{ width: '11%' }} />
+            <col style={{ width: '19%' }} />
             <col style={{ width: '16%' }} />
-            <col style={{ width: '18%' }} />
-            <col style={{ width: '15%' }} />
           </colgroup>
           <thead>
             <tr>
@@ -196,7 +195,6 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
               <th>Dirección</th>
               <th>Tipo</th>
               <th>Estado</th>
-              <th>Barrio / Zona</th>
               <th>Composición</th>
               <th>Precio vigente</th>
             </tr>
@@ -207,9 +205,14 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                 <td>
                   {propiedad.imagenes?.[0] ? (
                     // eslint-disable-next-line @next/next/no-img-element -- la API sirve la foto ya optimizada y con sesión
-                    <img className={styles.miniatura} src={urlFotoPropiedad(propiedad.id, propiedad.imagenes[0].id)} alt="" loading="lazy" />
+                    <img
+                      className={styles.miniatura}
+                      src={urlFotoPropiedad(propiedad.id, propiedad.imagenes[0].id, 'miniatura')}
+                      alt={`Portada de ${propiedad.direccionCalle} ${propiedad.direccionAltura}`}
+                      loading="lazy"
+                    />
                   ) : (
-                    <span className={styles.miniaturaVacia} />
+                    <span className={styles.miniaturaVacia}>Sin foto</span>
                   )}
                 </td>
                 <td>
@@ -217,6 +220,9 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                     {propiedad.direccionCalle} {propiedad.direccionAltura}
                     {propiedad.direccionUnidad ? `, ${propiedad.direccionUnidad}` : ''}
                   </Link>
+                  {(propiedad.direccionBarrio ?? propiedad.direccionZona) && (
+                    <span className={dataTable.secundario}>{propiedad.direccionBarrio ?? propiedad.direccionZona}</span>
+                  )}
                 </td>
                 <td>{propiedad.tipoPropiedad.etiqueta}</td>
                 <td>
@@ -225,7 +231,6 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                     <span className={dataTable.secundario}>desde {formatDia(propiedad.estadoActualizadoEn)}</span>
                   )}
                 </td>
-                <td>{propiedad.direccionBarrio ?? propiedad.direccionZona ?? '—'}</td>
                 <td>
                   {propiedad.dormitorios ?? '—'} dorm. · {propiedad.banos ?? '—'} baños · {propiedad.ambientes ?? '—'} amb.
                   {propiedad.cocheras ? ` · ${propiedad.cocheras} coch.` : ''}

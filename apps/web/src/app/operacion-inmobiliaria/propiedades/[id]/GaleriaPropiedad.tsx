@@ -132,7 +132,7 @@ export function GaleriaPropiedad({ propiedadId }: { propiedadId: string }) {
             <li key={foto.id} className={styles.foto}>
               <a href={urlFotoPropiedad(propiedadId, foto.id)} target="_blank" rel="noopener noreferrer" title="Ver en tamaño completo">
                 {/* eslint-disable-next-line @next/next/no-img-element -- la API sirve la foto ya optimizada y con sesión */}
-                <img src={urlFotoPropiedad(propiedadId, foto.id)} alt={foto.nombreOriginal} loading="lazy" />
+                <img src={urlFotoPropiedad(propiedadId, foto.id, 'miniatura')} alt={foto.nombreOriginal} loading="lazy" />
               </a>
               {i === 0 && (
                 <span className={styles.portadaBadge}>
