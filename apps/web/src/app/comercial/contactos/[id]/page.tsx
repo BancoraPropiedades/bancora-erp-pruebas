@@ -9,6 +9,7 @@ import { Badge } from '@/shared/ui';
 import { ConsultaCard } from '../ConsultaCard';
 import { NuevaConsultaButton } from '../NuevaConsultaButton';
 import { NuevoLeadButton } from '../../leads/NuevoLeadButton';
+import { AgenteAsignadoLabel } from '../../leads/[id]/AgenteAsignadoLabel';
 import { AsignarRolButton } from './AsignarRolButton';
 import { QuitarRolButton } from './QuitarRolButton';
 import { EditarContactoButton } from './EditarContactoButton';
@@ -122,9 +123,17 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
         <div className={styles.leadsGrid}>
           {leads.map((lead) => (
             <Link key={lead.id} href={`/comercial/leads/${lead.id}`} className={styles.leadCard}>
-              <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
-              <span>{lead.origen.etiqueta}</span>
-              <span className={styles.leadCardMeta}>desde {formatFecha(lead.createdAt)}</span>
+              <span className={styles.leadCardFila}>
+                <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
+                <span>{lead.origen.etiqueta}</span>
+                <span className={styles.leadCardMeta}>desde {formatFecha(lead.createdAt)}</span>
+              </span>
+              <span className={lead.descripcion ? styles.leadCardDescripcion : styles.leadCardMeta}>
+                {lead.descripcion ?? 'Sin descripción de qué busca.'}
+              </span>
+              <span className={styles.leadCardMeta}>
+                Agente: <AgenteAsignadoLabel usuarioId={lead.agenteAsignadoId} />
+              </span>
             </Link>
           ))}
           {leads.length === 0 && <p className={styles.empty}>Este Contacto todavía no tiene Leads.</p>}

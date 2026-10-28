@@ -31,8 +31,10 @@ export class LeadsController {
     @Query('contactoId') contactoId?: string,
     @Query('estadoCodigo') estadoCodigo?: string,
     @Query('agenteAsignadoId') agenteAsignadoId?: string,
+    /** `sinAgente=true`: los Leads viejos que quedaron sin agente. */
+    @Query('sinAgente') sinAgente?: string,
   ) {
-    return this.leads.listar({ contactoId, estadoCodigo, agenteAsignadoId });
+    return this.leads.listar({ contactoId, estadoCodigo, agenteAsignadoId, sinAgente: sinAgente === 'true' });
   }
 
   @Get(':id')

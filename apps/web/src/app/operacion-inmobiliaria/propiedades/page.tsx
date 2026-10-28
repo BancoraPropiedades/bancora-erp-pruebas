@@ -5,9 +5,9 @@ import { apiGetServidor } from '@/shared/lib/api/server';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
 import type { CatalogoValor, EstadoPropiedad, Propiedad } from '@/shared/lib/api/types';
 import { estadoPropiedad, ESTADOS_PROPIEDAD } from '@/shared/lib/estado-propiedad';
-import { formatMonto } from '@/shared/lib/format';
+import { formatDia, formatMonto } from '@/shared/lib/format';
 import { BuildingIcon } from '@/shared/lib/icons';
-import { Badge, DataTable, EmptyState } from '@/shared/ui';
+import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
 import { ImportarFeedButton } from './ImportarFeedButton';
 import { NuevaPropiedadButton } from './PropiedadFormButton';
@@ -21,7 +21,9 @@ type Filtros = Partial<Record<(typeof FILTROS)[number] | 'estado', string>>;
  * (`propiedades/[id]`) ya existía, sin ruta de listado (Etapa 2 del
  * roadmap, mismo gap que tenía Contactos). Alta desde acá (2026-09-30);
  * la edición está en la ficha. Filtros por tipo, operación, barrio y precio
- * desde 2026-10-10 (los aplica la API).
+ * desde 2026-10-10 (los aplica la API). Desde 2026-10-28 los chips de estado
+ * muestran cuántas hay en cada uno (con el resto de los filtros aplicados):
+ * por eso el estado se filtra acá y no en la API.
  */
 export default async function PropiedadesPage({ searchParams }: { searchParams: Promise<Filtros> }) {
   const filtros = await searchParams;
@@ -34,24 +36,24 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
     if (!valor || (clave === 'moneda' && !hayPrecio)) continue;
     params.set(clave, valor);
   }
-  if (estado) params.set('estado', estado);
-
   const [tipos, barrios] = await Promise.all([
     apiGetServidor<CatalogoValor[]>('/catalogos/tipo_propiedad').catch(() => [] as CatalogoValor[]),
     apiGetServidor<{ barrio: string; cantidad: number }[]>('/propiedades/barrios').catch(
       () => [] as { barrio: string; cantidad: number }[],
     ),
   ]);
-  let propiedades: Propiedad[] = [];
+  let todas: Propiedad[] = [];
   let errorFiltro: string | null = null;
   try {
-    propiedades = await apiGetServidor<Propiedad[]>(`/propiedades${params.size ? `?${params.toString()}` : ''}`);
+    todas = await apiGetServidor<Propiedad[]>(`/propiedades${params.size ? `?${params.toString()}` : ''}`);
   } catch (err) {
     // Un filtro inválido (precio "desde" mayor que "hasta", etc.) no rompe la página.
     if (!(err instanceof ApiError) || err.status !== 400) throw err;
     errorFiltro = err.message;
   }
   const hayFiltros = FILTROS.some((c) => c !== 'moneda' && filtros[c]?.trim());
+  const propiedades = estado ? todas.filter((p) => p.estado === estado) : todas;
+  const cantidadPorEstado = (valor: EstadoPropiedad) => todas.filter((p) => p.estado === valor).length;
 
   const hrefEstado = (valor?: EstadoPropiedad) => {
     const p = new URLSearchParams(params);
@@ -146,13 +148,14 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
         </div>
       </form>
 
-      <div className={styles.filterRow}>
+      <div className={clsx(styles.filterRow, styles.filtroEstados)} role="group" aria-label="Filtrar por estado">
         <Link href={hrefEstado()} className={clsx(!estado && styles.filterActive)}>
-          Todas
+          Todas <span className={styles.cantidadEstado}>{todas.length}</span>
         </Link>
         {ESTADOS_PROPIEDAD.map((e) => (
           <Link key={e.valor} href={hrefEstado(e.valor)} className={clsx(estado === e.valor && styles.filterActive)}>
-            {e.etiqueta}
+            <span className={clsx(styles.puntoEstado, styles[`punto_${e.variante}`])} aria-hidden />
+            {e.etiqueta} <span className={styles.cantidadEstado}>{cantidadPorEstado(e.valor)}</span>
           </Link>
         ))}
       </div>
@@ -218,6 +221,9 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                 <td>{propiedad.tipoPropiedad.etiqueta}</td>
                 <td>
                   <Badge variant={estadoPropiedad(propiedad.estado).variante}>{estadoPropiedad(propiedad.estado).etiqueta}</Badge>
+                  {propiedad.estadoActualizadoEn && (
+                    <span className={dataTable.secundario}>desde {formatDia(propiedad.estadoActualizadoEn)}</span>
+                  )}
                 </td>
                 <td>{propiedad.direccionBarrio ?? propiedad.direccionZona ?? '—'}</td>
                 <td>
