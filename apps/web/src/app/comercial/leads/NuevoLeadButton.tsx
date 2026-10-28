@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
+import { useSession } from '@/shared/lib/api/session';
+import { useUsuarios } from '@/shared/lib/api/useUsuarios';
 import type { CatalogoValor, Lead } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import { MAX_DESCRIPCION_LEAD } from './[id]/DescripcionLead';
@@ -27,8 +29,16 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
   const [origenCodigo, setOrigenCodigo] = useState('');
   const [prioridadCodigo, setPrioridadCodigo] = useState('');
   const [descripcion, setDescripcion] = useState('');
+  const { usuario } = useSession();
+  const { usuarios } = useUsuarios();
+  const [agenteAsignadoId, setAgenteAsignadoId] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Por defecto, quien lo carga: es lo más habitual y evita Leads sin nadie que los siga.
+  useEffect(() => {
+    if (abierto && !agenteAsignadoId && usuario && usuarios.some((u) => u.id === usuario.id)) setAgenteAsignadoId(usuario.id);
+  }, [abierto, agenteAsignadoId, usuario, usuarios]);
 
   useEffect(() => {
     if (!abierto) return;
@@ -37,7 +47,7 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
   }, [abierto]);
 
   // La descripción es obligatoria en el alta manual: sin ella el Lead no dice qué pidió el contacto.
-  const valido = Boolean(contactoId && origenCodigo && descripcion.trim());
+  const valido = Boolean(contactoId && origenCodigo && agenteAsignadoId && descripcion.trim());
 
   async function crear() {
     if (!valido) return;
@@ -46,7 +56,7 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
     try {
       const lead = await apiPost<Lead>(
         '/leads',
-        { contactoId, origenCodigo, prioridadCodigo: prioridadCodigo || undefined, descripcion },
+        { contactoId, origenCodigo, prioridadCodigo: prioridadCodigo || undefined, agenteAsignadoId, descripcion },
       );
       setAbierto(false);
       router.push(`/comercial/leads/${lead.id}`);
@@ -84,6 +94,18 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
                 {origenes.map((o) => (
                   <option key={o.id} value={o.codigo}>
                     {o.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Agente a cargo
+              <select value={agenteAsignadoId} onChange={(e) => setAgenteAsignadoId(e.target.value)}>
+                <option value="">Elegir…</option>
+                {usuarios.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.nombreCompleto}
+                    {u.id === usuario?.id ? ' (vos)' : ''}
                   </option>
                 ))}
               </select>

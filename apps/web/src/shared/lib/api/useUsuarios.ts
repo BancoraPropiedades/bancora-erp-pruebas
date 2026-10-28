@@ -14,13 +14,30 @@ import type { Usuario } from './types';
  * pueda hacerse en el `page.tsx` server que antes llamaba a
  * `apiGet('/usuarios')` directo.
  */
+/**
+ * Una sola petición compartida por todos los componentes montados a la vez
+ * (2026-10-28: la lista de Leads muestra el agente de cada fila). Se renueva
+ * pasado un minuto, para que un usuario recién creado aparezca.
+ */
+let enCurso: { promesa: Promise<Usuario[]>; pedidaEn: number } | null = null;
+function pedirUsuarios(): Promise<Usuario[]> {
+  if (!enCurso || Date.now() - enCurso.pedidaEn > 60_000) {
+    const promesa = apiGet<Usuario[]>('/usuarios');
+    enCurso = { promesa, pedidaEn: Date.now() };
+    promesa.catch(() => {
+      enCurso = null;
+    });
+  }
+  return enCurso.promesa;
+}
+
 export function useUsuarios(): { usuarios: Usuario[]; cargando: boolean } {
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     let activo = true;
-    apiGet<Usuario[]>('/usuarios')
+    pedirUsuarios()
       .then((lista) => {
         if (activo) setUsuarios(lista);
       })

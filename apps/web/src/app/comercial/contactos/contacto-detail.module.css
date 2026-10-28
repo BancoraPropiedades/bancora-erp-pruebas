@@ -40,14 +40,15 @@
   margin-bottom: 0;
 }
 .leadsGrid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 0.6rem;
 }
+/* Desde 2026-10-28 cada Lead muestra qué busca y su agente: tarjeta en columna. */
 .leadCard {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.4rem;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-xs);
   background: var(--bg-surface);
@@ -62,6 +63,18 @@
 .leadCardMeta {
   color: var(--text-faint);
   font-size: 0.76rem;
+}
+.leadCardFila {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.leadCardDescripcion {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.45;
 }
 .consultasList {
   display: flex;

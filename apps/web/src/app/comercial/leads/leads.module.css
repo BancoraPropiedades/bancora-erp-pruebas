@@ -57,3 +57,26 @@
   overflow: hidden;
   white-space: normal;
 }
+
+/* Filtro "Sin agente" del listado (2026-10-28). */
+.filtros {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+.filtros a {
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.filtroActivo {
+  color: var(--accent-text, var(--text)) !important;
+  border-color: var(--accent-strong, var(--text)) !important;
+}
+.sinAgente {
+  color: var(--danger);
+  font-weight: 600;
+}
