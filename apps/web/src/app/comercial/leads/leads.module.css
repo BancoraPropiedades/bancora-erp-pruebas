@@ -48,3 +48,12 @@
 .header {
   flex-wrap: wrap;
 }
+
+/* Resumen de qué busca, en el listado: dos líneas como máximo. */
+.resumen {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+}

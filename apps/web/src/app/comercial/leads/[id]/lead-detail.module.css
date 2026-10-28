@@ -70,3 +70,19 @@
   color: var(--text-faint);
   font-size: 0.85rem;
 }
+.descripcion {
+  margin-bottom: 1rem;
+}
+.descripcionTexto {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+.descripcionAcciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}

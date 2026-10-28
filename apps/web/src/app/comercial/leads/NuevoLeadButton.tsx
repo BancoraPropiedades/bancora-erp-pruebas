@@ -6,6 +6,7 @@ import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector'
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Lead } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
+import { MAX_DESCRIPCION_LEAD } from './[id]/DescripcionLead';
 import styles from './leads.module.css';
 
 interface NuevoLeadButtonProps {
@@ -25,6 +26,7 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
   const [contactoId, setContactoId] = useState(contactoIdFijo ?? '');
   const [origenCodigo, setOrigenCodigo] = useState('');
   const [prioridadCodigo, setPrioridadCodigo] = useState('');
+  const [descripcion, setDescripcion] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,14 +36,17 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
     apiGet<CatalogoValor[]>('/catalogos/prioridad_lead').then(setPrioridades).catch(() => setPrioridades([]));
   }, [abierto]);
 
+  // La descripción es obligatoria en el alta manual: sin ella el Lead no dice qué pidió el contacto.
+  const valido = Boolean(contactoId && origenCodigo && descripcion.trim());
+
   async function crear() {
-    if (!contactoId || !origenCodigo) return;
+    if (!valido) return;
     setEnviando(true);
     setError(null);
     try {
       const lead = await apiPost<Lead>(
         '/leads',
-        { contactoId, origenCodigo, prioridadCodigo: prioridadCodigo || undefined },
+        { contactoId, origenCodigo, prioridadCodigo: prioridadCodigo || undefined, descripcion },
       );
       setAbierto(false);
       router.push(`/comercial/leads/${lead.id}`);
@@ -94,6 +99,16 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
                 ))}
               </select>
             </label>
+            <label>
+              Qué busca
+              <textarea
+                rows={5}
+                maxLength={MAX_DESCRIPCION_LEAD}
+                value={descripcion}
+                onChange={(e) => setDescripcion(e.target.value)}
+                placeholder="Qué pidió, para qué operación, zona, presupuesto, plazos, cómo prefiere que lo contacten…"
+              />
+            </label>
             {error && <p className={styles.error}>{error}</p>}
           </div>
         </DialogBody>
@@ -101,7 +116,7 @@ export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, tr
           <Button variant="ghost" onClick={() => setAbierto(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" disabled={!contactoId || !origenCodigo || enviando} onClick={crear}>
+          <Button variant="primary" disabled={!valido || enviando} onClick={crear}>
             {enviando ? 'Creando…' : 'Crear Lead'}
           </Button>
         </DialogFooter>
