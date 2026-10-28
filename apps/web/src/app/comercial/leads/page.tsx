@@ -3,7 +3,7 @@ import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Lead } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatFecha } from '@/shared/lib/format';
-import { Badge, DataTable } from '@/shared/ui';
+import { Badge, DataTable, dataTable } from '@/shared/ui';
 import { NuevoLeadButton } from './NuevoLeadButton';
 import styles from './leads.module.css';
 
@@ -47,6 +47,7 @@ export default async function LeadsPage({
             <tr key={lead.id}>
               <td>
                 <Link href={`/comercial/leads/${lead.id}`}>{lead.contacto?.nombreCompleto ?? '—'}</Link>
+                {lead.descripcion && <span className={`${dataTable.secundario} ${styles.resumen}`}>{lead.descripcion}</span>}
               </td>
               <td>{lead.origen.etiqueta}</td>
               <td>

@@ -195,6 +195,8 @@ export interface Lead {
   prioridad: CatalogoValor | null;
   agenteAsignadoId: string | null;
   motivoPerdida: CatalogoValor | null;
+  /** Qué pidió el contacto, en texto libre. */
+  descripcion: string | null;
   cerradoAt: string | null;
   createdAt: string;
   _count?: { consultas: number };

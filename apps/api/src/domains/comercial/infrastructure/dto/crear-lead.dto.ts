@@ -1,4 +1,4 @@
-import { IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 /** Un Lead siempre requiere Contacto y origen (docs/01_5_DOMAIN_MODEL.md v1.4). El estado inicial ("nuevo") lo fija el service, no el cliente. */
 export class CrearLeadDto {
@@ -17,4 +17,10 @@ export class CrearLeadDto {
   @IsOptional()
   @IsUUID()
   agenteAsignadoId?: string;
+
+  /** Qué pidió el contacto (texto libre). Opcional en la API: las altas automáticas pueden no tenerlo. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  descripcion?: string;
 }

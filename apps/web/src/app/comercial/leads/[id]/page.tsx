@@ -7,6 +7,7 @@ import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatDia, formatFecha, formatMonto } from '@/shared/lib/format';
 import { Badge, Card } from '@/shared/ui';
 import { AgenteAsignadoLabel } from './AgenteAsignadoLabel';
+import { DescripcionLead } from './DescripcionLead';
 import { LeadActions } from './LeadActions';
 import styles from './lead-detail.module.css';
 
@@ -40,6 +41,8 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
         </div>
         <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
       </div>
+
+      <DescripcionLead lead={lead} />
 
       <div className={styles.grid}>
         <Card title="Datos del Lead">

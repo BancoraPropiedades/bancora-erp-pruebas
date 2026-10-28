@@ -270,6 +270,8 @@ model Lead {
   agenteAsignadoId String?        @map("agente_asignado_id") @db.Uuid
   motivoPerdidaId  String?        @map("motivo_perdida_id") @db.Uuid
   motivoPerdida    CatalogoValor? @relation("LeadMotivoPerdida", fields: [motivoPerdidaId], references: [id])
+  /// Qué pidió el contacto, en palabras del agente (2026-10-28): sin esto el Lead era solo un registro de llamadas.
+  descripcion      String?
   cerradoAt        DateTime?      @map("cerrado_at") @db.Timestamptz(6)
   createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy        String?        @map("created_by") @db.Uuid
