@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { buffer } from 'node:stream/consumers';
+import sharp from 'sharp';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
@@ -6,6 +8,14 @@ import { STORAGE_SERVICE, type StorageService } from '@infrastructure/storage/st
 
 /** Tope por archivo. El navegador ya achica las fotos antes de subirlas (~0,3–1 MB). */
 export const MAX_BYTES_IMAGEN = 5 * 1024 * 1024;
+/**
+ * Ancho de la miniatura del listado de Propiedades (2026-10-28): la portada se
+ * ve a 180 px; el doble para pantallas de alta densidad, con algo de margen.
+ */
+export const ANCHO_MINIATURA = 480;
+/** Miniaturas ya generadas en memoria (~25–40 KB cada una): evita recalcularlas en cada visita al listado. */
+const MAX_MINIATURAS_EN_MEMORIA = 300;
+
 /** Tope de fotos por Propiedad — protege el almacenamiento gratuito (1 GB). */
 export const MAX_IMAGENES_POR_PROPIEDAD = 40;
 
@@ -100,6 +110,35 @@ export class PropiedadImagenesService {
     const imagen = await this.obtener(propiedadId, imagenId);
     const descarga = await this.storage.download(imagen.storageKey);
     return { ...descarga, contentType: imagen.mimeType };
+  }
+
+  private readonly miniaturas = new Map<string, Buffer>();
+
+  /**
+   * Versión chica de una foto para el listado (2026-10-28): JPEG de
+   * `ANCHO_MINIATURA` px de ancho. Las fotos completas pesan 150–800 KB; con 47
+   * propiedades el listado bajaba varios MB para mostrarlas a 180 px.
+   */
+  async miniatura(propiedadId: string, imagenId: string): Promise<Buffer | null> {
+    const guardada = this.miniaturas.get(imagenId);
+    if (guardada) return guardada;
+    const { body } = await this.archivo(propiedadId, imagenId);
+    let chica: Buffer;
+    try {
+      chica = await sharp(await buffer(body))
+        .rotate()
+        .resize({ width: ANCHO_MINIATURA, withoutEnlargement: true })
+        .jpeg({ quality: 78, mozjpeg: true })
+        .toBuffer();
+    } catch (error) {
+      // Una foto que no se puede procesar se sigue viendo: el controlador sirve la original.
+      this.logger.warn(`No se pudo achicar la foto ${imagenId}: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
+    // Cada foto tiene id propio y no se reescribe: la miniatura nunca queda vieja. Se descarta la más antigua.
+    if (this.miniaturas.size >= MAX_MINIATURAS_EN_MEMORIA) this.miniaturas.delete(this.miniaturas.keys().next().value!);
+    this.miniaturas.set(imagenId, chica);
+    return chica;
   }
 
   /** Recibe el orden completo (todas las fotos de la Propiedad); la primera queda como portada. */

@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import sharp from 'sharp';
 import type { INestApplication } from '@nestjs/common';
 import { OperacionInmobiliariaModule } from '@domains/operacion-inmobiliaria/operacion-inmobiliaria.module';
 import type { PrismaService } from '@infrastructure/persistence/prisma.service';
@@ -105,6 +106,23 @@ describe('Operación Inmobiliaria — fotos de Propiedad (integración HTTP real
     expect(res.headers['content-type']).toBe('image/jpeg');
     expect(res.headers['cache-control']).toContain('private');
     expect(Buffer.compare(res.body as Buffer, JPEG)).toBe(0);
+  });
+
+  it('sirve una miniatura de 480 px de ancho, y la original si la foto no se puede achicar', async () => {
+    const foto = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#7a9a6b' } }).jpeg().toBuffer();
+    const subida = await subir(foto, 'grande.jpg', 'image/jpeg');
+    expect(subida.status).toBe(201);
+    const miniatura = await agente.get(`/api/propiedades/${propiedadId}/imagenes/${subida.body.id}/archivo?tamano=miniatura`).buffer(true);
+    expect(miniatura.status).toBe(200);
+    expect(miniatura.headers['content-type']).toBe('image/jpeg');
+    expect(miniatura.headers['cache-control']).toContain('private');
+    expect(await sharp(miniatura.body as Buffer).metadata()).toMatchObject({ width: 480, height: 360 });
+    // Los bytes de prueba de ids[0] no son una foto decodificable: vuelve la original.
+    const original = await agente.get(`/api/propiedades/${propiedadId}/imagenes/${ids[0]}/archivo?tamano=miniatura`).buffer(true);
+    expect(original.status).toBe(200);
+    expect(Buffer.compare(original.body as Buffer, JPEG)).toBe(0);
+    // Los tests siguientes trabajan con las dos fotos de arriba.
+    expect((await agente.delete(`/api/propiedades/${propiedadId}/imagenes/${subida.body.id}`)).status).toBe(204);
   });
 
   it('una foto de otra propiedad no se puede leer con este id (404)', async () => {

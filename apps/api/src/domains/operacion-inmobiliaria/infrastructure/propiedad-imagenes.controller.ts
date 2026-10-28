@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseInterceptors,
@@ -44,12 +45,22 @@ export class PropiedadImagenesController {
     return this.imagenes.subir(propiedadId, archivo, medidas, actorId);
   }
 
+  /** `?tamano=miniatura`: versión chica para el listado (2026-10-28). */
   @Get(':imagenId/archivo')
   async archivo(
     @Param('propiedadId', ParseUUIDPipe) propiedadId: string,
     @Param('imagenId', ParseUUIDPipe) imagenId: string,
     @Res() res: Response,
+    @Query('tamano') tamano?: string,
   ) {
+    const miniatura = tamano === 'miniatura' ? await this.imagenes.miniatura(propiedadId, imagenId) : null;
+    if (miniatura) {
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+      res.end(miniatura);
+      return;
+    }
     const { body, contentType, sizeBytes } = await this.imagenes.archivo(propiedadId, imagenId);
     res.setHeader('Content-Type', contentType ?? 'application/octet-stream');
     if (sizeBytes !== undefined) res.setHeader('Content-Length', String(sizeBytes));
