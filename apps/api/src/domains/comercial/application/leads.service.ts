@@ -58,6 +58,7 @@ export class LeadsService {
         estadoId,
         prioridadId,
         agenteAsignadoId: dto.agenteAsignadoId,
+        descripcion: limpiarDescripcion(dto.descripcion),
         createdBy: actorId,
         updatedBy: actorId,
       },
@@ -109,7 +110,7 @@ export class LeadsService {
       : undefined;
     const lead = await this.prisma.lead.update({
       where: { id },
-      data: { prioridadId, updatedBy: actorId },
+      data: { prioridadId, descripcion: dto.descripcion === undefined ? undefined : limpiarDescripcion(dto.descripcion), updatedBy: actorId },
       include: INCLUDE_LEAD,
     });
     this.audit.record({
@@ -118,7 +119,8 @@ export class LeadsService {
       action: 'lead.actualizado',
       entityType: 'Lead',
       entityId: id,
-      after: { prioridad: dto.prioridadCodigo },
+      // El texto de la descripción no va a la auditoría: solo que cambió.
+      after: { prioridad: dto.prioridadCodigo, descripcionModificada: dto.descripcion !== undefined || undefined },
       occurredAt: new Date(),
     });
     return lead;
@@ -188,4 +190,10 @@ export class LeadsService {
     });
     return lead;
   }
+}
+
+/** Texto sin espacios de más; vacío = sin descripción. */
+function limpiarDescripcion(texto: string | null | undefined): string | null {
+  const limpio = texto?.trim();
+  return limpio ? limpio : null;
 }

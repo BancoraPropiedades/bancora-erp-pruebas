@@ -133,6 +133,7 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
         origenCodigo: 'whatsapp',
         prioridadCodigo: 'alta',
         agenteAsignadoId: agenteId,
+        descripcion: '  Busca casa de 3 dormitorios en Melipal, hasta USD 180.000.  ',
       });
       expect(res.status).toBe(201);
       leadId = res.body.id;
@@ -140,6 +141,19 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
       const ficha = await agente.get(`/api/leads/${leadId}`);
       expect(ficha.body.estado.codigo).toBe('nuevo');
       expect(ficha.body.agenteAsignadoId).toBe(agenteId);
+      expect(ficha.body.descripcion).toBe('Busca casa de 3 dormitorios en Melipal, hasta USD 180.000.');
+    });
+
+    it('la descripción se edita, y vacía se borra', async () => {
+      const editada = await agente.patch(`/api/leads/${leadId}`).send({ descripcion: 'Ahora también acepta departamento.' });
+      expect(editada.status).toBe(200);
+      expect(editada.body.descripcion).toBe('Ahora también acepta departamento.');
+      // Cambiar solo la prioridad no la toca.
+      expect((await agente.patch(`/api/leads/${leadId}`).send({ prioridadCodigo: 'alta' })).body.descripcion).toBe(
+        'Ahora también acepta departamento.',
+      );
+      expect((await agente.patch(`/api/leads/${leadId}`).send({ descripcion: '   ' })).body.descripcion).toBeNull();
+      expect((await agente.patch(`/api/leads/${leadId}`).send({ descripcion: 'x'.repeat(5001) })).status).toBe(400);
     });
 
     it('reasignación de agente', async () => {
