@@ -1,8 +1,11 @@
 import { API_URL } from './api/config';
 
-/** URL para mostrar una foto de Propiedad en un `<img>` (la API exige sesión; la cookie viaja sola). */
-export function urlFotoPropiedad(propiedadId: string, imagenId: string): string {
-  return `${API_URL}/propiedades/${propiedadId}/imagenes/${imagenId}/archivo`;
+/**
+ * URL para mostrar una foto de Propiedad en un `<img>` (la API exige sesión; la cookie viaja sola).
+ * `miniatura`: versión de 480 px de ancho, para listados (2026-10-28).
+ */
+export function urlFotoPropiedad(propiedadId: string, imagenId: string, tamano?: 'miniatura'): string {
+  return `${API_URL}/propiedades/${propiedadId}/imagenes/${imagenId}/archivo${tamano ? `?tamano=${tamano}` : ''}`;
 }
 
 /** Lado mayor máximo de una foto subida: alcanza para pantalla completa y mantiene el archivo liviano. */
