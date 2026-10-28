@@ -58,6 +58,39 @@
   border-color: var(--accent-strong, var(--text)) !important;
 }
 
+/* Chips de estado de Propiedades (2026-10-28): punto de color + cantidad. */
+.filtroEstados {
+  flex-wrap: wrap;
+}
+.filtroEstados a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.cantidadEstado {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  font-weight: 500;
+}
+.puntoEstado {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+.punto_success {
+  background: var(--success);
+}
+.punto_warning {
+  background: var(--warning);
+}
+.punto_danger {
+  background: var(--danger);
+}
+.punto_neutral {
+  background: var(--text-faint);
+}
+
 .limiteAviso {
   color: var(--text-faint);
   font-size: 0.82rem;
