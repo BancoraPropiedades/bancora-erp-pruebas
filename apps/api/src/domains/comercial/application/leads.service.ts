@@ -44,6 +44,7 @@ export class LeadsService {
   ) {}
 
   async crear(dto: CrearLeadDto, actorId: string) {
+    await this.exigirAgenteActivo(dto.agenteAsignadoId);
     const [origenId, estadoId, prioridadId] = await Promise.all([
       this.catalogos.obtenerId(CATALOGO_TIPOS.ORIGEN_LEAD, dto.origenCodigo),
       this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_LEAD, ESTADO_LEAD.NUEVO),
@@ -76,11 +77,11 @@ export class LeadsService {
     return lead;
   }
 
-  listar(filtros: { contactoId?: string; estadoCodigo?: string; agenteAsignadoId?: string }) {
+  listar(filtros: { contactoId?: string; estadoCodigo?: string; agenteAsignadoId?: string; sinAgente?: boolean }) {
     return this.prisma.lead.findMany({
       where: {
         contactoId: filtros.contactoId,
-        agenteAsignadoId: filtros.agenteAsignadoId,
+        agenteAsignadoId: filtros.sinAgente ? null : filtros.agenteAsignadoId,
         estado: filtros.estadoCodigo ? { codigo: filtros.estadoCodigo } : undefined,
       },
       include: INCLUDE_LEAD,
@@ -174,6 +175,7 @@ export class LeadsService {
 
   async asignarAgente(id: string, dto: AsignarAgenteLeadDto, actorId: string) {
     await this.obtenerConEstado(id);
+    await this.exigirAgenteActivo(dto.agenteAsignadoId);
     const lead = await this.prisma.lead.update({
       where: { id },
       data: { agenteAsignadoId: dto.agenteAsignadoId, updatedBy: actorId },
@@ -189,6 +191,12 @@ export class LeadsService {
       occurredAt: new Date(),
     });
     return lead;
+  }
+
+  /** El agente tiene que ser un usuario activo (no hay FK: ver la nota de `agenteAsignadoId` en el schema). */
+  private async exigirAgenteActivo(usuarioId: string) {
+    const usuario = await this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { deletedAt: true } });
+    if (!usuario || usuario.deletedAt) throw new BadRequestException('El agente elegido no es un usuario activo.');
   }
 }
 

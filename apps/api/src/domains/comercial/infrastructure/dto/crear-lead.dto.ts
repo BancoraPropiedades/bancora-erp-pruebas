@@ -14,9 +14,9 @@ export class CrearLeadDto {
   @IsString()
   prioridadCodigo?: string;
 
-  @IsOptional()
+  /** Obligatorio desde 2026-10-28 (pedido del usuario): un Lead sin agente queda sin nadie que lo siga. */
   @IsUUID()
-  agenteAsignadoId?: string;
+  agenteAsignadoId!: string;
 
   /** Qué pidió el contacto (texto libre). Opcional en la API: las altas automáticas pueden no tenerlo. */
   @IsOptional()

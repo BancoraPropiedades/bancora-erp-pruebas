@@ -144,6 +144,25 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
       expect(ficha.body.descripcion).toBe('Busca casa de 3 dormitorios en Melipal, hasta USD 180.000.');
     });
 
+    it('el agente es obligatorio y tiene que ser un usuario activo', async () => {
+      const sinAgente = await agente.post('/api/leads').send({ contactoId, origenCodigo: 'whatsapp' });
+      expect(sinAgente.status).toBe(400);
+      const inexistente = await agente
+        .post('/api/leads')
+        .send({ contactoId, origenCodigo: 'whatsapp', agenteAsignadoId: '00000000-0000-4000-8000-000000000000' });
+      expect(inexistente.status).toBe(400);
+      const reasignarInexistente = await agente
+        .patch(`/api/leads/${leadId}/agente`)
+        .send({ agenteAsignadoId: '00000000-0000-4000-8000-000000000000' });
+      expect(reasignarInexistente.status).toBe(400);
+      // Un Lead viejo sin agente aparece con el filtro sinAgente.
+      const { origenId, estadoId } = await prisma.lead.findUniqueOrThrow({ where: { id: leadId } });
+      const viejo = await prisma.lead.create({ data: { contactoId, origenId, estadoId } });
+      const sinAsignar = await agente.get('/api/leads').query({ sinAgente: 'true', contactoId });
+      expect(sinAsignar.body.map((l: { id: string }) => l.id)).toEqual([viejo.id]);
+      await prisma.lead.delete({ where: { id: viejo.id } });
+    });
+
     it('la descripción se edita, y vacía se borra', async () => {
       const editada = await agente.patch(`/api/leads/${leadId}`).send({ descripcion: 'Ahora también acepta departamento.' });
       expect(editada.status).toBe(200);
