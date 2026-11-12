@@ -1288,6 +1288,8 @@ model GoogleCalendarConexion {
   scope                String
   /// Última lectura de cambios Google → Bancora (`updatedMin` de la próxima). `null` = todavía no se importó nada.
   ultimaSincronizacion DateTime? @map("ultima_sincronizacion") @db.Timestamptz(6)
+  /// Cuándo se mandaron a Google las Tareas y Eventos pendientes que el usuario ya tenía al conectar (2026-11-12). `null` = todavía no.
+  exportacionInicialAt DateTime? @map("exportacion_inicial_at") @db.Timestamptz(6)
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1317,6 +1319,8 @@ model GoogleCalendarEvento {
   origenId          String                     @map("origen_id") @db.Uuid
   /// `true` si el evento nació en Google Calendar y se importó a Bancora (sincronización en doble sentido, 2026-09-22).
   importadoDeGoogle Boolean                    @default(false) @map("importado_de_google")
+  /// El evento ya tiene los avisos de Bancora (2026-11-12). Los creados antes se completan una vez desde el ciclo de sincronización.
+  avisosAplicados   Boolean                    @default(false) @map("avisos_aplicados")
   createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
 

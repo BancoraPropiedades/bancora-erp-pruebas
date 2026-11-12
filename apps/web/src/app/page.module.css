@@ -139,3 +139,26 @@
     white-space: normal;
   }
 }
+
+/* Invitación a conectar Google Calendar (2026-11-12). */
+.avisoGoogle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1.1rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-md, 10px);
+  background: var(--warning-soft);
+}
+.avisoGoogle p {
+  margin: 0.2rem 0 0;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
+.avisoGoogleAcciones {
+  display: flex;
+  gap: 0.5rem;
+}

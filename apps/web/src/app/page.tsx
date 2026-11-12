@@ -10,6 +10,7 @@ import { AlertCircleIcon, CheckIcon } from '@/shared/lib/icons';
 // de un Client Component en este repo).
 import { NuevoContactoButton } from './comercial/contactos/NuevoContactoButton';
 import { NuevoLeadButton } from './comercial/leads/NuevoLeadButton';
+import { AvisoGoogleCalendar } from './AvisoGoogleCalendar';
 import { MisPendientes } from './MisPendientes';
 import styles from './page.module.css';
 
@@ -190,6 +191,8 @@ export default async function InicioPage() {
         <div className={styles.eyebrow}>Hoy</div>
         <h1>{fechaLarga}</h1>
       </div>
+
+      <AvisoGoogleCalendar />
 
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Requiere atención</h2>

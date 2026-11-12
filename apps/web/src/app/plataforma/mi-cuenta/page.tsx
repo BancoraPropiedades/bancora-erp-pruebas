@@ -84,6 +84,11 @@ function MiCuentaContenido() {
           llamados, reuniones) aparezcan también en tu calendario de Google. Funciona en los dos sentidos: lo que
           cargues o cambies en Google también aparece en la Agenda de Bancora (se actualiza cada pocos minutos).
         </p>
+        <p className={styles.descripcion}>
+          <strong>Avisos en el celular:</strong> instalá la app Google Calendar con esta misma cuenta y dejá activadas
+          sus notificaciones. Los eventos te avisan 30 minutos antes y las tareas, el día anterior a las 18:00. Al
+          conectar, lo que ya tenías pendiente se copia a tu calendario en unos minutos.
+        </p>
 
         {estado.conectado ? (
           <div className={styles.estadoRow}>
