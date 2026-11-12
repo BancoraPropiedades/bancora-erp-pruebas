@@ -303,3 +303,82 @@ button.etiqueta:focus-visible {
 .header {
   flex-wrap: wrap;
 }
+
+/* Filtros de Tareas por persona y estado (2026-11-12). */
+.filtroPersona {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.filtroPersona select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.35rem 0.5rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.filtroEstado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.filtroEstado button {
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.filtroEstado .filtroEstadoActivo {
+  color: var(--accent-text, var(--text));
+  border-color: var(--accent-strong, var(--text));
+}
+.filtroCantidad {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  font-weight: 500;
+}
+.ayudaCampo {
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+/* Archivado y resumen de Tareas (2026-11-12). */
+.avisoOk {
+  color: var(--success);
+  font-size: 0.86rem;
+  margin: 0 0 0.75rem;
+}
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin-bottom: 0.5rem;
+}
+.volver svg {
+  width: 1rem;
+  height: 1rem;
+}
+.filtroPersona input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.35rem 0.5rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+.notaResumen {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}

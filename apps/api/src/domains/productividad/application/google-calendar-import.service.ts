@@ -304,6 +304,15 @@ export class GoogleCalendarImportService implements OnModuleInit, OnModuleDestro
     if (tarea.estado !== EstadoTarea.PENDIENTE && tarea.estado !== EstadoTarea.EN_PROGRESO) return;
 
     const titulo = remoto.titulo?.trim() || tarea.titulo;
+    // Tarea con "Recordarme": en Google es un evento con hora; moverlo ahí mueve el recordatorio, no el vencimiento.
+    if (tarea.recordatorioAt && remoto.inicio) {
+      const recordatorioAt = new Date(remoto.inicio);
+      if (titulo === tarea.titulo && recordatorioAt.getTime() === tarea.recordatorioAt.getTime()) return;
+      await this.prisma.tarea.update({ where: { id: tarea.id }, data: { titulo, recordatorioAt, updatedBy: usuarioId } });
+      this.registrar(usuarioId, 'tarea.actualizada_desde_google', tarea.id, { titulo, recordatorioAt: remoto.inicio });
+      resultado.actualizados++;
+      return;
+    }
     const fecha = remoto.fechaInicio ?? remoto.inicio?.slice(0, 10) ?? null;
     const fechaActual = tarea.fechaVencimiento?.toISOString().slice(0, 10) ?? null;
     if (titulo === tarea.titulo && fecha === fechaActual) return;

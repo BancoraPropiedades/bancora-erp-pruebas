@@ -70,17 +70,40 @@ describe('Productividad — Tareas y Agenda (integración HTTP real)', () => {
       expect((await anonimo(app).get('/api/tareas')).status).toBe(401);
     });
 
-    it('un agente no puede crear ni editar Tareas', async () => {
-      const crear = await agente
+    it('un agente no puede crear Tareas para otro ni editar las que le asignaron', async () => {
+      const paraOtro = await agente
         .post('/api/tareas')
-        .send({ titulo: `${RUN} propia`, asignadoAId: agenteId });
-      expect(crear.status).toBe(403);
+        .send({ titulo: `${RUN} para otro`, asignadoAId: otroAgenteId });
+      expect(paraOtro.status).toBe(403);
 
       const tarea = await nuevaTarea(agenteId);
       const editar = await agente
         .patch(`/api/tareas/${tarea.id}`)
         .send({ titulo: `${RUN} cambiada` });
       expect(editar.status).toBe(403);
+    });
+
+    it('un agente crea Tareas para sí, las edita y las cancela, pero no se las pasa a otro (2026-11-12)', async () => {
+      const crear = await agente
+        .post('/api/tareas')
+        .send({ titulo: `${RUN} propia`, asignadoAId: agenteId, recordatorioAt: '2026-12-01T13:00:00.000Z' });
+      expect(crear.status).toBe(201);
+      expect(crear.body.recordatorioAt).toBe('2026-12-01T13:00:00.000Z');
+      const id = crear.body.id as string;
+
+      const editar = await agente.patch(`/api/tareas/${id}`).send({ titulo: `${RUN} propia editada`, recordatorioAt: null });
+      expect(editar.status).toBe(200);
+      expect(editar.body).toMatchObject({ titulo: `${RUN} propia editada`, recordatorioAt: null });
+
+      expect((await agente.patch(`/api/tareas/${id}`).send({ asignadoAId: otroAgenteId })).status).toBe(403);
+      expect((await agente.patch(`/api/tareas/${id}/estado`).send({ estado: 'CANCELADA' })).status).toBe(200);
+    });
+
+    it('un recordatorio sin zona horaria se rechaza (400)', async () => {
+      const res = await agente
+        .post('/api/tareas')
+        .send({ titulo: `${RUN} sin zona`, asignadoAId: agenteId, recordatorioAt: 'mañana a las 10' });
+      expect(res.status).toBe(400);
     });
 
     it('el agente asignado inicia y completa su Tarea, pero no puede cancelarla', async () => {
@@ -176,6 +199,57 @@ describe('Productividad — Tareas y Agenda (integración HTTP real)', () => {
       expect((await admin.get('/api/tareas/11111111-1111-4111-8111-111111111111')).status).toBe(
         404,
       );
+    });
+  });
+
+  describe('Tareas — archivar y resumen por responsable (2026-11-12)', () => {
+    it('solo se archiva una Tarea terminada, y la archiva su asignado', async () => {
+      const tarea = await nuevaTarea(agenteId);
+      expect((await agente.post(`/api/tareas/${tarea.id}/archivar`)).status).toBe(400);
+      expect((await agente.patch(`/api/tareas/${tarea.id}/estado`).send({ estado: 'COMPLETADA' })).status).toBe(200);
+
+      const ajena = await nuevaTarea(otroAgenteId);
+      await admin.patch(`/api/tareas/${ajena.id}/estado`).send({ estado: 'COMPLETADA' });
+      expect((await agente.post(`/api/tareas/${ajena.id}/archivar`)).status).toBe(403);
+
+      const archivada = await agente.post(`/api/tareas/${tarea.id}/archivar`);
+      expect(archivada.status).toBe(200);
+      expect(archivada.body.archivadaAt).not.toBeNull();
+      const lista = (await agente.get('/api/tareas').query({ asignadoAId: agenteId })).body as { id: string }[];
+      expect(lista.some((t) => t.id === tarea.id)).toBe(false);
+      const archivo = (await agente.get('/api/tareas').query({ asignadoAId: agenteId, archivadas: 'true' })).body as { id: string }[];
+      expect(archivo.some((t) => t.id === tarea.id)).toBe(true);
+
+      expect((await agente.post(`/api/tareas/${tarea.id}/desarchivar`)).body.archivadaAt).toBeNull();
+    });
+
+    it('archivar todas las terminadas: el agente solo las suyas', async () => {
+      const mia = await nuevaTarea(agenteId);
+      await agente.patch(`/api/tareas/${mia.id}/estado`).send({ estado: 'COMPLETADA' });
+      const ajena = await nuevaTarea(otroAgenteId);
+      await admin.patch(`/api/tareas/${ajena.id}/estado`).send({ estado: 'CANCELADA' });
+
+      const res = await agente.post('/api/tareas/archivar-terminadas').query({ asignadoAId: otroAgenteId });
+      expect(res.status).toBe(200);
+      const archivadas = await prisma.tarea.findMany({ where: { id: { in: [mia.id, ajena.id] } }, select: { id: true, archivadaAt: true } });
+      expect(archivadas.find((t) => t.id === mia.id)?.archivadaAt).not.toBeNull();
+      expect(archivadas.find((t) => t.id === ajena.id)?.archivadaAt).toBeNull();
+    });
+
+    it('el resumen cuenta también las archivadas; el agente ve solo su fila', async () => {
+      const propio = await agente.get('/api/tareas/resumen');
+      expect(propio.status).toBe(200);
+      expect(propio.body.responsables).toHaveLength(1);
+      expect(propio.body.responsables[0]).toMatchObject({ usuarioId: agenteId });
+      // Completó (y archivó) al menos una en los tests de arriba, este mes.
+      expect(propio.body.responsables[0].completadas).toBeGreaterThanOrEqual(1);
+
+      const equipo = await admin.get('/api/tareas/resumen');
+      const ids = (equipo.body.responsables as { usuarioId: string }[]).map((r) => r.usuarioId);
+      expect(ids).toEqual(expect.arrayContaining([agenteId, otroAgenteId]));
+
+      expect((await admin.get('/api/tareas/resumen').query({ desde: 'noviembre' })).status).toBe(400);
+      expect((await admin.get('/api/tareas/resumen').query({ desde: '2026-11-10', hasta: '2026-11-01' })).status).toBe(400);
     });
   });
 

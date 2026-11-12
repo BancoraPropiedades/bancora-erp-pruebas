@@ -1212,7 +1212,12 @@ model Tarea {
   asignadoAId      String          @map("asignado_a_id") @db.Uuid
   asignadoA        Usuario         @relation("TareaAsignadoA", fields: [asignadoAId], references: [id])
   fechaVencimiento DateTime?       @map("fecha_vencimiento") @db.Date
+  /// "Recordarme" con fecha y hora (2026-11-12, fase 3): en Google Calendar la Tarea pasa a ser un evento a esa hora, con aviso en ese momento.
+  recordatorioAt   DateTime?       @map("recordatorio_at") @db.Timestamptz(6)
   completadaAt     DateTime?       @map("completada_at") @db.Timestamptz(6)
+  /// Archivada (2026-11-12, fase 3): una Tarea terminada sale de la lista pero no se borra; sigue contando en el resumen por responsable.
+  archivadaAt      DateTime?       @map("archivada_at") @db.Timestamptz(6)
+  archivadaPor     String?         @map("archivada_por") @db.Uuid
   contactoId       String?         @map("contacto_id") @db.Uuid
   contacto         Contacto?       @relation(fields: [contactoId], references: [id])
   propiedadId      String?         @map("propiedad_id") @db.Uuid
@@ -1227,6 +1232,8 @@ model Tarea {
 
   @@index([asignadoAId, estado])
   @@index([fechaVencimiento])
+  @@index([recordatorioAt])
+  @@index([archivadaAt])
   @@index([contactoId])
   @@index([propiedadId])
   @@index([contratoId])

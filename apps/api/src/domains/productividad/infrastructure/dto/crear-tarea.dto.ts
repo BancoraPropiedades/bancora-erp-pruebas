@@ -22,6 +22,11 @@ export class CrearTareaDto {
   @IsISO8601()
   fechaVencimiento?: string;
 
+  /** "Recordarme": fecha y hora (ISO 8601 con zona). */
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  recordatorioAt?: string;
+
   @IsOptional()
   @IsUUID()
   contactoId?: string;

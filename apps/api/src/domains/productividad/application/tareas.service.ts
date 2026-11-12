@@ -4,10 +4,17 @@ import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { TransicionTareaInvalidaError, validarTransicionTarea } from '../domain/tarea-transiciones';
 import {
+  esTareaPropia,
   PermisoTareaDenegadoError,
   validarPermisoCambioEstadoTarea,
+  validarPermisoCrearTarea,
+  validarPermisoEditarTarea,
   validarPermisoEtiquetarTarea,
+  validarArchivarTarea,
+  TareaNoArchivableError,
+  esAdministrador,
 } from '../domain/tarea-permisos';
+import { diaArgentina, resumirTareas } from '../domain/resumen-tareas';
 import { EtiquetasTareaService } from './etiquetas-tarea.service';
 import { GoogleCalendarSyncService } from './google-calendar-sync.service';
 import type { CrearTareaDto } from '../infrastructure/dto/crear-tarea.dto';
@@ -45,7 +52,9 @@ export class TareasService {
     private readonly etiquetas: EtiquetasTareaService,
   ) {}
 
-  async crear(dto: CrearTareaDto, actorId: string) {
+  async crear(dto: CrearTareaDto, actor: { id: string; roles: string[] }) {
+    const actorId = actor.id;
+    permitido(() => validarPermisoCrearTarea(actor, dto.asignadoAId));
     await this.etiquetas.validarActivas(dto.etiquetaIds ?? []);
     const tarea = await this.prisma.tarea.create({
       data: {
@@ -54,6 +63,7 @@ export class TareasService {
         prioridad: dto.prioridad,
         asignadoAId: dto.asignadoAId,
         fechaVencimiento: dto.fechaVencimiento ? new Date(dto.fechaVencimiento) : undefined,
+        recordatorioAt: dto.recordatorioAt ? new Date(dto.recordatorioAt) : undefined,
         contactoId: dto.contactoId,
         propiedadId: dto.propiedadId,
         contratoId: dto.contratoId,
@@ -87,10 +97,13 @@ export class TareasService {
       contratoId?: string;
       /** Tareas con al menos una de estas etiquetas. */
       etiquetaIds?: string[];
+      /** `true`: solo las archivadas; por defecto se excluyen. */
+      archivadas?: boolean;
     } = {},
   ) {
     return this.prisma.tarea.findMany({
       where: {
+        archivadaAt: filtros.archivadas ? { not: null } : null,
         asignadoAId: filtros.asignadoAId,
         estado: filtros.estado,
         contactoId: filtros.contactoId,
@@ -111,8 +124,10 @@ export class TareasService {
     return tarea;
   }
 
-  async actualizar(id: string, dto: ActualizarTareaDto, actorId: string) {
+  async actualizar(id: string, dto: ActualizarTareaDto, actor: { id: string; roles: string[] }) {
+    const actorId = actor.id;
     const anterior = await this.obtener(id);
+    permitido(() => validarPermisoEditarTarea(actor, anterior, dto.asignadoAId));
     if (dto.etiquetaIds) {
       await this.etiquetas.validarActivas(dto.etiquetaIds);
       await this.reemplazarEtiquetas(id, dto.etiquetaIds, actorId);
@@ -130,6 +145,8 @@ export class TareasService {
             : dto.fechaVencimiento
               ? new Date(dto.fechaVencimiento)
               : undefined,
+        recordatorioAt:
+          dto.recordatorioAt === null ? null : dto.recordatorioAt ? new Date(dto.recordatorioAt) : undefined,
         contactoId: dto.contactoId,
         propiedadId: dto.propiedadId,
         contratoId: dto.contratoId,
@@ -174,6 +191,110 @@ export class TareasService {
     return this.obtener(id);
   }
 
+  /** Archiva una Tarea terminada: sale de la lista, sigue en el resumen. Desarchivar la devuelve. */
+  async archivar(id: string, archivar: boolean, actor: { id: string; roles: string[] }) {
+    const tarea = await this.obtener(id);
+    try {
+      validarArchivarTarea({ roles: actor.roles, esAsignado: tarea.asignadoAId === actor.id }, tarea.estado);
+    } catch (error) {
+      if (error instanceof TareaNoArchivableError) throw new BadRequestException(error.message);
+      if (error instanceof PermisoTareaDenegadoError) throw new ForbiddenException(error.message);
+      throw error;
+    }
+    const actualizada = await this.prisma.tarea.update({
+      where: { id },
+      data: archivar ? { archivadaAt: new Date(), archivadaPor: actor.id } : { archivadaAt: null, archivadaPor: null },
+      include: INCLUDE_TAREA,
+    });
+    this.audit.record({
+      actorId: actor.id,
+      actorType: 'user',
+      action: archivar ? 'tarea.archivada' : 'tarea.desarchivada',
+      entityType: 'Tarea',
+      entityId: id,
+      occurredAt: new Date(),
+    });
+    return actualizada;
+  }
+
+  /**
+   * Archiva de una vez todas las terminadas: las propias, o (administrador)
+   * las de una persona o de todo el equipo.
+   */
+  async archivarTerminadas(asignadoAId: string | undefined, actor: { id: string; roles: string[] }) {
+    const de = esAdministrador(actor.roles) ? asignadoAId : actor.id;
+    const { count } = await this.prisma.tarea.updateMany({
+      where: {
+        asignadoAId: de,
+        archivadaAt: null,
+        estado: { in: [EstadoTarea.COMPLETADA, EstadoTarea.CANCELADA] },
+      },
+      data: { archivadaAt: new Date(), archivadaPor: actor.id },
+    });
+    this.audit.record({
+      actorId: actor.id,
+      actorType: 'user',
+      action: 'tarea.archivadas_en_lote',
+      entityType: 'Tarea',
+      entityId: actor.id,
+      after: { asignadoAId: de ?? 'todos', cantidad: count },
+      occurredAt: new Date(),
+    });
+    return { archivadas: count };
+  }
+
+  /**
+   * Resumen por responsable de un período (por defecto, el mes en curso).
+   * El administrador ve a todo el equipo; el resto, solo su fila.
+   * Cuenta también las Tareas archivadas.
+   */
+  async resumen(rango: { desde?: string; hasta?: string }, actor: { id: string; roles: string[] }) {
+    const hoy = diaArgentina(new Date());
+    const desdeDia = rango.desde ?? `${hoy.slice(0, 7)}-01`;
+    const hastaDia = rango.hasta ?? hoy;
+    if (hastaDia < desdeDia) throw new BadRequestException('La fecha "hasta" no puede ser anterior a "desde".');
+    const periodo = { desde: inicioDelDiaArgentina(desdeDia), hasta: new Date(inicioDelDiaArgentina(hastaDia).getTime() + 24 * 3600_000) };
+    const soloYo = esAdministrador(actor.roles) ? undefined : actor.id;
+
+    const [tareas, canceladas, usuarios] = await Promise.all([
+      this.prisma.tarea.findMany({
+        where: {
+          asignadoAId: soloYo,
+          OR: [
+            { estado: { in: [EstadoTarea.PENDIENTE, EstadoTarea.EN_PROGRESO] } },
+            { createdAt: { gte: periodo.desde, lt: periodo.hasta } },
+            { completadaAt: { gte: periodo.desde, lt: periodo.hasta } },
+          ],
+        },
+        select: { asignadoAId: true, estado: true, createdAt: true, fechaVencimiento: true, completadaAt: true },
+      }),
+      // La cancelación no guarda fecha propia: se toma la última modificación de las canceladas.
+      this.prisma.tarea.groupBy({
+        by: ['asignadoAId'],
+        where: { asignadoAId: soloYo, estado: EstadoTarea.CANCELADA, updatedAt: { gte: periodo.desde, lt: periodo.hasta } },
+        _count: { _all: true },
+      }),
+      this.prisma.usuario.findMany({
+        where: soloYo ? { id: soloYo } : { deletedAt: null },
+        select: { id: true, nombreCompleto: true },
+        orderBy: { nombreCompleto: 'asc' },
+      }),
+    ]);
+    const filas = resumirTareas(
+      tareas,
+      periodo,
+      hoy,
+      new Map(canceladas.map((c) => [c.asignadoAId, c._count._all])),
+    );
+    const porId = new Map(filas.map((f) => [f.usuarioId, f]));
+    const vacia = (usuarioId: string) => ({ usuarioId, abiertas: 0, vencidas: 0, creadas: 0, completadas: 0, aTiempo: 0, conAtraso: 0, canceladasEnPeriodo: 0 });
+    return {
+      desde: desdeDia,
+      hasta: hastaDia,
+      responsables: usuarios.map((u) => ({ ...(porId.get(u.id) ?? vacia(u.id)), nombreCompleto: u.nombreCompleto })),
+    };
+  }
+
   /** Reemplaza solo las etiquetas activas: los vínculos con archivadas se conservan. */
   private async reemplazarEtiquetas(tareaId: string, etiquetaIds: string[], actorId: string) {
     await this.prisma.$transaction([
@@ -192,6 +313,7 @@ export class TareasService {
       validarPermisoCambioEstadoTarea({
         roles: actor.roles,
         esAsignado: tarea.asignadoAId === actor.id,
+        esPropia: esTareaPropia(tarea, actor.id),
         hacia: dto.estado,
       });
     } catch (error) {
@@ -229,5 +351,20 @@ export class TareasService {
     });
     await this.googleSync.tareaEstadoCambiado(actualizada, dto.estado);
     return actualizada;
+  }
+}
+
+/** Fecha (YYYY-MM-DD) → instante de las 00:00 en Argentina. */
+function inicioDelDiaArgentina(dia: string): Date {
+  return new Date(`${dia}T03:00:00Z`);
+}
+
+/** Traduce una regla de permisos de dominio a un 403 legible. */
+function permitido(validar: () => void): void {
+  try {
+    validar();
+  } catch (error) {
+    if (error instanceof PermisoTareaDenegadoError) throw new ForbiddenException(error.message);
+    throw error;
   }
 }

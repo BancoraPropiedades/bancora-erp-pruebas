@@ -29,7 +29,7 @@ describe('Productividad — avisos de Google Calendar (integración)', () => {
   let sync: GoogleCalendarSyncService;
   let usuarioId: string;
   let conexionPrevia: boolean;
-  const ids = { tareaFutura: '', tareaVencida: '', eventoFuturo: '', eventoViejoSinAvisos: '', eventoImportado: '' };
+  const ids = { tareaFutura: '', tareaConRecordatorio: '', tareaVencida: '', eventoFuturo: '', eventoViejoSinAvisos: '', eventoImportado: '' };
 
   beforeAll(async () => {
     ({ app, prisma } = await crearAppHttp(
@@ -70,6 +70,10 @@ describe('Productividad — avisos de Google Calendar (integración)', () => {
 
     ids.tareaFutura = (await tarea('tarea futura', new Date(`${manana.toISOString().slice(0, 10)}T00:00:00Z`))).id;
     ids.tareaVencida = (await tarea('tarea vencida', new Date('2026-01-05T00:00:00Z'))).id;
+    // Recordatorio con hora y sin vencimiento.
+    ids.tareaConRecordatorio = (
+      await prisma.tarea.create({ data: { titulo: `${RUN} tarea con recordatorio`, asignadoAId: usuarioId, recordatorioAt: manana } })
+    ).id;
     ids.eventoFuturo = (await evento('evento futuro', manana)).id;
     // Ya estaba en Google desde antes de los avisos.
     ids.eventoViejoSinAvisos = (await evento('evento ya sincronizado', manana)).id;
@@ -97,7 +101,11 @@ describe('Productividad — avisos de Google Calendar (integración)', () => {
     await sync.procesarPendientes(usuarioId);
 
     const delRun = creados.filter((c) => c.titulo.startsWith(RUN));
-    expect(delRun.map((c) => c.titulo).sort()).toEqual([`${RUN} evento futuro`, `${RUN} tarea futura`]);
+    expect(delRun.map((c) => c.titulo).sort()).toEqual([`${RUN} evento futuro`, `${RUN} tarea con recordatorio`, `${RUN} tarea futura`]);
+    // Con "Recordarme": evento a esa hora que avisa en el momento.
+    expect(delRun.find((c) => c.titulo.endsWith('tarea con recordatorio'))).toMatchObject({ recordatorios: [0] });
+    expect(delRun.find((c) => c.titulo.endsWith('tarea con recordatorio'))).toHaveProperty('inicio');
+    expect(delRun.find((c) => c.titulo.endsWith('tarea con recordatorio'))).not.toHaveProperty('fechaSolo');
     expect(delRun.find((c) => c.titulo.endsWith('tarea futura'))?.recordatorios).toEqual([AVISO_TAREA_MINUTOS]);
     expect(delRun.find((c) => c.titulo.endsWith('evento futuro'))?.recordatorios).toEqual([AVISO_EVENTO_MINUTOS]);
 

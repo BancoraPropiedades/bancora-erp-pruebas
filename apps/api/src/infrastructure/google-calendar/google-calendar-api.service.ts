@@ -250,9 +250,14 @@ function mapearEvento(evento: EventoGoogleCalendarInput): Record<string, unknown
     // En Google la fecha de fin de un evento de todo el día es exclusiva: un solo día = [D, D+1).
     const diaSiguiente = new Date(`${evento.fechaSolo}T00:00:00Z`);
     diaSiguiente.setUTCDate(diaSiguiente.getUTCDate() + 1);
-    return { ...base, start: { date: evento.fechaSolo }, end: { date: diaSiguiente.toISOString().slice(0, 10) } };
+    // `dateTime: null`: en un PATCH, una Tarea que deja de tener hora tiene que perder la que tenía.
+    return {
+      ...base,
+      start: { date: evento.fechaSolo, dateTime: null },
+      end: { date: diaSiguiente.toISOString().slice(0, 10), dateTime: null },
+    };
   }
-  return { ...base, start: { dateTime: evento.inicio }, end: { dateTime: evento.fin } };
+  return { ...base, start: { dateTime: evento.inicio, date: null }, end: { dateTime: evento.fin, date: null } };
 }
 
 interface EventoGoogleCrudo {
