@@ -19,6 +19,12 @@ export class ImportacionFeedController {
   }
 
   /** Arranca en segundo plano y responde enseguida con el estado inicial (202). */
+  /** Compara la web con Bancora sin modificar nada (2026-11-12). */
+  @Get('diagnostico')
+  diagnostico() {
+    return this.importacion.diagnosticar();
+  }
+
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
   iniciar(@CurrentUserId() actorId: string) {

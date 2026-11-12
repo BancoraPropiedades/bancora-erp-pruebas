@@ -463,6 +463,10 @@ model Propiedad {
   estado              EstadoPropiedad @default(DISPONIBLE)
   estadoActualizadoEn DateTime?       @map("estado_actualizado_en") @db.Timestamptz(6)
   deletedAt           DateTime?       @map("deleted_at") @db.Timestamptz(6)
+  /// Archivada (2026-11-12, fase 6 del plan de mejoras): sale del listado y de los selectores pero conserva todo
+  /// su historial y se puede consultar y desarchivar. Distinta de `deletedAt` ("no existe"). El importador de la web no la toca.
+  archivadaAt         DateTime?       @map("archivada_at") @db.Timestamptz(6)
+  archivadaPor        String?         @map("archivada_por") @db.Uuid
   createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 

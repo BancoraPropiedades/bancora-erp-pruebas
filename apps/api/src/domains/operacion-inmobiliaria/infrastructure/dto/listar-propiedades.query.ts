@@ -50,4 +50,9 @@ export class ListarPropiedadesQuery {
   @IsOptional()
   @IsIn(['USD', 'ARS'])
   moneda?: 'USD' | 'ARS';
+
+  /** `true`: solo las archivadas (2026-11-12); por defecto no se listan. */
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  archivadas?: 'true' | 'false';
 }

@@ -1,5 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
+import { AccessRole } from '@infrastructure/permissions/access-role.enum';
+import { Roles } from '@infrastructure/permissions/roles.decorator';
 import { PropiedadesService } from '../application/propiedades.service';
 import { ActualizarPropiedadDto } from './dto/actualizar-propiedad.dto';
 import { CambiarEstadoPropiedadDto } from './dto/cambiar-estado-propiedad.dto';
@@ -31,6 +33,20 @@ export class PropiedadesController {
   @Get('vinculadas')
   vinculadas(@Query('contactoId', ParseUUIDPipe) contactoId: string) {
     return this.propiedades.vinculadasAContacto(contactoId);
+  }
+
+  @Post(':id/archivar')
+  @Roles(AccessRole.ADMINISTRADOR)
+  @HttpCode(HttpStatus.OK)
+  archivar(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
+    return this.propiedades.archivar(id, true, actorId);
+  }
+
+  @Post(':id/desarchivar')
+  @Roles(AccessRole.ADMINISTRADOR)
+  @HttpCode(HttpStatus.OK)
+  desarchivar(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
+    return this.propiedades.archivar(id, false, actorId);
   }
 
   @Get(':id')
