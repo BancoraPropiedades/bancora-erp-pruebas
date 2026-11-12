@@ -549,6 +549,8 @@ export interface Tarea {
   completadaAt: string | null;
   /** Quién la creó: si es el mismo asignado, es "propia" y la puede editar y cancelar. */
   createdBy: string | null;
+  /** Archivada: fuera de la lista, sigue en el resumen (2026-11-12). */
+  archivadaAt: string | null;
   contactoId: string | null;
   contacto: Contacto | null;
   propiedadId: string | null;

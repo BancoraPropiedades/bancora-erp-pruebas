@@ -1,8 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
-import { apiGet, apiPatch } from '@/shared/lib/api/client';
+import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import { useUsuarios } from '@/shared/lib/api/useUsuarios';
 import type { EstadoTarea, PrioridadTarea, Tarea } from '@/shared/lib/api/types';
@@ -17,7 +18,7 @@ import {
   IconButton,
   dataTable,
 } from '@/shared/ui';
-import { CheckCircleIcon, CheckIcon, PlayIcon } from '@/shared/lib/icons';
+import { BarChartIcon, CheckCircleIcon, CheckIcon, FolderIcon, PlayIcon } from '@/shared/lib/icons';
 import { CancelarTareaButton } from './CancelarTareaButton';
 import { EtiquetaChip, useEtiquetasTarea } from './etiquetas';
 import { EtiquetarTareaMenu } from './EtiquetarTareaMenu';
@@ -53,8 +54,8 @@ function estaAbierta(tarea: Tarea): boolean {
   return tarea.estado === 'PENDIENTE' || tarea.estado === 'EN_PROGRESO';
 }
 
-/** Filtro de estado (2026-11-12): por defecto, las abiertas. */
-type FiltroEstado = 'abiertas' | EstadoTarea | 'todas';
+/** Filtro de estado (2026-11-12): por defecto, las abiertas. "Archivadas" se pide aparte a la API. */
+type FiltroEstado = 'abiertas' | EstadoTarea | 'todas' | 'archivadas';
 const FILTROS_ESTADO: { valor: FiltroEstado; etiqueta: string }[] = [
   { valor: 'abiertas', etiqueta: 'Abiertas' },
   { valor: 'PENDIENTE', etiqueta: 'Pendientes' },
@@ -62,9 +63,10 @@ const FILTROS_ESTADO: { valor: FiltroEstado; etiqueta: string }[] = [
   { valor: 'COMPLETADA', etiqueta: 'Completadas' },
   { valor: 'CANCELADA', etiqueta: 'Canceladas' },
   { valor: 'todas', etiqueta: 'Todas' },
+  { valor: 'archivadas', etiqueta: 'Archivadas' },
 ];
 function cumpleEstado(tarea: Tarea, filtro: FiltroEstado): boolean {
-  if (filtro === 'todas') return true;
+  if (filtro === 'todas' || filtro === 'archivadas') return true;
   if (filtro === 'abiertas') return estaAbierta(tarea);
   return tarea.estado === filtro;
 }
@@ -104,18 +106,49 @@ function TareasPanel() {
     router.replace(p.size ? `${pathname}?${p.toString()}` : pathname, { scroll: false });
   };
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const { etiquetas, recargar: recargarEtiquetas } = useEtiquetasTarea();
   const [filtroEtiquetas, setFiltroEtiquetas] = useState<string[]>([]);
+  const verArchivadas = filtroEstado === 'archivadas';
 
   const recargar = useCallback(() => {
-    apiGet<Tarea[]>('/tareas')
+    apiGet<Tarea[]>(verArchivadas ? '/tareas?archivadas=true' : '/tareas')
       .then(setTareas)
       .catch(() => setTareas([]));
-  }, []);
+  }, [verArchivadas]);
 
   useEffect(() => {
     recargar();
   }, [recargar]);
+
+  async function archivar(id: string, archivar: boolean) {
+    setErrorAccion(null);
+    try {
+      await apiPost(`/tareas/${id}/${archivar ? 'archivar' : 'desarchivar'}`, {});
+    } catch (err) {
+      setErrorAccion(err instanceof Error ? err.message : 'No se pudo archivar la Tarea.');
+    }
+    recargar();
+  }
+
+  async function archivarTerminadas(asignadoAId: string | undefined) {
+    setErrorAccion(null);
+    setAviso(null);
+    try {
+      const { archivadas } = await apiPost<{ archivadas: number }>(
+        `/tareas/archivar-terminadas${asignadoAId ? `?asignadoAId=${asignadoAId}` : ''}`,
+        {},
+      );
+      setAviso(
+        archivadas === 0
+          ? 'No había tareas terminadas para archivar.'
+          : `Se archivaron ${archivadas} ${archivadas === 1 ? 'tarea' : 'tareas'}. Siguen en "Archivadas" y en el resumen.`,
+      );
+    } catch (err) {
+      setErrorAccion(err instanceof Error ? err.message : 'No se pudieron archivar las tareas.');
+    }
+    recargar();
+  }
 
   async function cambiarEstado(id: string, estado: EstadoTarea) {
     setErrorAccion(null);
@@ -134,7 +167,12 @@ function TareasPanel() {
   const hoyISO = hoyISOArgentina();
   const idPersona = filtroPersona === 'mias' ? usuario?.id : filtroPersona === 'todos' ? undefined : filtroPersona;
   const dePersona = idPersona ? tareas.filter((t) => t.asignadoAId === idPersona) : tareas;
-  const cantidadPorEstado = (f: FiltroEstado) => dePersona.filter((t) => cumpleEstado(t, f)).length;
+  // La cuenta de "Archivadas" solo se conoce al pedirlas; en el resto de los filtros no se muestra.
+  const cantidadPorEstado = (f: FiltroEstado) =>
+    f === 'archivadas' ? (verArchivadas ? dePersona.length : null) : verArchivadas ? null : dePersona.filter((t) => cumpleEstado(t, f)).length;
+  const terminadasSinArchivar = verArchivadas ? 0 : dePersona.filter((t) => !estaAbierta(t)).length;
+  // Archivar en lote: el administrador lo hace para la persona elegida (o todo el equipo); el resto, sobre las suyas.
+  const puedeArchivarEnLote = terminadasSinArchivar > 0 && (esAdmin || idPersona === usuario?.id);
   const base = dePersona.filter((t) => cumpleEstado(t, filtroEstado));
   // Un filtro con una etiqueta que se archivó mientras tanto no debe dejar la lista vacía.
   const filtroActivo = filtroEtiquetas.filter((id) => etiquetas.some((e) => e.id === id));
@@ -176,6 +214,12 @@ function TareasPanel() {
               }}
             />
           )}
+          <Button variant="ghost" asChild>
+            <Link href="/productividad/tareas/resumen">
+              <BarChartIcon />
+              Resumen
+            </Link>
+          </Button>
           <TareaDialog etiquetas={etiquetas} onGuardada={recargar} modo="recordatorio" />
           <TareaDialog etiquetas={etiquetas} onGuardada={recargar} />
         </div>
@@ -206,10 +250,18 @@ function TareasPanel() {
               aria-pressed={f.valor === filtroEstado}
               onClick={() => cambiarFiltro('estado', f.valor, 'abiertas')}
             >
-              {f.etiqueta} <span className={styles.filtroCantidad}>{cantidadPorEstado(f.valor)}</span>
+              {f.etiqueta}
+              {cantidadPorEstado(f.valor) !== null && <span className={styles.filtroCantidad}> {cantidadPorEstado(f.valor)}</span>}
             </button>
           ))}
         </div>
+
+        {puedeArchivarEnLote && (
+          <Button size="sm" variant="ghost" onClick={() => archivarTerminadas(idPersona)}>
+            <FolderIcon />
+            Archivar terminadas ({terminadasSinArchivar})
+          </Button>
+        )}
 
       {etiquetas.length > 0 && (
         <div className={styles.filtroEtiquetas} role="group" aria-label="Filtrar por etiqueta">
@@ -240,6 +292,7 @@ function TareasPanel() {
       </div>
 
       {errorAccion && <p className={styles.error}>{errorAccion}</p>}
+      {aviso && <p className={styles.avisoOk}>{aviso}</p>}
 
       {visibles.length === 0 ? (
         <EmptyState
@@ -248,6 +301,8 @@ function TareasPanel() {
           description={
             filtroActivo.length > 0
               ? 'Ninguna Tarea tiene las etiquetas elegidas.'
+              : verArchivadas
+                ? 'No hay tareas archivadas.'
               : filtroEstado !== 'abiertas'
                 ? 'No hay tareas en ese estado.'
                 : filtroPersona === 'mias'
@@ -361,6 +416,16 @@ function TareasPanel() {
                       )}
                       {puedeEditar && (
                         <TareaDialog tarea={tarea} etiquetas={etiquetas} onGuardada={recargar} />
+                      )}
+                      {!abierta && !tarea.archivadaAt && (esAdmin || esAsignada) && (
+                        <IconButton size="sm" label="Archivar" onClick={() => archivar(tarea.id, true)}>
+                          <FolderIcon />
+                        </IconButton>
+                      )}
+                      {tarea.archivadaAt && (esAdmin || esAsignada) && (
+                        <Button size="sm" variant="ghost" onClick={() => archivar(tarea.id, false)}>
+                          Desarchivar
+                        </Button>
                       )}
                       {puedeEditar && (
                         <CancelarTareaButton
