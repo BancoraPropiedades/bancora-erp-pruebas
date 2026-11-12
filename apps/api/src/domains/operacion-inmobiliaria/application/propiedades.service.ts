@@ -59,7 +59,7 @@ export class PropiedadesService {
     private readonly audit: AuditService,
   ) {}
 
-  listar({ q, estado, tipo, operacion, barrio, precioMin, precioMax, moneda }: ListarPropiedadesQuery = {}) {
+  listar({ q, estado, tipo, operacion, barrio, precioMin, precioMax, moneda, archivadas }: ListarPropiedadesQuery = {}) {
     const filtraPrecio = precioMin !== undefined || precioMax !== undefined;
     if (filtraPrecio && !moneda) {
       throw new BadRequestException('Para filtrar por precio indicá la moneda (USD o ARS).');
@@ -82,6 +82,7 @@ export class PropiedadesService {
     return this.prisma.propiedad.findMany({
       where: {
         deletedAt: null,
+        archivadaAt: archivadas === 'true' ? { not: null } : null,
         ...(estado ? { estado } : {}),
         ...(tipo ? { tipoPropiedad: { codigo: tipo } } : {}),
         ...(barrio ? { direccionBarrio: { equals: barrio, mode: 'insensitive' as const } } : {}),
@@ -114,7 +115,7 @@ export class PropiedadesService {
   async barrios() {
     const grupos = await this.prisma.propiedad.groupBy({
       by: ['direccionBarrio'],
-      where: { deletedAt: null, direccionBarrio: { not: null } },
+      where: { deletedAt: null, archivadaAt: null, direccionBarrio: { not: null } },
       _count: { _all: true },
       orderBy: { direccionBarrio: 'asc' },
     });
@@ -189,6 +190,24 @@ export class PropiedadesService {
       cantidadDocumentos: p._count.documentos,
       vinculos: vinculos.get(p.id) ?? [],
     }));
+  }
+
+  /** Archivar / desarchivar (2026-11-12, solo administrador): sale del listado y de los selectores, nada se borra. */
+  async archivar(id: string, archivar: boolean, actorId: string) {
+    await this.obtener(id);
+    await this.prisma.propiedad.update({
+      where: { id },
+      data: archivar ? { archivadaAt: new Date(), archivadaPor: actorId } : { archivadaAt: null, archivadaPor: null },
+    });
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: archivar ? 'propiedad.archivada' : 'propiedad.desarchivada',
+      entityType: 'Propiedad',
+      entityId: id,
+      occurredAt: new Date(),
+    });
+    return this.obtener(id);
   }
 
   async obtener(id: string) {

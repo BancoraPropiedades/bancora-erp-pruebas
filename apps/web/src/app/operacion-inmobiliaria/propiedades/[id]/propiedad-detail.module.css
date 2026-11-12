@@ -495,3 +495,14 @@
   text-decoration: underline dotted;
   cursor: pointer;
 }
+
+/* Propiedad archivada (2026-11-12). */
+.avisoArchivada {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  color: var(--text-dim);
+  font-size: 0.86rem;
+}

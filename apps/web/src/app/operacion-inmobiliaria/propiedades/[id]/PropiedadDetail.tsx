@@ -15,6 +15,7 @@ import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
 import { DocumentosPropiedad } from './DocumentosPropiedad';
 import { GastosPropiedad } from './GastosPropiedad';
 import { LiquidacionesPropiedad } from './LiquidacionesPropiedad';
+import { ArchivarPropiedadButton } from './ArchivarPropiedadButton';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
@@ -73,10 +74,16 @@ export function PropiedadDetail({
           </p>
         </div>
         <div className={styles.headerAcciones}>
+          <ArchivarPropiedadButton propiedad={propiedad} />
           <EstadoPropiedadSelector propiedad={propiedad} />
           <EditarPropiedadButton propiedad={propiedad} />
         </div>
       </div>
+      {propiedad.archivadaAt && (
+        <p className={styles.avisoArchivada}>
+          Propiedad archivada: no aparece en el listado ni en los buscadores. Todo su historial sigue acá.
+        </p>
+      )}
 
       <Tabs tabs={[...TABS]} active={tab} onChange={setTab} />
 

@@ -10,10 +10,11 @@ import { BuildingIcon } from '@/shared/lib/icons';
 import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
 import styles from '../operacion-inmobiliaria.module.css';
 import { ImportarFeedButton } from './ImportarFeedButton';
+import { RevisarWebButton } from './RevisarWebButton';
 import { NuevaPropiedadButton } from './PropiedadFormButton';
 
 /** Filtros que viajan en la URL (2026-10-10): se pueden compartir y sobreviven al "atrás". */
-const FILTROS = ['q', 'tipo', 'operacion', 'barrio', 'precioMin', 'precioMax', 'moneda'] as const;
+const FILTROS = ['q', 'tipo', 'operacion', 'barrio', 'precioMin', 'precioMax', 'moneda', 'archivadas'] as const;
 type Filtros = Partial<Record<(typeof FILTROS)[number] | 'estado', string>>;
 
 /**
@@ -51,7 +52,8 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
     if (!(err instanceof ApiError) || err.status !== 400) throw err;
     errorFiltro = err.message;
   }
-  const hayFiltros = FILTROS.some((c) => c !== 'moneda' && filtros[c]?.trim());
+  const verArchivadas = filtros.archivadas === 'true';
+  const hayFiltros = FILTROS.some((c) => c !== 'moneda' && c !== 'archivadas' && filtros[c]?.trim());
   const propiedades = estado ? todas.filter((p) => p.estado === estado) : todas;
   const cantidadPorEstado = (valor: EstadoPropiedad) => todas.filter((p) => p.estado === valor).length;
 
@@ -66,10 +68,18 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
     <div>
       <div className={styles.header}>
         <div>
-          <h1>Propiedades</h1>
-          <p className={styles.subtitle}>Identidad física del inmueble — base de Ofertas, Titularidad y Contrato.</p>
+          <h1>{verArchivadas ? 'Propiedades archivadas' : 'Propiedades'}</h1>
+          <p className={styles.subtitle}>
+            {verArchivadas
+              ? 'Fuera del listado y de los buscadores, con todo su historial. Desde la ficha se desarchivan.'
+              : 'Identidad física del inmueble — base de Ofertas, Titularidad y Contrato.'}{' '}
+            <Link href={verArchivadas ? '/operacion-inmobiliaria/propiedades' : '/operacion-inmobiliaria/propiedades?archivadas=true'}>
+              {verArchivadas ? 'Volver al listado' : 'Ver archivadas'}
+            </Link>
+          </p>
         </div>
         <div className={styles.headerAcciones}>
+          <RevisarWebButton />
           <ImportarFeedButton />
           <NuevaPropiedadButton />
         </div>
@@ -136,6 +146,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
           />
         </fieldset>
         {estado && <input type="hidden" name="estado" value={estado} />}
+        {verArchivadas && <input type="hidden" name="archivadas" value="true" />}
         <div className={styles.filtroAcciones}>
           <button type="submit" className={styles.botonFiltrar}>
             Filtrar

@@ -31,6 +31,15 @@ export interface EstadoImportacionFeed {
   errores: { feedId: number | null; titulo: string; mensaje: string }[];
 }
 
+export interface DiagnosticoFeed {
+  revisadoEn: Date;
+  publicadasEnLaWeb: number;
+  nuevas: { feedId: number; titulo: string; precio: string | null; link: string | null }[];
+  yaNoPublicadas: { propiedadId: string; direccion: string; estado: string }[];
+  preciosDistintos: { propiedadId: string; direccion: string; operacion: string; enLaWeb: string; enBancora: string }[];
+  estadoARevisar: { propiedadId: string; direccion: string; estado: string }[];
+}
+
 const INICIAL: EstadoImportacionFeed = {
   estado: 'inactiva',
   iniciadaEn: null,
@@ -124,11 +133,102 @@ export class ImportacionFeedService {
     }
   }
 
+  /**
+   * Diagnóstico (2026-11-12, fase 6 del plan de mejoras): compara la web con
+   * Bancora SIN modificar nada. La importación solo crea propiedades nuevas;
+   * esto muestra lo que cambió en la web desde entonces:
+   * - nuevas: publicadas en la web y todavía no importadas;
+   * - ya no publicadas: importadas que la web dejó de publicar (¿se vendió, se alquiló, se retiró?);
+   * - precios distintos: la misma operación con otro precio o moneda en la web;
+   * - estado a revisar: siguen publicadas en la web pero en Bancora están vendidas, alquiladas o retiradas.
+   * Las archivadas en Bancora no se cuentan.
+   */
+  async diagnosticar(): Promise<DiagnosticoFeed> {
+    const [propiedadesFeed, atributos] = await Promise.all([this.feed.propiedadesPublicadas(), this.feed.atributos()]);
+    const porId = new Map<number, FeedAtributo>(atributos.map((a) => [a.id, a]));
+    const enLaWeb = new Map<string, PropiedadMapeada>();
+    for (const p of propiedadesFeed) {
+      try {
+        const m = mapearPropiedadFeed(p, porId, new Date());
+        enLaWeb.set(m.referenciaExterna, m);
+      } catch {
+        // Una propiedad que no se puede leer ya aparece como error al importar; acá no cambia el diagnóstico.
+      }
+    }
+    const importadas = await this.prisma.propiedad.findMany({
+      where: { deletedAt: null, referenciaExterna: { startsWith: 'glassprop:' } },
+      select: {
+        id: true,
+        referenciaExterna: true,
+        direccionCalle: true,
+        direccionAltura: true,
+        direccionUnidad: true,
+        estado: true,
+        archivadaAt: true,
+        ofertas: {
+          where: { vigenteHasta: null },
+          select: { precio: true, operacion: { select: { codigo: true, etiqueta: true } }, moneda: { select: { codigo: true } } },
+        },
+      },
+    });
+    const direccion = (p: { direccionCalle: string; direccionAltura: string; direccionUnidad: string | null }) =>
+      `${p.direccionCalle} ${p.direccionAltura}${p.direccionUnidad ? `, ${p.direccionUnidad}` : ''}`;
+    const yaImportadas = new Set(importadas.map((p) => p.referenciaExterna));
+
+    const diagnostico: DiagnosticoFeed = {
+      revisadoEn: new Date(),
+      publicadasEnLaWeb: enLaWeb.size,
+      nuevas: [],
+      yaNoPublicadas: [],
+      preciosDistintos: [],
+      estadoARevisar: [],
+    };
+    for (const [ref, m] of enLaWeb) {
+      if (!yaImportadas.has(ref)) {
+        const oferta = m.ofertas[0];
+        diagnostico.nuevas.push({
+          feedId: Number(ref.split(':')[1]),
+          titulo: m.titulo,
+          precio: oferta ? `${oferta.monedaCodigo} ${oferta.precio}` : null,
+          link: oferta?.linkPublicacion ?? null,
+        });
+      }
+    }
+    for (const p of importadas) {
+      if (p.archivadaAt) continue;
+      const web = enLaWeb.get(p.referenciaExterna!);
+      if (!web) {
+        diagnostico.yaNoPublicadas.push({ propiedadId: p.id, direccion: direccion(p), estado: p.estado });
+        continue;
+      }
+      if (p.estado === 'VENDIDA' || p.estado === 'ALQUILADA' || p.estado === 'RETIRADA') {
+        diagnostico.estadoARevisar.push({ propiedadId: p.id, direccion: direccion(p), estado: p.estado });
+      }
+      for (const ofertaWeb of web.ofertas) {
+        const local = p.ofertas.find((o) => o.operacion.codigo === ofertaWeb.operacionCodigo);
+        if (!local) continue;
+        const mismoPrecio = Number(local.precio) === ofertaWeb.precio && local.moneda.codigo === ofertaWeb.monedaCodigo;
+        if (!mismoPrecio) {
+          diagnostico.preciosDistintos.push({
+            propiedadId: p.id,
+            direccion: direccion(p),
+            operacion: local.operacion.etiqueta,
+            enLaWeb: `${ofertaWeb.monedaCodigo} ${ofertaWeb.precio}`,
+            enBancora: `${local.moneda.codigo} ${Number(local.precio)}`,
+          });
+        }
+      }
+    }
+    return diagnostico;
+  }
+
   private async importarUna(m: PropiedadMapeada, actorId: string): Promise<void> {
     let propiedad = await this.prisma.propiedad.findUnique({ where: { referenciaExterna: m.referenciaExterna } });
 
     if (propiedad) {
       this.estado.existentes++;
+      // Archivada en Bancora (2026-11-12): no se le completan ofertas ni fotos.
+      if (propiedad.archivadaAt) return;
     } else {
       // Cargada a mano antes de existir el importador (oferta con código "FEED-<id>"): se vincula, no se duplica.
       const feedId = m.referenciaExterna.split(':')[1];

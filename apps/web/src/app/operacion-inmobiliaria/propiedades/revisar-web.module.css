@@ -1,0 +1,64 @@
+/* Diagnóstico de la página web (2026-11-12). */
+.intro {
+  margin: 0 0 0.75rem;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
+.resumen {
+  margin: 0 0 0.75rem;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+.cargando,
+.ok {
+  font-size: 0.88rem;
+  color: var(--text-dim);
+}
+.ok {
+  color: var(--success);
+}
+.error {
+  color: var(--danger);
+  font-size: 0.86rem;
+}
+.seccion {
+  margin-top: 1rem;
+}
+.seccion h3 {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.cantidad {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  font-weight: 500;
+}
+.ayuda {
+  margin: 0.15rem 0 0.4rem;
+  font-size: 0.78rem;
+  color: var(--text-faint);
+}
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+.lista li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.86rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.lista li:last-child {
+  border-bottom: none;
+}
+.detalle {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-align: right;
+}

@@ -37,7 +37,7 @@ class AlmacenamientoEnMemoria implements StorageService {
  */
 describe('Operación Inmobiliaria — importación del feed web (integración HTTP real)', () => {
   const base = 900_000_000 + (Date.now() % 1_000_000);
-  const ids = { nueva: base, previa: base + 1 };
+  const ids = { nueva: base, previa: base + 1, recien: base + 2 };
   const RUN = `TEST-FEED-${base}`;
   const almacenamiento = new AlmacenamientoEnMemoria();
   let fotoGrande: Buffer;
@@ -78,10 +78,11 @@ describe('Operación Inmobiliaria — importación del feed web (integración HT
     asset: Array.from({ length: fotos - 1 }, (_, i) => ({ id: id * 10 + i + 1, path: `/f/${id}-${i + 1}.webp`, order: i + 1 })),
   });
 
+  // Lo que publica la web en cada momento del test (el diagnóstico la cambia).
+  let publicadas = () => [propiedadFeed(ids.nueva, `${RUN} Depto nuevo`, 3), propiedadFeed(ids.previa, `${RUN} Cargada a mano`, 2)];
   let descargas = 0;
   const feed: GlasspropFeedClient = {
-    propiedadesPublicadas: () =>
-      Promise.resolve([propiedadFeed(ids.nueva, `${RUN} Depto nuevo`, 3), propiedadFeed(ids.previa, `${RUN} Cargada a mano`, 2)]),
+    propiedadesPublicadas: () => Promise.resolve(publicadas()),
     atributos: () => Promise.resolve(atributos),
     descargarFoto: () => {
       descargas++;
@@ -128,7 +129,7 @@ describe('Operación Inmobiliaria — importación del feed web (integración HT
 
   afterAll(async () => {
     const propiedades = await prisma.propiedad.findMany({
-      where: { OR: [{ referenciaExterna: { in: [`glassprop:${ids.nueva}`, `glassprop:${ids.previa}`] } }, { direccionCalle: { startsWith: RUN } }] },
+      where: { OR: [{ referenciaExterna: { in: [`glassprop:${ids.nueva}`, `glassprop:${ids.previa}`, `glassprop:${ids.recien}`] } }, { direccionCalle: { startsWith: RUN } }] },
       select: { id: true },
     });
     const pids = propiedades.map((p) => p.id);
@@ -196,5 +197,54 @@ describe('Operación Inmobiliaria — importación del feed web (integración HT
     expect(descargas).toBe(descargasAntes);
     expect(await prisma.propiedad.count({ where: { referenciaExterna: `glassprop:${ids.nueva}` } })).toBe(1);
     expect(await prisma.propiedadImagen.count({ where: { propiedad: { referenciaExterna: `glassprop:${ids.nueva}` } } })).toBe(3);
+  });
+
+  describe('diagnóstico y propiedades archivadas (2026-11-12)', () => {
+    const delRun = <T extends { propiedadId?: string; feedId?: number }>(lista: T[], pids: string[], fids: number[] = []) =>
+      lista.filter((x) => (x.propiedadId && pids.includes(x.propiedadId)) || (x.feedId !== undefined && fids.includes(x.feedId)));
+
+    it('compara la web con Bancora sin modificar nada: precios distintos y estado a revisar', async () => {
+      expect((await agente.get('/api/importaciones/feed-propiedades/diagnostico')).status).toBe(403);
+      const nueva = await prisma.propiedad.findUniqueOrThrow({ where: { referenciaExterna: `glassprop:${ids.nueva}` } });
+      await prisma.propiedad.update({ where: { id: nueva.id }, data: { estado: 'VENDIDA' } });
+      const antes = await prisma.propiedad.count();
+
+      const res = await admin.get('/api/importaciones/feed-propiedades/diagnostico');
+      expect(res.status).toBe(200);
+      // La cargada a mano tiene USD 1 en Bancora y USD 99000 en la web.
+      expect(delRun(res.body.preciosDistintos, [previaId])).toEqual([
+        expect.objectContaining({ propiedadId: previaId, enLaWeb: 'USD 99000', enBancora: 'USD 1' }),
+      ]);
+      expect(delRun(res.body.estadoARevisar, [nueva.id])).toEqual([expect.objectContaining({ estado: 'VENDIDA' })]);
+      expect(await prisma.propiedad.count()).toBe(antes);
+    });
+
+    it('detecta nuevas y ya no publicadas; una archivada no cuenta ni se toca al importar', async () => {
+      publicadas = () => [propiedadFeed(ids.nueva, `${RUN} Depto nuevo`, 3), propiedadFeed(ids.recien, `${RUN} Recién publicada`, 1)];
+      const res = await admin.get('/api/importaciones/feed-propiedades/diagnostico');
+      expect(delRun(res.body.nuevas, [], [ids.recien])).toEqual([expect.objectContaining({ feedId: ids.recien, precio: 'USD 99000' })]);
+      expect(delRun(res.body.yaNoPublicadas, [previaId])).toEqual([expect.objectContaining({ propiedadId: previaId })]);
+
+      // Archivar: solo el administrador; sale del listado y del diagnóstico.
+      expect((await agente.post(`/api/propiedades/${previaId}/archivar`)).status).toBe(403);
+      const archivada = await admin.post(`/api/propiedades/${previaId}/archivar`);
+      expect(archivada.status).toBe(200);
+      expect(archivada.body.archivadaAt).not.toBeNull();
+      const lista = (await agente.get('/api/propiedades').query({ q: RUN })).body as { id: string }[];
+      expect(lista.some((p) => p.id === previaId)).toBe(false);
+      const archivo = (await agente.get('/api/propiedades').query({ q: RUN, archivadas: 'true' })).body as { id: string }[];
+      expect(archivo.map((p) => p.id)).toEqual([previaId]);
+      const otra = await admin.get('/api/importaciones/feed-propiedades/diagnostico');
+      expect(delRun(otra.body.yaNoPublicadas, [previaId])).toEqual([]);
+
+      // Si la web la vuelve a publicar, la importación no le agrega nada.
+      publicadas = () => [propiedadFeed(ids.previa, `${RUN} Cargada a mano`, 2)];
+      const fotosAntes = await prisma.propiedadImagen.count({ where: { propiedadId: previaId } });
+      await admin.post('/api/importaciones/feed-propiedades');
+      await esperarFin(admin);
+      expect(await prisma.propiedadImagen.count({ where: { propiedadId: previaId } })).toBe(fotosAntes);
+
+      expect((await admin.post(`/api/propiedades/${previaId}/desarchivar`)).body.archivadaAt).toBeNull();
+    });
   });
 });

@@ -315,6 +315,8 @@ export interface Propiedad {
   latitud?: string | null;
   longitud?: string | null;
   estadoActualizadoEn: string | null;
+  /** Archivada (2026-11-12): fuera del listado y de los selectores. */
+  archivadaAt?: string | null;
   createdAt: string;
   ofertas?: Oferta[];
   /** Características físicas del inmueble (2026-10-10); las comerciales están en cada Oferta. */
