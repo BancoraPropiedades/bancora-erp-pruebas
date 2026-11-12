@@ -460,10 +460,11 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
       expect(res.body[1]).toMatchObject({ tipo: 'NOTA', texto: 'Visitó la familia Gómez', estadoNuevo: null });
     });
 
-    it('una nota vacía se rechaza y las notas no se editan ni se borran', async () => {
+    // Desde 2026-11-12 el autor corrige su nota con historial (ver interacciones.integration-spec); borrar sigue sin existir.
+    it('una nota vacía se rechaza, tampoco al editarla, y las notas no se borran', async () => {
       expect((await agente.post(`/api/propiedades/${id}/notas`).send({ texto: '' })).status).toBe(400);
       const [nota] = (await agente.get(`/api/propiedades/${id}/notas`)).body as { id: string }[];
-      expect((await agente.patch(`/api/propiedades/${id}/notas/${nota!.id}`).send({ texto: 'otra' })).status).toBe(404);
+      expect((await agente.patch(`/api/propiedades/${id}/notas/${nota!.id}`).send({ texto: '' })).status).toBe(400);
       expect((await agente.delete(`/api/propiedades/${id}/notas/${nota!.id}`)).status).toBe(404);
     });
 

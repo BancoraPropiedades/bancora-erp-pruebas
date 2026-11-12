@@ -27,6 +27,12 @@ export class PropiedadesController {
     return this.propiedades.barrios();
   }
 
+  /** Propiedades vinculadas a un Contacto (titular, contratos, consultas). Antes de `:id`. */
+  @Get('vinculadas')
+  vinculadas(@Query('contactoId', ParseUUIDPipe) contactoId: string) {
+    return this.propiedades.vinculadasAContacto(contactoId);
+  }
+
   @Get(':id')
   obtener(@Param('id', ParseUUIDPipe) id: string) {
     return this.propiedades.obtener(id);

@@ -6,11 +6,13 @@ import { AsignacionesRolService } from './application/asignaciones-rol.service';
 import { ContactosService } from './application/contactos.service';
 import { ConsultasService } from './application/consultas.service';
 import { ConversacionesService } from './application/conversaciones.service';
+import { InteraccionesService } from './application/interacciones.service';
 import { LeadsService } from './application/leads.service';
 import { AsignacionesRolController } from './infrastructure/asignaciones-rol.controller';
 import { ContactosController } from './infrastructure/contactos.controller';
 import { ConsultasController } from './infrastructure/consultas.controller';
 import { ConversacionesController } from './infrastructure/conversaciones.controller';
+import { InteraccionesController } from './infrastructure/interacciones.controller';
 import { LeadsController } from './infrastructure/leads.controller';
 
 /**
@@ -37,8 +39,8 @@ import { LeadsController } from './infrastructure/leads.controller';
  */
 @Module({
   imports: [PlataformaModule, AuditModule, GeminiModule],
-  providers: [ContactosService, LeadsService, ConsultasService, ConversacionesService, AsignacionesRolService],
-  controllers: [ContactosController, LeadsController, ConsultasController, ConversacionesController, AsignacionesRolController],
+  providers: [ContactosService, LeadsService, ConsultasService, ConversacionesService, AsignacionesRolService, InteraccionesService],
+  controllers: [ContactosController, LeadsController, ConsultasController, ConversacionesController, AsignacionesRolController, InteraccionesController],
   exports: [ContactosService, LeadsService, ConsultasService, ConversacionesService, AsignacionesRolService],
 })
 export class ComercialModule {}
