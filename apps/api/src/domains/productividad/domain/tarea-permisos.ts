@@ -82,3 +82,22 @@ export function validarPermisoEtiquetarTarea(actor: { roles: string[]; esAsignad
     throw new PermisoTareaDenegadoError('Solo podés etiquetar las Tareas asignadas a vos.');
   }
 }
+
+/**
+ * Archivar (2026-11-12): solo Tareas terminadas (completadas o canceladas);
+ * el administrador cualquiera, cada usuario las asignadas a él.
+ */
+export function validarArchivarTarea(actor: { roles: string[]; esAsignado: boolean }, estado: EstadoTarea): void {
+  if (estado !== EstadoTarea.COMPLETADA && estado !== EstadoTarea.CANCELADA) {
+    throw new TareaNoArchivableError('Solo se archivan Tareas completadas o canceladas.');
+  }
+  if (esAdministrador(actor.roles)) return;
+  if (!actor.esAsignado) throw new PermisoTareaDenegadoError('Solo podés archivar las Tareas asignadas a vos.');
+}
+
+export class TareaNoArchivableError extends Error {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = 'TareaNoArchivableError';
+  }
+}

@@ -1,7 +1,10 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseEnumPipe,
   ParseUUIDPipe,
@@ -44,8 +47,46 @@ export class TareasController {
     @Query('contratoId', new ParseUUIDPipe({ optional: true })) contratoId?: string,
     /** Lista separada por comas: Tareas con al menos una de esas etiquetas. */
     @Query('etiquetaIds', ParseUuidListPipe) etiquetaIds?: string[],
+    /** `archivadas=true`: solo las archivadas (por defecto no se listan). */
+    @Query('archivadas') archivadas?: string,
   ) {
-    return this.tareas.listar({ asignadoAId, estado, contactoId, propiedadId, contratoId, etiquetaIds });
+    return this.tareas.listar({ asignadoAId, estado, contactoId, propiedadId, contratoId, etiquetaIds, archivadas: archivadas === 'true' });
+  }
+
+  /** Resumen por responsable; `desde`/`hasta` YYYY-MM-DD (por defecto, el mes en curso). */
+  @Get('resumen')
+  resumen(
+    @Query('desde') desde: string | undefined,
+    @Query('hasta') hasta: string | undefined,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    const fecha = /^\d{4}-\d{2}-\d{2}$/;
+    if ((desde && !fecha.test(desde)) || (hasta && !fecha.test(hasta))) {
+      throw new BadRequestException('Las fechas van como AAAA-MM-DD.');
+    }
+    return this.tareas.resumen({ desde, hasta }, { id: actor.sub, roles: actor.roles });
+  }
+
+  /** Archiva todas las terminadas: las propias, o (administrador) las de `asignadoAId` o de todo el equipo. */
+  @Post('archivar-terminadas')
+  @HttpCode(HttpStatus.OK)
+  archivarTerminadas(
+    @Query('asignadoAId', new ParseUUIDPipe({ optional: true })) asignadoAId: string | undefined,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.tareas.archivarTerminadas(asignadoAId, { id: actor.sub, roles: actor.roles });
+  }
+
+  @Post(':id/archivar')
+  @HttpCode(HttpStatus.OK)
+  archivar(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.tareas.archivar(id, true, { id: actor.sub, roles: actor.roles });
+  }
+
+  @Post(':id/desarchivar')
+  @HttpCode(HttpStatus.OK)
+  desarchivar(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: AuthenticatedUser) {
+    return this.tareas.archivar(id, false, { id: actor.sub, roles: actor.roles });
   }
 
   @Get(':id')
