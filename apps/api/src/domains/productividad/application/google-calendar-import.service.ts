@@ -11,6 +11,7 @@ import { CatalogosService } from '@domains/plataforma/application/catalogos.serv
 import { GoogleCalendarConexionesService } from '@domains/plataforma/application/google-calendar-conexiones.service';
 import { CATALOGO_TIPOS, TIPO_EVENTO_AGENDA } from '@domains/plataforma/domain/catalogo-tipos.const';
 import { esEstadoVigente } from '../domain/evento-agenda-transiciones';
+import { GoogleCalendarSyncService } from './google-calendar-sync.service';
 
 const INTERVALO_MS = 2 * 60_000;
 const DIAS_ATRAS = 30;
@@ -65,6 +66,7 @@ export class GoogleCalendarImportService implements OnModuleInit, OnModuleDestro
     private readonly catalogos: CatalogosService,
     private readonly conexiones: GoogleCalendarConexionesService,
     private readonly googleApi: GoogleCalendarApiService,
+    private readonly googleSync: GoogleCalendarSyncService,
   ) {}
 
   onModuleInit(): void {
@@ -88,6 +90,11 @@ export class GoogleCalendarImportService implements OnModuleInit, OnModuleDestro
         await this.sincronizarUsuario(usuarioId);
       } catch (error) {
         this.logger.warn(`No se pudo importar desde Google Calendar para el usuario ${usuarioId}.`, error);
+      }
+      try {
+        await this.googleSync.procesarPendientes(usuarioId);
+      } catch (error) {
+        this.logger.warn(`No se pudo completar la exportación o los avisos de Google Calendar del usuario ${usuarioId}.`, error);
       }
     }
   }

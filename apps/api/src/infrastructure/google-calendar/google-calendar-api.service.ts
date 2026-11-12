@@ -27,6 +27,12 @@ export interface EventoGoogleCalendarInput {
   estadoGoogle?: 'confirmed' | 'tentative';
   /** Color de evento de Google (`colorId`: "10" Albahaca/verde, "11" Tomate/rojo). */
   colorId?: string;
+  /**
+   * Avisos emergentes, en minutos antes del inicio (en un evento de todo el
+   * día, antes de las 00:00 de ese día). `[]` = sin avisos. Omitido = no se
+   * tocan los avisos que ya tenga el evento.
+   */
+  recordatorios?: number[];
 }
 
 /** Marca privada que Bancora pone en cada evento que crea — así la importación Google → Bancora nunca lo trae de vuelta como si fuera nuevo. */
@@ -152,6 +158,19 @@ export class GoogleCalendarApiService {
     await this.llamarEventos(accessToken, 'PATCH', `${EVENTS_URL}/${googleEventId}`, evento);
   }
 
+  /** Cambia solo los avisos de un evento (para completar los creados antes de 2026-11-12). */
+  async actualizarAvisos(accessToken: string, googleEventId: string, recordatorios: number[]): Promise<void> {
+    const response = await fetch(`${EVENTS_URL}/${googleEventId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      body: JSON.stringify({ reminders: mapearAvisos(recordatorios) }),
+    });
+    // El usuario pudo haber borrado el evento a mano: no hay avisos que poner.
+    if (!response.ok && response.status !== 404 && response.status !== 410) {
+      throw new BadGatewayException('No se pudieron actualizar los avisos del evento en Google Calendar.');
+    }
+  }
+
   async eliminarEvento(accessToken: string, googleEventId: string): Promise<void> {
     const response = await fetch(`${EVENTS_URL}/${googleEventId}`, {
       method: 'DELETE',
@@ -226,6 +245,7 @@ function mapearEvento(evento: EventoGoogleCalendarInput): Record<string, unknown
     colorId: evento.colorId,
     extendedProperties: { private: { [MARCA_BANCORA]: '1' } },
   };
+  if (evento.recordatorios) base.reminders = mapearAvisos(evento.recordatorios);
   if (evento.fechaSolo) {
     // En Google la fecha de fin de un evento de todo el día es exclusiva: un solo día = [D, D+1).
     const diaSiguiente = new Date(`${evento.fechaSolo}T00:00:00Z`);
@@ -257,6 +277,11 @@ function normalizarEvento(item: EventoGoogleCrudo): EventoGoogleRemoto {
     fechaFin: item.end?.date ?? null,
     creadoPorBancora: item.extendedProperties?.private?.[MARCA_BANCORA] === '1',
   };
+}
+
+/** Avisos propios (sin los predeterminados del calendario): emergentes, que son los que llegan al celular. */
+function mapearAvisos(minutos: number[]) {
+  return { useDefault: false, overrides: minutos.map((m) => ({ method: 'popup', minutes: m })) };
 }
 
 /** Decodifica el payload de un JWT `id_token` sin verificar firma — viene directo de la respuesta TLS de Google, canal ya confiable; evita sumar una dependencia de JWT solo para leer un email. */
