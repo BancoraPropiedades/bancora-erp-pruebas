@@ -2,10 +2,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiError } from '@/shared/lib/api/client';
 import { apiGetServidor } from '@/shared/lib/api/server';
-import type { AsignacionRol, Consulta, Contacto, Conversacion, Lead, Oferta } from '@/shared/lib/api/types';
+import type { AsignacionRol, Consulta, Contacto, Conversacion, Lead, Oferta, PropiedadVinculada } from '@/shared/lib/api/types';
+import { InteraccionesContacto } from '@/features/interacciones/InteraccionesContacto';
+import { estadoPropiedad } from '@/shared/lib/estado-propiedad';
+import { urlFotoPropiedad } from '@/shared/lib/fotos';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatDia, formatFecha, formatFechaHora, formatMonto } from '@/shared/lib/format';
-import { Badge } from '@/shared/ui';
+import { Badge, Button } from '@/shared/ui';
 import { ConsultaCard } from '../ConsultaCard';
 import { NuevaConsultaButton } from '../NuevaConsultaButton';
 import { NuevoLeadButton } from '../../leads/NuevoLeadButton';
@@ -26,11 +29,13 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-  const [leads, consultas, conversaciones, roles] = await Promise.all([
+  const [leads, consultas, conversaciones, roles, propiedades] = await Promise.all([
     apiGetServidor<Lead[]>(`/leads?contactoId=${id}`),
     apiGetServidor<Consulta[]>(`/consultas?contactoId=${id}`),
     apiGetServidor<Conversacion[]>(`/conversaciones?contactoId=${id}`),
     apiGetServidor<AsignacionRol[]>(`/asignaciones-rol?contactoId=${id}`),
+    // Propiedades de las que es titular, las de sus contratos y por las que consultó (2026-11-12).
+    apiGetServidor<PropiedadVinculada[]>(`/propiedades/vinculadas?contactoId=${id}`).catch(() => [] as PropiedadVinculada[]),
   ]);
 
   // Bancora no modela "Ofertas de un Contacto" directo — la única relación
@@ -138,6 +143,55 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
           ))}
           {leads.length === 0 && <p className={styles.empty}>Este Contacto todavía no tiene Leads.</p>}
         </div>
+      </div>
+
+      <div className={styles.section}>
+        <InteraccionesContacto contactoId={id} leads={leads} />
+      </div>
+
+      <div className={styles.section}>
+        <h2>Propiedades vinculadas ({propiedades.length})</h2>
+        {propiedades.length === 0 ? (
+          <p className={styles.empty}>
+            No es titular, no tiene contratos ni consultó por ninguna propiedad cargada. Los archivos de una propiedad se
+            suben en su pestaña Documentos.
+          </p>
+        ) : (
+          <div className={styles.propiedadesGrid}>
+            {propiedades.map((p) => {
+              const estado = estadoPropiedad(p.estado);
+              const href = `/operacion-inmobiliaria/propiedades/${p.id}`;
+              return (
+                <div key={p.id} className={styles.propiedadCard}>
+                  {p.portadaId ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- la API sirve la miniatura con sesión
+                    <img className={styles.propiedadFoto} src={urlFotoPropiedad(p.id, p.portadaId, 'miniatura')} alt="" loading="lazy" />
+                  ) : (
+                    <span className={styles.propiedadFoto} aria-hidden />
+                  )}
+                  <div className={styles.propiedadCuerpo}>
+                    <Link href={href} className={styles.rowTitle}>
+                      {p.direccionCalle} {p.direccionAltura}
+                      {p.direccionUnidad ? `, ${p.direccionUnidad}` : ''}
+                    </Link>
+                    <span className={styles.leadCardMeta}>
+                      <Badge variant={estado.variante}>{estado.etiqueta}</Badge> {p.direccionBarrio ?? ''}
+                    </span>
+                    <span className={styles.leadCardMeta}>{p.vinculos.map((v) => v.detalle).join(' · ')}</span>
+                    <span className={styles.propiedadAcciones}>
+                      <Button size="sm" variant="ghost" asChild>
+                        <Link href={href}>Ver propiedad</Link>
+                      </Button>
+                      <Button size="sm" variant="secondary" asChild>
+                        <Link href={`${href}?tab=documentos`}>Documentos ({p.cantidadDocumentos})</Link>
+                      </Button>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className={styles.section}>

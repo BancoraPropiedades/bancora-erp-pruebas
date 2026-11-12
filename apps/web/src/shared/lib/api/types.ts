@@ -119,7 +119,38 @@ export interface NotaPropiedad {
   estadoAnterior: EstadoPropiedad | null;
   estadoNuevo: EstadoPropiedad | null;
   createdAt: string;
+  /** Su autor la corrigió (2026-11-12); la versión anterior está en el historial. */
+  editadaAt: string | null;
   autor: { id: string; nombreCompleto: string };
+}
+
+export type TipoInteraccion = 'LLAMADA' | 'WHATSAPP' | 'CORREO' | 'VISITA' | 'REUNION' | 'OTRO';
+
+/** Interacción con un Contacto (2026-11-12). */
+export interface Interaccion {
+  id: string;
+  contactoId: string;
+  tipo: TipoInteraccion;
+  fecha: string;
+  resumen: string;
+  createdAt: string;
+  editadaAt: string | null;
+  autor: { id: string; nombreCompleto: string };
+  lead: { id: string; descripcion: string | null; estado: { etiqueta: string } } | null;
+  propiedad: { id: string; direccionCalle: string; direccionAltura: string; direccionUnidad: string | null } | null;
+}
+
+/** Propiedad vinculada a un Contacto (`GET /propiedades/vinculadas`, 2026-11-12). */
+export interface PropiedadVinculada {
+  id: string;
+  direccionCalle: string;
+  direccionAltura: string;
+  direccionUnidad: string | null;
+  direccionBarrio: string | null;
+  estado: EstadoPropiedad;
+  portadaId: string | null;
+  cantidadDocumentos: number;
+  vinculos: { tipo: 'TITULAR' | 'CONTRATO' | 'CONSULTA'; detalle: string }[];
 }
 
 /** Usuario tal como lo ve el panel de Usuarios del administrador (`GET /usuarios/gestion`). */

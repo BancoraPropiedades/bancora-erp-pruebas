@@ -1,0 +1,110 @@
+/* Interacciones con un Contacto (2026-11-12). */
+.encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+.encabezado h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.vacio {
+  color: var(--text-faint);
+  font-size: 0.86rem;
+}
+.lineaTiempo {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.entrada {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-surface);
+  padding: 0.75rem 0.9rem;
+}
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.cabecera > :last-child:not(:first-child):not(.fecha) {
+  margin-left: auto;
+}
+.fecha {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.resumen {
+  margin: 0.45rem 0 0.3rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.meta {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-faint);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.form input,
+.form textarea,
+.form select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+}
+.tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.tipos button {
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.tipos .tipoActivo {
+  color: var(--accent-text, var(--text));
+  border-color: var(--accent-strong, var(--text));
+  background: var(--accent-soft, var(--bg-surface));
+}
+.ayuda {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-faint);
+}
+.error {
+  color: var(--danger);
+  font-size: 0.82rem;
+  margin: 0;
+}

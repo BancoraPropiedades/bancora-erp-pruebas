@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { apiPatch } from '@/shared/lib/api/client';
 import type { Lead } from '@/shared/lib/api/types';
+import { HistorialVersiones } from '@/features/historial/HistorialVersiones';
 import { Button, Card } from '@/shared/ui';
 import formStyles from '../leads.module.css';
 import styles from './lead-detail.module.css';
@@ -71,6 +72,7 @@ export function DescripcionLead({ lead }: { lead: Lead }) {
             <p className={styles.empty}>Todavía no se cargó qué busca este contacto.</p>
           )}
           <div className={styles.descripcionAcciones}>
+            {lead.descripcion && <HistorialVersiones entidadTipo="LEAD" entidadId={lead.id} textoBoton="Ver versiones anteriores" />}
             <Button variant="secondary" size="sm" onClick={() => setEditando(true)}>
               {lead.descripcion ? 'Editar' : 'Agregar descripción'}
             </Button>
