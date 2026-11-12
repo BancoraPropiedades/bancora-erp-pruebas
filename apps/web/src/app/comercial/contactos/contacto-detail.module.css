@@ -260,3 +260,39 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Propiedades vinculadas al Contacto (2026-11-12). */
+.propiedadesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0.6rem;
+}
+.propiedadCard {
+  display: flex;
+  gap: 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  padding: 0.6rem;
+}
+.propiedadFoto {
+  flex: none;
+  display: block;
+  width: 112px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  object-fit: cover;
+}
+.propiedadCuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.propiedadAcciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: auto;
+}

@@ -8,6 +8,7 @@ import { formatDia, formatFecha, formatMonto } from '@/shared/lib/format';
 import { Badge, Card } from '@/shared/ui';
 import { AgenteAsignadoLabel } from './AgenteAsignadoLabel';
 import { DescripcionLead } from './DescripcionLead';
+import { InteraccionesContacto } from '@/features/interacciones/InteraccionesContacto';
 import { LeadActions } from './LeadActions';
 import styles from './lead-detail.module.css';
 
@@ -71,6 +72,10 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
         </Card>
 
         <LeadActions lead={lead} />
+      </div>
+
+      <div className={styles.interacciones}>
+        <InteraccionesContacto contactoId={lead.contactoId} leadFijo={lead.id} />
       </div>
 
       <Card title={`Consultas de este Lead (${consultas.length})`} className={styles.consultas}>

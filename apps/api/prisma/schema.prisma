@@ -99,6 +99,8 @@ model Usuario {
   eventosAgenda          EventoAgenda[]          @relation("EventoAgendaAgenteAsignado")
   googleCalendarConexion GoogleCalendarConexion?
   googleCalendarEventos  GoogleCalendarEvento[]
+  interacciones          Interaccion[]           @relation("InteraccionAutor")
+  revisionesTexto        RevisionTexto[]         @relation("RevisionTextoEditor")
 
   @@map("usuarios")
 }
@@ -217,6 +219,7 @@ model Contacto {
   tareas                 Tarea[]
   eventosAgenda          EventoAgenda[]
   liquidaciones          Liquidacion[]
+  interacciones          Interaccion[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -278,7 +281,8 @@ model Lead {
   updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedBy        String?        @map("updated_by") @db.Uuid
 
-  consultas Consulta[]
+  consultas     Consulta[]
+  interacciones Interaccion[]
 
   @@index([contactoId])
   @@index([agenteAsignadoId, estadoId])
@@ -465,6 +469,7 @@ model Propiedad {
   ofertas                Oferta[]
   imagenes               PropiedadImagen[]
   notas                  PropiedadNota[]
+  interacciones          Interaccion[]
   caracteristicas        PropiedadCaracteristica[]
   documentos             PropiedadDocumento[]
   titularidades          Titularidad[]
@@ -527,6 +532,8 @@ model PropiedadNota {
   autorId        String            @map("autor_id") @db.Uuid
   autor          Usuario           @relation(fields: [autorId], references: [id])
   createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// Última edición de su autor (2026-11-12). La versión anterior queda en `revisiones_texto`.
+  editadaAt      DateTime?         @map("editada_at") @db.Timestamptz(6)
 
   @@index([propiedadId, createdAt])
   @@map("propiedad_notas")
@@ -1560,4 +1567,72 @@ model LiquidacionGasto {
 
   @@index([liquidacionId])
   @@map("liquidacion_gastos")
+}
+
+/// Qué se editó (2026-11-12, fase 5 del plan de mejoras).
+enum TipoEntidadRevisada {
+  PROPIEDAD_NOTA
+  INTERACCION
+  LEAD
+
+  @@map("tipo_entidad_revisada")
+}
+
+/// Historial de ediciones de textos (2026-11-12, fase 5 del plan de
+/// mejoras): cada vez que alguien edita una nota, una interacción o la
+/// descripción de un Lead se guarda acá lo que había antes, con quién y
+/// cuándo. Nunca se modifica ni se borra: el historial sigue siendo verídico.
+model RevisionTexto {
+  id            String              @id @default(uuid()) @db.Uuid
+  entidadTipo   TipoEntidadRevisada @map("entidad_tipo")
+  entidadId     String              @map("entidad_id") @db.Uuid
+  /// Campo editado (`texto`, `resumen`, `descripcion`, `tipo`, `fecha`…).
+  campo         String
+  /// Valor anterior a la edición, como texto (`null` si estaba vacío).
+  valorAnterior String?             @map("valor_anterior")
+  editadoPorId  String              @map("editado_por_id") @db.Uuid
+  editadoPor    Usuario             @relation("RevisionTextoEditor", fields: [editadoPorId], references: [id])
+  editadoAt     DateTime            @default(now()) @map("editado_at") @db.Timestamptz(6)
+
+  @@index([entidadTipo, entidadId, editadoAt])
+  @@map("revisiones_texto")
+}
+
+enum TipoInteraccion {
+  LLAMADA
+  WHATSAPP
+  CORREO
+  VISITA
+  REUNION
+  OTRO
+
+  @@map("tipo_interaccion")
+}
+
+/// Interacción con un Contacto (2026-11-12, punto 1d / 4.1 del plan): una
+/// llamada, un WhatsApp, una visita… registrada a mano por quien la tuvo,
+/// con un resumen. Distinta de Mensaje (importado tal cual de WhatsApp). La
+/// edita solo su autor y cada edición deja la versión anterior en
+/// `revisiones_texto`; no se borra.
+model Interaccion {
+  id          String          @id @default(uuid()) @db.Uuid
+  contactoId  String          @map("contacto_id") @db.Uuid
+  contacto    Contacto        @relation(fields: [contactoId], references: [id])
+  tipo        TipoInteraccion
+  /// Cuándo ocurrió (no cuándo se cargó).
+  fecha       DateTime        @db.Timestamptz(6)
+  resumen     String
+  leadId      String?         @map("lead_id") @db.Uuid
+  lead        Lead?           @relation(fields: [leadId], references: [id])
+  propiedadId String?         @map("propiedad_id") @db.Uuid
+  propiedad   Propiedad?      @relation(fields: [propiedadId], references: [id])
+  autorId     String          @map("autor_id") @db.Uuid
+  autor       Usuario         @relation("InteraccionAutor", fields: [autorId], references: [id])
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  editadaAt   DateTime?       @map("editada_at") @db.Timestamptz(6)
+
+  @@index([contactoId, fecha])
+  @@index([leadId])
+  @@index([propiedadId])
+  @@map("interacciones")
 }

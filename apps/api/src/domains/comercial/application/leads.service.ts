@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
+import { TipoEntidadRevisada } from '@prisma/client';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
+import { camposCambiados, RevisionesService } from '@domains/plataforma/application/revisiones.service';
 import {
   CATALOGO_TIPOS,
   ESTADO_LEAD,
@@ -41,6 +43,7 @@ export class LeadsService {
     private readonly prisma: PrismaService,
     private readonly catalogos: CatalogosService,
     private readonly audit: AuditService,
+    private readonly revisiones: RevisionesService,
   ) {}
 
   async crear(dto: CrearLeadDto, actorId: string) {
@@ -105,14 +108,22 @@ export class LeadsService {
   }
 
   async actualizar(id: string, dto: ActualizarLeadDto, actorId: string) {
-    await this.obtenerConEstado(id);
+    const anterior = await this.obtenerConEstado(id);
     const prioridadId = dto.prioridadCodigo
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.PRIORIDAD_LEAD, dto.prioridadCodigo)
       : undefined;
-    const lead = await this.prisma.lead.update({
-      where: { id },
-      data: { prioridadId, descripcion: dto.descripcion === undefined ? undefined : limpiarDescripcion(dto.descripcion), updatedBy: actorId },
-      include: INCLUDE_LEAD,
+    const descripcion = dto.descripcion === undefined ? undefined : limpiarDescripcion(dto.descripcion);
+    // La descripción anterior queda en el historial (2026-11-12, fase 5 del plan de mejoras).
+    const cambios = camposCambiados({ descripcion: anterior.descripcion }, { descripcion });
+    const lead = await this.prisma.$transaction(async (tx) => {
+      if (anterior.descripcion !== null) {
+        await this.revisiones.registrar(tx, { tipo: TipoEntidadRevisada.LEAD, id }, cambios, actorId);
+      }
+      return tx.lead.update({
+        where: { id },
+        data: { prioridadId, descripcion, updatedBy: actorId },
+        include: INCLUDE_LEAD,
+      });
     });
     this.audit.record({
       actorId,

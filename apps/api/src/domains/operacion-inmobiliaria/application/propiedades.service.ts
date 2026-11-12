@@ -121,6 +121,76 @@ export class PropiedadesService {
     return grupos.map((g) => ({ barrio: g.direccionBarrio!, cantidad: g._count._all }));
   }
 
+  /**
+   * Propiedades vinculadas a un Contacto (2026-11-12, punto 4.2 del plan de
+   * mejoras): de las que es o fue titular, las de sus contratos y por las
+   * que consultó. Desde la ficha del Contacto se entra directo a la
+   * propiedad (y a sus documentos), para no duplicar archivos.
+   */
+  async vinculadasAContacto(contactoId: string) {
+    const [titularidades, partes, consultas] = await Promise.all([
+      this.prisma.titularidad.findMany({
+        where: { contactoId, propiedad: { deletedAt: null } },
+        select: { propiedadId: true, porcentaje: true, vigenteHasta: true },
+      }),
+      this.prisma.contratoParte.findMany({
+        where: { contactoId, contrato: { propiedad: { deletedAt: null } } },
+        select: { rolEnContrato: { select: { etiqueta: true } }, contrato: { select: { propiedadId: true, tipoContrato: true } } },
+      }),
+      this.prisma.consulta.findMany({
+        where: { contactoId, oferta: { propiedad: { deletedAt: null } } },
+        select: { oferta: { select: { propiedadId: true, operacion: { select: { etiqueta: true } } } } },
+      }),
+    ]);
+
+    const vinculos = new Map<string, { tipo: 'TITULAR' | 'CONTRATO' | 'CONSULTA'; detalle: string }[]>();
+    const agregar = (propiedadId: string, vinculo: { tipo: 'TITULAR' | 'CONTRATO' | 'CONSULTA'; detalle: string }) => {
+      const lista = vinculos.get(propiedadId) ?? [];
+      if (!lista.some((v) => v.tipo === vinculo.tipo && v.detalle === vinculo.detalle)) lista.push(vinculo);
+      vinculos.set(propiedadId, lista);
+    };
+    for (const t of titularidades) {
+      agregar(t.propiedadId, {
+        tipo: 'TITULAR',
+        detalle: `${t.vigenteHasta ? 'Fue titular' : 'Titular'} (${Number(t.porcentaje)}%)`,
+      });
+    }
+    for (const p of partes) {
+      const tipo = p.contrato.tipoContrato === 'LOCACION' ? 'locación' : 'venta';
+      agregar(p.contrato.propiedadId, { tipo: 'CONTRATO', detalle: `${p.rolEnContrato.etiqueta} en contrato de ${tipo}` });
+    }
+    for (const c of consultas) {
+      if (c.oferta) agregar(c.oferta.propiedadId, { tipo: 'CONSULTA', detalle: `Consultó (${c.oferta.operacion.etiqueta.toLowerCase()})` });
+    }
+    if (vinculos.size === 0) return [];
+
+    const propiedades = await this.prisma.propiedad.findMany({
+      where: { id: { in: [...vinculos.keys()] } },
+      select: {
+        id: true,
+        direccionCalle: true,
+        direccionAltura: true,
+        direccionUnidad: true,
+        direccionBarrio: true,
+        estado: true,
+        imagenes: { select: { id: true }, orderBy: { orden: 'asc' }, take: 1 },
+        _count: { select: { documentos: true } },
+      },
+      orderBy: { direccionCalle: 'asc' },
+    });
+    return propiedades.map((p) => ({
+      id: p.id,
+      direccionCalle: p.direccionCalle,
+      direccionAltura: p.direccionAltura,
+      direccionUnidad: p.direccionUnidad,
+      direccionBarrio: p.direccionBarrio,
+      estado: p.estado,
+      portadaId: p.imagenes[0]?.id ?? null,
+      cantidadDocumentos: p._count.documentos,
+      vinculos: vinculos.get(p.id) ?? [],
+    }));
+  }
+
   async obtener(id: string) {
     const propiedad = await this.prisma.propiedad.findUnique({ where: { id }, include: INCLUDE_DETALLE });
     if (!propiedad || propiedad.deletedAt) throw new NotFoundException(`Propiedad ${id} no existe.`);

@@ -6,11 +6,13 @@ import { CryptoModule } from '@infrastructure/crypto/crypto.module';
 import { GoogleCalendarModule } from '@infrastructure/google-calendar/google-calendar.module';
 import { AuthService } from './application/auth.service';
 import { CatalogosService } from './application/catalogos.service';
+import { RevisionesService } from './application/revisiones.service';
 import { GoogleCalendarConexionesService } from './application/google-calendar-conexiones.service';
 import { UsuariosGestionService } from './application/usuarios-gestion.service';
 import { UsuariosService } from './application/usuarios.service';
 import { AuthController } from './infrastructure/auth.controller';
 import { CatalogosController } from './infrastructure/catalogos.controller';
+import { RevisionesController } from './infrastructure/revisiones.controller';
 import { GoogleCalendarController } from './infrastructure/google-calendar.controller';
 import { UsuariosController } from './infrastructure/usuarios.controller';
 
@@ -44,8 +46,8 @@ import { UsuariosController } from './infrastructure/usuarios.controller';
       { name: 'largo', ttl: 15 * 60_000, limit: 30 },
     ]),
   ],
-  providers: [CatalogosService, UsuariosService, UsuariosGestionService, AuthService, GoogleCalendarConexionesService],
-  controllers: [CatalogosController, UsuariosController, AuthController, GoogleCalendarController],
-  exports: [CatalogosService, UsuariosService, GoogleCalendarConexionesService],
+  providers: [CatalogosService, RevisionesService, UsuariosService, UsuariosGestionService, AuthService, GoogleCalendarConexionesService],
+  controllers: [CatalogosController, RevisionesController, UsuariosController, AuthController, GoogleCalendarController],
+  exports: [CatalogosService, RevisionesService, UsuariosService, GoogleCalendarConexionesService],
 })
 export class PlataformaModule {}
