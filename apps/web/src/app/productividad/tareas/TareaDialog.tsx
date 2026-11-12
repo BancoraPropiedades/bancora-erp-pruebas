@@ -14,8 +14,9 @@ import {
   DialogTrigger,
   IconButton,
 } from '@/shared/ui';
-import { PencilIcon, PlusIcon } from '@/shared/lib/icons';
+import { BellIcon, PencilIcon, PlusIcon } from '@/shared/lib/icons';
 import { SelectorEtiquetas } from './etiquetas';
+import { aDatetimeLocal } from './tarea-utils';
 import styles from '../productividad.module.css';
 
 const ETIQUETA_PRIORIDAD: Record<PrioridadTarea, string> = {
@@ -29,26 +30,34 @@ const ETIQUETA_PRIORIDAD: Record<PrioridadTarea, string> = {
  * interno asignable a un agente del equipo. Sin `tarea` es el alta ("Nueva
  * Tarea"); con `tarea` edita título, descripción, asignación, prioridad y
  * vencimiento (2026-09-24) — vaciar el vencimiento lo quita. Etiquetas del
- * catálogo compartido desde 2026-10-07.
+ * catálogo compartido desde 2026-10-07. Desde 2026-11-12 cualquier usuario
+ * crea Tareas para sí (asignarlas a otro sigue siendo del administrador), y
+ * hay "Recordarme" con fecha y hora; `modo="recordatorio"` es el alta corta
+ * (qué y cuándo) para anotar un recordatorio rápido.
  */
 export function TareaDialog({
   tarea,
   etiquetas,
   onGuardada,
+  modo = 'tarea',
 }: {
   tarea?: Tarea;
   etiquetas: EtiquetaTarea[];
   onGuardada?: () => void;
+  modo?: 'tarea' | 'recordatorio';
 }) {
   const { usuarios } = useUsuarios();
-  const { usuario } = useSession();
+  const { usuario, roles } = useSession();
+  const esAdmin = roles.includes('administrador');
   const editando = Boolean(tarea);
+  const esRecordatorio = modo === 'recordatorio' && !editando;
   const [abierto, setAbierto] = useState(false);
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [prioridad, setPrioridad] = useState<PrioridadTarea>('MEDIA');
   const [asignadoAId, setAsignadoAId] = useState('');
   const [fechaVencimiento, setFechaVencimiento] = useState('');
+  const [recordatorio, setRecordatorio] = useState('');
   const [etiquetaIds, setEtiquetaIds] = useState<string[]>([]);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,13 +73,18 @@ export function TareaDialog({
       setPrioridad(tarea.prioridad);
       setAsignadoAId(tarea.asignadoAId);
       setFechaVencimiento(tarea.fechaVencimiento?.slice(0, 10) ?? '');
+      setRecordatorio(aDatetimeLocal(tarea.recordatorioAt));
       setEtiquetaIds(tarea.etiquetas.map((e) => e.etiqueta.id));
-    } else if (usuario && asignadoAId === '') {
+    } else if (usuario && (asignadoAId === '' || !esAdmin)) {
       setAsignadoAId(usuario.id);
     }
-  }, [abierto, tarea, usuario, asignadoAId]);
+  }, [abierto, tarea, usuario, asignadoAId, esAdmin]);
 
-  const valido = titulo.trim() !== '' && asignadoAId !== '';
+  // Quien no es administrador solo se asigna Tareas a sí mismo.
+  const opcionesAsignado = esAdmin ? usuarios : usuarios.filter((u) => u.id === usuario?.id);
+  const valido = titulo.trim() !== '' && asignadoAId !== '' && (!esRecordatorio || recordatorio !== '');
+  // El navegador da la hora local (Argentina); la API la guarda con zona.
+  const recordatorioIso = recordatorio ? new Date(recordatorio).toISOString() : null;
 
   async function guardar() {
     if (!valido) return;
@@ -84,6 +98,7 @@ export function TareaDialog({
           prioridad,
           asignadoAId,
           fechaVencimiento: fechaVencimiento || null,
+          recordatorioAt: recordatorioIso,
           etiquetaIds,
         });
       } else {
@@ -93,11 +108,13 @@ export function TareaDialog({
           prioridad,
           asignadoAId,
           fechaVencimiento: fechaVencimiento || undefined,
+          recordatorioAt: recordatorioIso ?? undefined,
           etiquetaIds,
         });
         setTitulo('');
         setDescripcion('');
         setFechaVencimiento('');
+        setRecordatorio('');
         setEtiquetaIds([]);
       }
       setAbierto(false);
@@ -116,6 +133,11 @@ export function TareaDialog({
           <IconButton size="sm" label="Editar tarea">
             <PencilIcon />
           </IconButton>
+        ) : esRecordatorio ? (
+          <Button variant="secondary">
+            <BellIcon />
+            Recordatorio
+          </Button>
         ) : (
           <Button variant="primary">
             <PlusIcon />
@@ -123,31 +145,40 @@ export function TareaDialog({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent title={editando ? 'Editar Tarea' : 'Nueva Tarea'}>
+      <DialogContent title={editando ? 'Editar Tarea' : esRecordatorio ? 'Nuevo recordatorio' : 'Nueva Tarea'}>
         <DialogBody>
           <div className={styles.form}>
             <label>
-              Título
+              {esRecordatorio ? 'Qué tenés que recordar' : 'Título'}
               <input
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
-                placeholder="Ej. Llamar para coordinar visita"
+                placeholder={esRecordatorio ? 'Ej. Llamar a Lucía por la visita' : 'Ej. Llamar para coordinar visita'}
               />
             </label>
+            {esRecordatorio && (
+              <label>
+                Cuándo
+                <input type="datetime-local" value={recordatorio} onChange={(e) => setRecordatorio(e.target.value)} />
+                <span className={styles.ayudaCampo}>Te avisa en el celular a esa hora (con Google Calendar conectado).</span>
+              </label>
+            )}
             <label>
-              Descripción (opcional)
+              {esRecordatorio ? 'Nota (opcional)' : 'Descripción (opcional)'}
               <textarea
                 rows={2}
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
               />
             </label>
+            {!esRecordatorio && (
+            <>
             <div className={styles.formGrid}>
               <label>
                 Asignada a
-                <select value={asignadoAId} onChange={(e) => setAsignadoAId(e.target.value)}>
+                <select value={asignadoAId} onChange={(e) => setAsignadoAId(e.target.value)} disabled={!esAdmin}>
                   <option value="">Elegir…</option>
-                  {usuarios.map((u) => (
+                  {opcionesAsignado.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.nombreCompleto}
                     </option>
@@ -168,18 +199,26 @@ export function TareaDialog({
                 </select>
               </label>
             </div>
-            <label>
-              Vencimiento (opcional)
-              <input
-                type="date"
-                value={fechaVencimiento}
-                onChange={(e) => setFechaVencimiento(e.target.value)}
-              />
-            </label>
+            <div className={styles.formGrid}>
+              <label>
+                Vencimiento (opcional)
+                <input
+                  type="date"
+                  value={fechaVencimiento}
+                  onChange={(e) => setFechaVencimiento(e.target.value)}
+                />
+              </label>
+              <label>
+                Recordarme (opcional)
+                <input type="datetime-local" value={recordatorio} onChange={(e) => setRecordatorio(e.target.value)} />
+              </label>
+            </div>
             <div className={styles.form} style={{ gap: '0.35rem' }}>
               <span>Etiquetas (opcional)</span>
               <SelectorEtiquetas etiquetas={etiquetas} seleccion={etiquetaIds} onChange={setEtiquetaIds} />
             </div>
+            </>
+            )}
             {error && <p className={styles.error}>{error}</p>}
           </div>
         </DialogBody>
@@ -188,7 +227,7 @@ export function TareaDialog({
             Cancelar
           </Button>
           <Button variant="primary" disabled={!valido || enviando} onClick={guardar}>
-            {enviando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear Tarea'}
+            {enviando ? 'Guardando…' : editando ? 'Guardar cambios' : esRecordatorio ? 'Crear recordatorio' : 'Crear Tarea'}
           </Button>
         </DialogFooter>
       </DialogContent>

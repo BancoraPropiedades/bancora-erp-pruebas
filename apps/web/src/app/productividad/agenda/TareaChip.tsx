@@ -2,6 +2,7 @@
 
 import clsx from 'clsx';
 import type { Tarea } from '@/shared/lib/api/types';
+import { formatHora, partesArgentina } from './calendario-utils';
 import styles from './agenda.module.css';
 
 /**
@@ -34,19 +35,28 @@ export function TareaChip({
         onClick(tarea);
       }}
     >
-      <span className={styles.chipTitulo}>{tarea.titulo}</span>
+      <span className={styles.chipTitulo}>
+        {tarea.recordatorioAt && `⏰ ${formatHora(partesArgentina(tarea.recordatorioAt).minutos)} `}
+        {tarea.titulo}
+      </span>
     </button>
   );
 }
 
-/** Agrupa por día de vencimiento (`@db.Date`, llega como medianoche UTC — se toma la fecha tal cual, sin huso). */
+/**
+ * Agrupa por día: el del recordatorio (en hora argentina) si tiene, si no el
+ * de vencimiento (`@db.Date`, llega como medianoche UTC — se toma tal cual).
+ * Con las dos fechas en días distintos aparece en ambos.
+ */
 export function tareasPorDia(tareas: Tarea[]): Map<string, Tarea[]> {
   const porDia = new Map<string, Tarea[]>();
-  for (const tarea of tareas) {
-    if (!tarea.fechaVencimiento) continue;
-    const dia = tarea.fechaVencimiento.slice(0, 10);
+  const agregar = (dia: string, tarea: Tarea) => {
     if (!porDia.has(dia)) porDia.set(dia, []);
-    porDia.get(dia)!.push(tarea);
+    if (!porDia.get(dia)!.includes(tarea)) porDia.get(dia)!.push(tarea);
+  };
+  for (const tarea of tareas) {
+    if (tarea.recordatorioAt) agregar(partesArgentina(tarea.recordatorioAt).dia, tarea);
+    if (tarea.fechaVencimiento) agregar(tarea.fechaVencimiento.slice(0, 10), tarea);
   }
   return porDia;
 }

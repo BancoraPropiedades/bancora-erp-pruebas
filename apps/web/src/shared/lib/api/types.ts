@@ -544,7 +544,11 @@ export interface Tarea {
   asignadoAId: string;
   asignadoA: Usuario;
   fechaVencimiento: string | null;
+  /** "Recordarme" con fecha y hora (2026-11-12). */
+  recordatorioAt: string | null;
   completadaAt: string | null;
+  /** Quién la creó: si es el mismo asignado, es "propia" y la puede editar y cancelar. */
+  createdBy: string | null;
   contactoId: string | null;
   contacto: Contacto | null;
   propiedadId: string | null;

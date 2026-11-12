@@ -1,8 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPatch } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
+import { useUsuarios } from '@/shared/lib/api/useUsuarios';
 import type { EstadoTarea, PrioridadTarea, Tarea } from '@/shared/lib/api/types';
 import { formatDia, hoyISOArgentina } from '@/shared/lib/format';
 import {
@@ -13,7 +15,6 @@ import {
   DataTableActions,
   EmptyState,
   IconButton,
-  Switch,
   dataTable,
 } from '@/shared/ui';
 import { CheckCircleIcon, CheckIcon, PlayIcon } from '@/shared/lib/icons';
@@ -22,6 +23,7 @@ import { EtiquetaChip, useEtiquetasTarea } from './etiquetas';
 import { EtiquetarTareaMenu } from './EtiquetarTareaMenu';
 import { GestionEtiquetasDialog } from './GestionEtiquetasDialog';
 import { TareaDialog } from './TareaDialog';
+import { esTareaPropia, textoRecordatorio } from './tarea-utils';
 import styles from '../productividad.module.css';
 
 const ETIQUETA_PRIORIDAD: Record<PrioridadTarea, string> = {
@@ -51,20 +53,56 @@ function estaAbierta(tarea: Tarea): boolean {
   return tarea.estado === 'PENDIENTE' || tarea.estado === 'EN_PROGRESO';
 }
 
+/** Filtro de estado (2026-11-12): por defecto, las abiertas. */
+type FiltroEstado = 'abiertas' | EstadoTarea | 'todas';
+const FILTROS_ESTADO: { valor: FiltroEstado; etiqueta: string }[] = [
+  { valor: 'abiertas', etiqueta: 'Abiertas' },
+  { valor: 'PENDIENTE', etiqueta: 'Pendientes' },
+  { valor: 'EN_PROGRESO', etiqueta: 'En progreso' },
+  { valor: 'COMPLETADA', etiqueta: 'Completadas' },
+  { valor: 'CANCELADA', etiqueta: 'Canceladas' },
+  { valor: 'todas', etiqueta: 'Todas' },
+];
+function cumpleEstado(tarea: Tarea, filtro: FiltroEstado): boolean {
+  if (filtro === 'todas') return true;
+  if (filtro === 'abiertas') return estaAbierta(tarea);
+  return tarea.estado === filtro;
+}
+
 /**
  * Panel de gestión de Tareas (2026-09-22, pedido directo del cliente): qué
- * debe hacer cada agente. Toggle "Mías/Todo el equipo" filtra en el
- * cliente con `useSession()` — mismo patrón que `MisPendientes.tsx` — en
- * vez de refetchear con un query param distinto. Desde 2026-10-07 cada
- * Tarea lleva etiquetas de color del catálogo compartido y el listado se
- * filtra por ellas (también en el cliente: muestra tareas con al menos una).
+ * debe hacer cada agente. Desde 2026-10-07 cada Tarea lleva etiquetas de
+ * color y el listado se filtra por ellas. Desde 2026-11-12: filtros de
+ * estado y de persona (en la URL, se pueden compartir), cualquier usuario
+ * crea Tareas propias y recordatorios con hora.
  */
 export default function TareasPage() {
+  // useSearchParams pide un Suspense por encima en Next 15.
+  return (
+    <Suspense fallback={null}>
+      <TareasPanel />
+    </Suspense>
+  );
+}
+
+function TareasPanel() {
   const { usuario, roles } = useSession();
-  // Solo el administrador crea, edita y cancela (2026-09-24); el agente avanza sus propias Tareas.
+  const { usuarios } = useUsuarios();
+  const router = useRouter();
+  const pathname = usePathname();
+  const parametros = useSearchParams();
+  // El administrador gestiona el catálogo de etiquetas y edita o cancela cualquier Tarea; cada uno, las propias.
   const esAdmin = roles.includes('administrador');
   const [tareas, setTareas] = useState<Tarea[] | null>(null);
-  const [soloMias, setSoloMias] = useState(true);
+  const filtroEstado = (FILTROS_ESTADO.find((f) => f.valor === parametros.get('estado'))?.valor ?? 'abiertas') as FiltroEstado;
+  // "mias" (por defecto), "todos" o el id de un usuario.
+  const filtroPersona = parametros.get('persona') ?? 'mias';
+  const cambiarFiltro = (clave: 'estado' | 'persona', valor: string, porDefecto: string) => {
+    const p = new URLSearchParams(parametros.toString());
+    if (valor === porDefecto) p.delete(clave);
+    else p.set(clave, valor);
+    router.replace(p.size ? `${pathname}?${p.toString()}` : pathname, { scroll: false });
+  };
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const { etiquetas, recargar: recargarEtiquetas } = useEtiquetasTarea();
   const [filtroEtiquetas, setFiltroEtiquetas] = useState<string[]>([]);
@@ -94,7 +132,10 @@ export default function TareasPage() {
   if (tareas === null) return null;
 
   const hoyISO = hoyISOArgentina();
-  const base = soloMias && usuario ? tareas.filter((t) => t.asignadoAId === usuario.id) : tareas;
+  const idPersona = filtroPersona === 'mias' ? usuario?.id : filtroPersona === 'todos' ? undefined : filtroPersona;
+  const dePersona = idPersona ? tareas.filter((t) => t.asignadoAId === idPersona) : tareas;
+  const cantidadPorEstado = (f: FiltroEstado) => dePersona.filter((t) => cumpleEstado(t, f)).length;
+  const base = dePersona.filter((t) => cumpleEstado(t, filtroEstado));
   // Un filtro con una etiqueta que se archivó mientras tanto no debe dejar la lista vacía.
   const filtroActivo = filtroEtiquetas.filter((id) => etiquetas.some((e) => e.id === id));
   const cantidadPorEtiqueta = new Map<string, number>();
@@ -125,8 +166,8 @@ export default function TareasPage() {
             Qué debe hacer cada agente del equipo — asignación, prioridad y vencimiento.
           </p>
         </div>
-        {esAdmin && (
-          <div className={styles.headerActions}>
+        <div className={styles.headerActions}>
+          {esAdmin && (
             <GestionEtiquetasDialog
               etiquetas={etiquetas}
               onCambio={() => {
@@ -134,16 +175,41 @@ export default function TareasPage() {
                 recargar();
               }}
             />
-            <TareaDialog etiquetas={etiquetas} onGuardada={recargar} />
-          </div>
-        )}
+          )}
+          <TareaDialog etiquetas={etiquetas} onGuardada={recargar} modo="recordatorio" />
+          <TareaDialog etiquetas={etiquetas} onGuardada={recargar} />
+        </div>
       </div>
 
       <div className={styles.toolbar}>
-        <label className={styles.toggleRow}>
-          <Switch checked={soloMias} onCheckedChange={setSoloMias} />
-          Solo mis tareas
+        <label className={styles.filtroPersona}>
+          <span className={styles.toolbarLabel}>De</span>
+          <select value={filtroPersona} onChange={(e) => cambiarFiltro('persona', e.target.value, 'mias')}>
+            <option value="mias">Mis tareas</option>
+            <option value="todos">Todo el equipo</option>
+            {usuarios
+              .filter((u) => u.id !== usuario?.id)
+              .map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.nombreCompleto}
+                </option>
+              ))}
+          </select>
         </label>
+
+        <div className={styles.filtroEstado} role="group" aria-label="Filtrar por estado">
+          {FILTROS_ESTADO.map((f) => (
+            <button
+              key={f.valor}
+              type="button"
+              className={f.valor === filtroEstado ? styles.filtroEstadoActivo : undefined}
+              aria-pressed={f.valor === filtroEstado}
+              onClick={() => cambiarFiltro('estado', f.valor, 'abiertas')}
+            >
+              {f.etiqueta} <span className={styles.filtroCantidad}>{cantidadPorEstado(f.valor)}</span>
+            </button>
+          ))}
+        </div>
 
       {etiquetas.length > 0 && (
         <div className={styles.filtroEtiquetas} role="group" aria-label="Filtrar por etiqueta">
@@ -182,9 +248,11 @@ export default function TareasPage() {
           description={
             filtroActivo.length > 0
               ? 'Ninguna Tarea tiene las etiquetas elegidas.'
-              : soloMias
-                ? 'No tenés tareas propias en curso.'
-                : 'Todavía no se cargó ninguna Tarea.'
+              : filtroEstado !== 'abiertas'
+                ? 'No hay tareas en ese estado.'
+                : filtroPersona === 'mias'
+                  ? 'No tenés tareas abiertas. Creá una o anotá un recordatorio.'
+                  : 'No hay tareas abiertas.'
           }
         />
       ) : (
@@ -214,8 +282,9 @@ export default function TareasPage() {
           <tbody>
             {visibles.map((tarea) => {
               const abierta = estaAbierta(tarea);
-              const esPropia = tarea.asignadoAId === usuario?.id;
-              const puedeAvanzar = abierta && (esAdmin || esPropia);
+              const esAsignada = tarea.asignadoAId === usuario?.id;
+              const puedeAvanzar = abierta && (esAdmin || esAsignada);
+              const puedeEditar = abierta && (esAdmin || esTareaPropia(tarea, usuario?.id));
               const vencida =
                 abierta && !!tarea.fechaVencimiento && tarea.fechaVencimiento.slice(0, 10) < hoyISO;
               return (
@@ -251,7 +320,12 @@ export default function TareasPage() {
                         {vencida && <span className={styles.vencidaNota}>Vencida</span>}
                       </>
                     ) : (
-                      <span className={dataTable.vacio}>Sin fecha</span>
+                      !tarea.recordatorioAt && <span className={dataTable.vacio}>Sin fecha</span>
+                    )}
+                    {tarea.recordatorioAt && (
+                      <span className={dataTable.secundario} title="Recordatorio">
+                        ⏰ {textoRecordatorio(tarea.recordatorioAt)}
+                      </span>
                     )}
                   </td>
                   <td>
@@ -277,7 +351,7 @@ export default function TareasPage() {
                           <CheckCircleIcon />
                         </IconButton>
                       )}
-                      {(esAdmin || esPropia) && (
+                      {(esAdmin || esAsignada) && (
                         <EtiquetarTareaMenu
                           tarea={tarea}
                           etiquetas={etiquetas}
@@ -285,10 +359,10 @@ export default function TareasPage() {
                           onError={setErrorAccion}
                         />
                       )}
-                      {esAdmin && abierta && (
+                      {puedeEditar && (
                         <TareaDialog tarea={tarea} etiquetas={etiquetas} onGuardada={recargar} />
                       )}
-                      {esAdmin && abierta && (
+                      {puedeEditar && (
                         <CancelarTareaButton
                           titulo={tarea.titulo}
                           onConfirmar={() => cambiarEstado(tarea.id, 'CANCELADA')}

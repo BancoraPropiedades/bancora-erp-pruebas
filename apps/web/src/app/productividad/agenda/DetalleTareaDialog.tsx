@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { EstadoTarea, Tarea } from '@/shared/lib/api/types';
 import { formatDia } from '@/shared/lib/format';
+import { textoRecordatorio } from '../tareas/tarea-utils';
 import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter } from '@/shared/ui';
 import styles from './agenda.module.css';
 
@@ -64,6 +65,12 @@ export function DetalleTareaDialog({
             <dd>Tarea</dd>
             <dt>Vence</dt>
             <dd>{formatDia(tarea.fechaVencimiento)}</dd>
+            {tarea.recordatorioAt && (
+              <>
+                <dt>Recordatorio</dt>
+                <dd>{textoRecordatorio(tarea.recordatorioAt)}</dd>
+              </>
+            )}
             <dt>Estado</dt>
             <dd>
               <Badge

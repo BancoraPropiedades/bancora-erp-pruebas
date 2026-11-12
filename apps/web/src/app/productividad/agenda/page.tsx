@@ -15,6 +15,7 @@ import { DetalleTareaDialog } from './DetalleTareaDialog';
 import { NuevoEventoButton } from './NuevoEventoButton';
 import { formatHora, hoyArgentina, partesArgentina, sumarDias, sumarMeses, tituloMes, tituloSemana, valorDatetimeLocal } from './calendario-utils';
 import { tareasPorDia } from './TareaChip';
+import { TareaDialog } from '../tareas/TareaDialog';
 import { ETIQUETA_ESTADO, esVigente, seVeEnCalendario, VARIANTE_ESTADO } from './estados';
 import prodStyles from '../productividad.module.css';
 import styles from './agenda.module.css';
@@ -157,7 +158,10 @@ export default function AgendaPage() {
           <h1>Agenda</h1>
           <p className={prodStyles.subtitle}>Visitas, firmas, llamados, vencimientos y reuniones — general y por agente.</p>
         </div>
-        <NuevoEventoButton onCreado={recargar} />
+        <div className={prodStyles.headerActions}>
+          <TareaDialog etiquetas={[]} onGuardada={recargar} modo="recordatorio" />
+          <NuevoEventoButton onCreado={recargar} />
+        </div>
       </div>
 
       <div className={styles.toolbar}>
