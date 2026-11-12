@@ -13,8 +13,12 @@ interface TareaSync {
   titulo: string;
   descripcion: string | null;
   fechaVencimiento: Date | null;
+  recordatorioAt: Date | null;
   asignadoAId: string;
 }
+
+/** Duración del evento de Google de una Tarea con "Recordarme" (es un recordatorio, no un bloque de trabajo). */
+const DURACION_RECORDATORIO_MIN = 15;
 
 interface EventoAgendaSync {
   id: string;
@@ -36,8 +40,8 @@ const DURACION_DEFECTO_MIN = 60;
  * - Eventos de Agenda: 30 minutos antes.
  * - Tareas (eventos de todo el día): el día anterior a las 18:00. Google mide
  *   el aviso de un evento de todo el día desde las 00:00 de ese día y no
- *   admite avisos "el mismo día a las 9"; para una hora exacta están los
- *   recordatorios con hora (fase 3).
+ *   admite avisos "el mismo día a las 9".
+ * - Tareas con "Recordarme" (fase 3): evento a esa hora, aviso en el momento.
  * Lo terminado (tarea completada, evento realizado o no realizado) no avisa.
  */
 export const AVISO_EVENTO_MINUTOS = 30;
@@ -79,15 +83,11 @@ export class GoogleCalendarSyncService {
 
   async tareaCreada(tarea: TareaSync): Promise<void> {
     await this.protegido(async () => {
-      if (!tarea.fechaVencimiento) return; // sin fecha, no hay qué poner en un calendario
+      const input = construirTareaInput(tarea, true);
+      if (!input) return; // sin fecha ni recordatorio, no hay qué poner en un calendario
       const accessToken = await this.conexiones.obtenerAccessTokenValido(tarea.asignadoAId);
       if (!accessToken) return;
-      const googleEventId = await this.googleApi.crearEvento(accessToken, {
-        titulo: tarea.titulo,
-        descripcion: tarea.descripcion ?? undefined,
-        fechaSolo: soloFecha(tarea.fechaVencimiento),
-        recordatorios: [AVISO_TAREA_MINUTOS],
-      });
+      const googleEventId = await this.googleApi.crearEvento(accessToken, input);
       await this.crearMapeo(tarea.asignadoAId, OrigenGoogleCalendarEvento.TAREA, tarea.id, googleEventId);
     });
   }
@@ -99,23 +99,19 @@ export class GoogleCalendarSyncService {
         return this.tareaCreada(tarea);
       }
 
+      const input = construirTareaInput(tarea, true);
       const mapeo = await this.buscarMapeo(OrigenGoogleCalendarEvento.TAREA, tarea.id);
-      if (!mapeo && tarea.fechaVencimiento) return this.tareaCreada(tarea);
+      if (!mapeo && input) return this.tareaCreada(tarea);
       if (!mapeo) return;
 
-      if (!tarea.fechaVencimiento) {
+      if (!input) {
         await this.eliminarEventoYMapeo(mapeo.usuarioId, mapeo.googleEventId, mapeo.id);
         return;
       }
 
       const accessToken = await this.conexiones.obtenerAccessTokenValido(mapeo.usuarioId);
       if (!accessToken) return;
-      await this.googleApi.actualizarEvento(accessToken, mapeo.googleEventId, {
-        titulo: tarea.titulo,
-        descripcion: tarea.descripcion ?? undefined,
-        fechaSolo: soloFecha(tarea.fechaVencimiento),
-        recordatorios: [AVISO_TAREA_MINUTOS],
-      });
+      await this.googleApi.actualizarEvento(accessToken, mapeo.googleEventId, input);
     });
   }
 
@@ -131,13 +127,10 @@ export class GoogleCalendarSyncService {
 
       const accessToken = await this.conexiones.obtenerAccessTokenValido(mapeo.usuarioId);
       if (!accessToken) return;
+      const input = construirTareaInput(tarea, estado !== 'COMPLETADA');
+      if (!input) return;
       const prefijo = estado === 'COMPLETADA' ? '✓ ' : '';
-      await this.googleApi.actualizarEvento(accessToken, mapeo.googleEventId, {
-        titulo: `${prefijo}${tarea.titulo}`,
-        descripcion: tarea.descripcion ?? undefined,
-        fechaSolo: tarea.fechaVencimiento ? soloFecha(tarea.fechaVencimiento) : undefined,
-        recordatorios: estado === 'COMPLETADA' ? [] : [AVISO_TAREA_MINUTOS],
-      });
+      await this.googleApi.actualizarEvento(accessToken, mapeo.googleEventId, { ...input, titulo: `${prefijo}${tarea.titulo}` });
     });
   }
 
@@ -216,7 +209,7 @@ export class GoogleCalendarSyncService {
         where: {
           asignadoAId: usuarioId,
           estado: { in: [EstadoTarea.PENDIENTE, EstadoTarea.EN_PROGRESO] },
-          fechaVencimiento: { gte: hoy },
+          OR: [{ fechaVencimiento: { gte: hoy } }, { recordatorioAt: { gte: ahora } }],
         },
       }),
       this.prisma.eventoAgenda.findMany({
@@ -266,8 +259,10 @@ export class GoogleCalendarSyncService {
   private async avisosVigentes(origenTipo: OrigenGoogleCalendarEvento, origenId: string, ahora: Date): Promise<number[] | null> {
     if (origenTipo === OrigenGoogleCalendarEvento.TAREA) {
       const tarea = await this.prisma.tarea.findUnique({ where: { id: origenId } });
-      if (!tarea?.fechaVencimiento || soloFecha(tarea.fechaVencimiento) < soloFecha(ahora)) return null;
+      if (!tarea) return null;
       const abierta = tarea.estado === EstadoTarea.PENDIENTE || tarea.estado === EstadoTarea.EN_PROGRESO;
+      if (tarea.recordatorioAt) return tarea.recordatorioAt < ahora ? null : abierta ? [0] : [];
+      if (!tarea.fechaVencimiento || soloFecha(tarea.fechaVencimiento) < soloFecha(ahora)) return null;
       return abierta ? [AVISO_TAREA_MINUTOS] : [];
     }
     const evento = await this.prisma.eventoAgenda.findUnique({ where: { id: origenId } });
@@ -309,6 +304,23 @@ export class GoogleCalendarSyncService {
 
 function soloFecha(fecha: Date): string {
   return fecha.toISOString().slice(0, 10);
+}
+
+/**
+ * Cómo se ve una Tarea en Google: con "Recordarme", un evento corto a esa
+ * hora que avisa en el momento; si no, un evento de todo el día en su
+ * vencimiento que avisa el día anterior. `null` si no tiene ninguna de las dos.
+ */
+function construirTareaInput(tarea: TareaSync, conAviso: boolean): EventoGoogleCalendarInput | null {
+  const base = { titulo: tarea.titulo, descripcion: tarea.descripcion ?? undefined };
+  if (tarea.recordatorioAt) {
+    const fin = new Date(tarea.recordatorioAt.getTime() + DURACION_RECORDATORIO_MIN * 60_000);
+    return { ...base, inicio: tarea.recordatorioAt.toISOString(), fin: fin.toISOString(), recordatorios: conAviso ? [0] : [] };
+  }
+  if (tarea.fechaVencimiento) {
+    return { ...base, fechaSolo: soloFecha(tarea.fechaVencimiento), recordatorios: conAviso ? [AVISO_TAREA_MINUTOS] : [] };
+  }
+  return null;
 }
 
 function construirEventoAgendaInput(evento: EventoAgendaSync): EventoGoogleCalendarInput {

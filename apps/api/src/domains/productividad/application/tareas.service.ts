@@ -4,8 +4,11 @@ import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { TransicionTareaInvalidaError, validarTransicionTarea } from '../domain/tarea-transiciones';
 import {
+  esTareaPropia,
   PermisoTareaDenegadoError,
   validarPermisoCambioEstadoTarea,
+  validarPermisoCrearTarea,
+  validarPermisoEditarTarea,
   validarPermisoEtiquetarTarea,
 } from '../domain/tarea-permisos';
 import { EtiquetasTareaService } from './etiquetas-tarea.service';
@@ -45,7 +48,9 @@ export class TareasService {
     private readonly etiquetas: EtiquetasTareaService,
   ) {}
 
-  async crear(dto: CrearTareaDto, actorId: string) {
+  async crear(dto: CrearTareaDto, actor: { id: string; roles: string[] }) {
+    const actorId = actor.id;
+    permitido(() => validarPermisoCrearTarea(actor, dto.asignadoAId));
     await this.etiquetas.validarActivas(dto.etiquetaIds ?? []);
     const tarea = await this.prisma.tarea.create({
       data: {
@@ -54,6 +59,7 @@ export class TareasService {
         prioridad: dto.prioridad,
         asignadoAId: dto.asignadoAId,
         fechaVencimiento: dto.fechaVencimiento ? new Date(dto.fechaVencimiento) : undefined,
+        recordatorioAt: dto.recordatorioAt ? new Date(dto.recordatorioAt) : undefined,
         contactoId: dto.contactoId,
         propiedadId: dto.propiedadId,
         contratoId: dto.contratoId,
@@ -111,8 +117,10 @@ export class TareasService {
     return tarea;
   }
 
-  async actualizar(id: string, dto: ActualizarTareaDto, actorId: string) {
+  async actualizar(id: string, dto: ActualizarTareaDto, actor: { id: string; roles: string[] }) {
+    const actorId = actor.id;
     const anterior = await this.obtener(id);
+    permitido(() => validarPermisoEditarTarea(actor, anterior, dto.asignadoAId));
     if (dto.etiquetaIds) {
       await this.etiquetas.validarActivas(dto.etiquetaIds);
       await this.reemplazarEtiquetas(id, dto.etiquetaIds, actorId);
@@ -130,6 +138,8 @@ export class TareasService {
             : dto.fechaVencimiento
               ? new Date(dto.fechaVencimiento)
               : undefined,
+        recordatorioAt:
+          dto.recordatorioAt === null ? null : dto.recordatorioAt ? new Date(dto.recordatorioAt) : undefined,
         contactoId: dto.contactoId,
         propiedadId: dto.propiedadId,
         contratoId: dto.contratoId,
@@ -192,6 +202,7 @@ export class TareasService {
       validarPermisoCambioEstadoTarea({
         roles: actor.roles,
         esAsignado: tarea.asignadoAId === actor.id,
+        esPropia: esTareaPropia(tarea, actor.id),
         hacia: dto.estado,
       });
     } catch (error) {
@@ -229,5 +240,15 @@ export class TareasService {
     });
     await this.googleSync.tareaEstadoCambiado(actualizada, dto.estado);
     return actualizada;
+  }
+}
+
+/** Traduce una regla de permisos de dominio a un 403 legible. */
+function permitido(validar: () => void): void {
+  try {
+    validar();
+  } catch (error) {
+    if (error instanceof PermisoTareaDenegadoError) throw new ForbiddenException(error.message);
+    throw error;
   }
 }

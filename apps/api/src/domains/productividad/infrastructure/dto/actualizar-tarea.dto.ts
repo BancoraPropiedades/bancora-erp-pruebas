@@ -25,6 +25,11 @@ export class ActualizarTareaDto {
   /** `null` quita el vencimiento (y el evento de Google Calendar asociado). */
   fechaVencimiento?: string | null;
 
+  /** "Recordarme" (ISO 8601 con zona). `null` lo quita. */
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  recordatorioAt?: string | null;
+
   @IsOptional()
   @IsUUID()
   contactoId?: string;

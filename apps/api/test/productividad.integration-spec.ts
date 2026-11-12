@@ -70,17 +70,40 @@ describe('Productividad — Tareas y Agenda (integración HTTP real)', () => {
       expect((await anonimo(app).get('/api/tareas')).status).toBe(401);
     });
 
-    it('un agente no puede crear ni editar Tareas', async () => {
-      const crear = await agente
+    it('un agente no puede crear Tareas para otro ni editar las que le asignaron', async () => {
+      const paraOtro = await agente
         .post('/api/tareas')
-        .send({ titulo: `${RUN} propia`, asignadoAId: agenteId });
-      expect(crear.status).toBe(403);
+        .send({ titulo: `${RUN} para otro`, asignadoAId: otroAgenteId });
+      expect(paraOtro.status).toBe(403);
 
       const tarea = await nuevaTarea(agenteId);
       const editar = await agente
         .patch(`/api/tareas/${tarea.id}`)
         .send({ titulo: `${RUN} cambiada` });
       expect(editar.status).toBe(403);
+    });
+
+    it('un agente crea Tareas para sí, las edita y las cancela, pero no se las pasa a otro (2026-11-12)', async () => {
+      const crear = await agente
+        .post('/api/tareas')
+        .send({ titulo: `${RUN} propia`, asignadoAId: agenteId, recordatorioAt: '2026-12-01T13:00:00.000Z' });
+      expect(crear.status).toBe(201);
+      expect(crear.body.recordatorioAt).toBe('2026-12-01T13:00:00.000Z');
+      const id = crear.body.id as string;
+
+      const editar = await agente.patch(`/api/tareas/${id}`).send({ titulo: `${RUN} propia editada`, recordatorioAt: null });
+      expect(editar.status).toBe(200);
+      expect(editar.body).toMatchObject({ titulo: `${RUN} propia editada`, recordatorioAt: null });
+
+      expect((await agente.patch(`/api/tareas/${id}`).send({ asignadoAId: otroAgenteId })).status).toBe(403);
+      expect((await agente.patch(`/api/tareas/${id}/estado`).send({ estado: 'CANCELADA' })).status).toBe(200);
+    });
+
+    it('un recordatorio sin zona horaria se rechaza (400)', async () => {
+      const res = await agente
+        .post('/api/tareas')
+        .send({ titulo: `${RUN} sin zona`, asignadoAId: agenteId, recordatorioAt: 'mañana a las 10' });
+      expect(res.status).toBe(400);
     });
 
     it('el agente asignado inicia y completa su Tarea, pero no puede cancelarla', async () => {
