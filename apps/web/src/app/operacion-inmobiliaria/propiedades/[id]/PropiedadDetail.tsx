@@ -15,6 +15,7 @@ import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
 import { DocumentosPropiedad } from './DocumentosPropiedad';
 import { GastosPropiedad } from './GastosPropiedad';
 import { LiquidacionesPropiedad } from './LiquidacionesPropiedad';
+import { NotasPersonales } from '@/features/notas-personales/NotasPersonales';
 import { ArchivarPropiedadButton } from './ArchivarPropiedadButton';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
@@ -323,7 +324,14 @@ export function PropiedadDetail({
 
       {tab === 'documentos' && <DocumentosPropiedad propiedadId={propiedad.id} />}
 
-      {tab === 'historial' && <BitacoraPropiedad key={propiedad.estadoActualizadoEn ?? 'inicial'} propiedadId={propiedad.id} />}
+      {tab === 'historial' && (
+        <>
+          <BitacoraPropiedad key={propiedad.estadoActualizadoEn ?? 'inicial'} propiedadId={propiedad.id} />
+          <h2 className={styles.seccionNotas}>Mis notas sobre esta propiedad</h2>
+          <p className={styles.subtitle}>Solo las ves vos; la bitácora de arriba la ve todo el equipo.</p>
+          <NotasPersonales propiedadId={propiedad.id} />
+        </>
+      )}
 
     </div>
   );

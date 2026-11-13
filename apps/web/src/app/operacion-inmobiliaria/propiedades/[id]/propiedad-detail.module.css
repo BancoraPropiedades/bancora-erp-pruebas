@@ -506,3 +506,9 @@
   color: var(--text-dim);
   font-size: 0.86rem;
 }
+
+/* Notas personales dentro de la pestaña Historial (2026-11-12). */
+.seccionNotas {
+  margin: 2rem 0 0.25rem;
+  font-size: 1rem;
+}

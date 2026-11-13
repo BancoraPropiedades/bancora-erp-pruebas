@@ -6,7 +6,7 @@ import { formatFechaHora } from '@/shared/lib/format';
 import { Dialog, DialogBody, DialogContent, DialogTrigger } from '@/shared/ui';
 import styles from './historial.module.css';
 
-export type EntidadRevisada = 'PROPIEDAD_NOTA' | 'INTERACCION' | 'LEAD';
+export type EntidadRevisada = 'PROPIEDAD_NOTA' | 'INTERACCION' | 'LEAD' | 'NOTA_PERSONAL';
 
 interface Revision {
   id: string;
@@ -18,6 +18,9 @@ interface Revision {
 
 const ETIQUETA_CAMPO: Record<string, string> = {
   texto: 'Texto',
+  titulo: 'Título',
+  contenido: 'Texto',
+  items: 'Lista',
   resumen: 'Resumen',
   descripcion: 'Descripción',
   tipo: 'Tipo',
@@ -35,11 +38,14 @@ export function HistorialVersiones({
   entidadId,
   textoBoton = 'Editado · ver versiones',
   formatear,
+  url,
 }: {
   entidadTipo: EntidadRevisada;
   entidadId: string;
   textoBoton?: string;
   formatear?: (campo: string, valor: string) => string;
+  /** Ruta propia de versiones: las notas personales tienen la suya, que solo responde a su autor. */
+  url?: string;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [revisiones, setRevisiones] = useState<Revision[] | null>(null);
@@ -47,10 +53,10 @@ export function HistorialVersiones({
   useEffect(() => {
     if (!abierto) return;
     setRevisiones(null);
-    apiGet<Revision[]>(`/revisiones?entidadTipo=${entidadTipo}&entidadId=${entidadId}`)
+    apiGet<Revision[]>(url ?? `/revisiones?entidadTipo=${entidadTipo}&entidadId=${entidadId}`)
       .then(setRevisiones)
       .catch(() => setRevisiones([]));
-  }, [abierto, entidadTipo, entidadId]);
+  }, [abierto, entidadTipo, entidadId, url]);
 
   return (
     <Dialog open={abierto} onOpenChange={setAbierto}>

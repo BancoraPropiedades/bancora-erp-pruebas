@@ -1,0 +1,305 @@
+/* Notas personales estilo Keep (2026-11-12, fase 7). Los colores se mezclan
+   con la superficie: funcionan igual en modo claro y oscuro. */
+.color_rojo { --nota: #e5534b; }
+.color_naranja { --nota: #f0883e; }
+.color_amarillo { --nota: #d4a72c; }
+.color_verde { --nota: #57ab5a; }
+.color_celeste { --nota: #39c5cf; }
+.color_azul { --nota: #4184e4; }
+.color_violeta { --nota: #986ee2; }
+.color_gris { --nota: #8b949e; }
+
+.coloreada {
+  background: color-mix(in srgb, var(--nota) 16%, var(--bg-surface)) !important;
+  border-color: color-mix(in srgb, var(--nota) 45%, var(--bg-surface)) !important;
+}
+
+/* ---------- composición rápida ---------- */
+.composer {
+  max-width: 600px;
+  margin: 0 auto 1.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  padding: 0.6rem 0.9rem;
+}
+.composerCerrado {
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--text-faint);
+  padding: 0.35rem 0;
+  cursor: text;
+}
+.campoTitulo,
+.campoTexto {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: var(--text);
+  outline: none;
+  padding: 0.3rem 0;
+}
+.campoTitulo {
+  font-weight: 600;
+  font-size: 1rem;
+}
+.campoTexto {
+  resize: vertical;
+  min-height: 4.5rem;
+  line-height: 1.45;
+}
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.4rem;
+}
+.barra .empuja {
+  margin-left: auto;
+}
+
+/* ---------- lista con casillas ---------- */
+.lista {
+  list-style: none;
+  margin: 0.2rem 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.item input[type='checkbox'] {
+  margin-top: 0.2rem;
+  accent-color: var(--accent-strong, var(--text));
+}
+.item input[type='text'] {
+  flex: 1;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  color: var(--text);
+  outline: none;
+  padding: 0.1rem 0;
+}
+.item input[type='text']:focus {
+  border-bottom-color: var(--border);
+}
+.hecho {
+  text-decoration: line-through;
+  color: var(--text-faint);
+}
+.quitarItem {
+  border: none;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 0.2rem;
+}
+
+/* ---------- paleta ---------- */
+.paleta {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+.punto {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  cursor: pointer;
+  padding: 0;
+}
+.punto.coloreada {
+  border-color: color-mix(in srgb, var(--nota) 70%, var(--bg-surface)) !important;
+}
+.puntoActivo {
+  outline: 2px solid var(--accent-strong, var(--text));
+  outline-offset: 1px;
+}
+
+/* ---------- grilla tipo Keep ---------- */
+.seccionTitulo {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin: 1.25rem 0 0.5rem;
+}
+.grilla {
+  column-width: 240px;
+  column-gap: 0.75rem;
+}
+.tarjeta {
+  break-inside: avoid;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-surface);
+  padding: 0.75rem 0.85rem 0.5rem;
+  cursor: pointer;
+  position: relative;
+  transition: box-shadow 120ms ease;
+}
+.tarjeta:hover {
+  box-shadow: var(--shadow-sm);
+}
+.tarjetaTitulo {
+  margin: 0 1.4rem 0.3rem 0;
+  font-weight: 600;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.tarjetaTexto {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 12;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mas {
+  font-size: 0.78rem;
+  color: var(--text-faint);
+  margin: 0.15rem 0 0;
+}
+.vinculo {
+  display: inline-block;
+  margin-top: 0.45rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  background: color-mix(in srgb, var(--bg-surface) 70%, transparent);
+}
+.acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.1rem;
+  margin-top: 0.35rem;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.tarjeta:hover .acciones,
+.tarjeta:focus-within .acciones {
+  opacity: 1;
+}
+@media (hover: none) {
+  .acciones {
+    opacity: 1;
+  }
+}
+.accion {
+  border: none;
+  background: none;
+  border-radius: var(--radius-sm);
+  padding: 0.2rem 0.4rem;
+  font: inherit;
+  font-size: 0.76rem;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.accion:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.pin {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+  opacity: 0.35;
+  padding: 0.1rem;
+}
+.pin:hover,
+.pinActivo {
+  opacity: 1;
+}
+
+/* ---------- editor y encabezado ---------- */
+.encabezado {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.buscador {
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  color: var(--text);
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.cuerpoEditor {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md, 10px);
+  padding: 0.5rem 0.75rem;
+}
+.meta {
+  font-size: 0.76rem;
+  color: var(--text-faint);
+  margin: 0;
+}
+.aviso {
+  font-size: 0.84rem;
+  color: var(--success);
+  margin: 0;
+}
+.error {
+  font-size: 0.84rem;
+  color: var(--danger);
+  margin: 0;
+}
+.vacio {
+  text-align: center;
+  color: var(--text-faint);
+  padding: 2.5rem 0;
+}
+
+/* ---------- notas en fichas de contacto o propiedad ---------- */
+.vinculadas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
