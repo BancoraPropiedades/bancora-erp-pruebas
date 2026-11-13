@@ -3,6 +3,7 @@ import { apiGetServidor } from '@/shared/lib/api/server';
 import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
 import { Badge, DataTable } from '@/shared/ui';
 import { ContactosFiltros } from './ContactosFiltros';
+import { ImportarContactosButton } from './ImportarContactosButton';
 import { NuevoContactoButton } from './NuevoContactoButton';
 import styles from './contactos.module.css';
 
@@ -53,7 +54,10 @@ export default async function ContactosPage({
           <h1>Contactos</h1>
           <p className={styles.subtitle}>Identidad única de personas y empresas — base de Asignación de Rol, Titularidad y Contrato.</p>
         </div>
-        <NuevoContactoButton />
+        <div className={styles.headerAcciones}>
+          <ImportarContactosButton />
+          <NuevoContactoButton />
+        </div>
       </div>
 
       <ContactosFiltros key={`${q}|${rol}`} roles={roles} q={q} rol={rol} />

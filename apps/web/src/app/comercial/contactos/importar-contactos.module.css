@@ -1,0 +1,53 @@
+/* Importar contactos desde un CSV (2026-11-12). */
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ayuda {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.resumen {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.titulo {
+  margin: 0.5rem 0 0.35rem;
+  font-size: 0.88rem;
+}
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.lista li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.85rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.lista li:last-child {
+  border-bottom: none;
+}
+.detalle {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+  text-align: right;
+}
+.ok {
+  margin: 0;
+  color: var(--success);
+}
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
