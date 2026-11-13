@@ -112,3 +112,10 @@
 .header {
   flex-wrap: wrap;
 }
+
+/* Acciones del encabezado: importar + nuevo (2026-11-12). */
+.headerAcciones {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
