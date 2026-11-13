@@ -1,4 +1,4 @@
-import { Controller, Get, ParseEnumPipe, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, ParseEnumPipe, ParseUUIDPipe, Query } from '@nestjs/common';
 import { TipoEntidadRevisada } from '@prisma/client';
 import { RevisionesService } from '../application/revisiones.service';
 
@@ -16,6 +16,10 @@ export class RevisionesController {
     @Query('entidadTipo', new ParseEnumPipe(TipoEntidadRevisada)) entidadTipo: TipoEntidadRevisada,
     @Query('entidadId', ParseUUIDPipe) entidadId: string,
   ) {
+    // Las notas personales son privadas: su historial se pide en /notas-personales/:id/versiones (solo el autor).
+    if (entidadTipo === TipoEntidadRevisada.NOTA_PERSONAL) {
+      throw new ForbiddenException('El historial de una nota personal lo ve solo su autor.');
+    }
     return this.revisiones.listar(entidadTipo, entidadId);
   }
 }

@@ -4,6 +4,7 @@ import { ApiError } from '@/shared/lib/api/client';
 import { apiGetServidor } from '@/shared/lib/api/server';
 import type { AsignacionRol, Consulta, Contacto, Conversacion, Lead, Oferta, PropiedadVinculada } from '@/shared/lib/api/types';
 import { InteraccionesContacto } from '@/features/interacciones/InteraccionesContacto';
+import { NotasPersonales } from '@/features/notas-personales/NotasPersonales';
 import { estadoPropiedad } from '@/shared/lib/estado-propiedad';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
 import { varianteEstado } from '@/shared/lib/estado-variant';
@@ -147,6 +148,12 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
 
       <div className={styles.section}>
         <InteraccionesContacto contactoId={id} leads={leads} />
+      </div>
+
+      <div className={styles.section}>
+        <h2>Mis notas sobre este contacto</h2>
+        <p className={styles.subtitle}>Solo las ves vos.</p>
+        <NotasPersonales contactoId={id} />
       </div>
 
       <div className={styles.section}>

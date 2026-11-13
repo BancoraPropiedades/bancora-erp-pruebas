@@ -101,6 +101,7 @@ model Usuario {
   googleCalendarEventos  GoogleCalendarEvento[]
   interacciones          Interaccion[]           @relation("InteraccionAutor")
   revisionesTexto        RevisionTexto[]         @relation("RevisionTextoEditor")
+  notasPersonales        NotaPersonal[]
 
   @@map("usuarios")
 }
@@ -220,6 +221,7 @@ model Contacto {
   eventosAgenda          EventoAgenda[]
   liquidaciones          Liquidacion[]
   interacciones          Interaccion[]
+  notasPersonales        NotaPersonal[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -474,6 +476,7 @@ model Propiedad {
   imagenes               PropiedadImagen[]
   notas                  PropiedadNota[]
   interacciones          Interaccion[]
+  notasPersonales        NotaPersonal[]
   caracteristicas        PropiedadCaracteristica[]
   documentos             PropiedadDocumento[]
   titularidades          Titularidad[]
@@ -1578,6 +1581,8 @@ enum TipoEntidadRevisada {
   PROPIEDAD_NOTA
   INTERACCION
   LEAD
+  /// Nota personal (fase 7): su historial lo ve solo su autor.
+  NOTA_PERSONAL
 
   @@map("tipo_entidad_revisada")
 }
@@ -1639,4 +1644,37 @@ model Interaccion {
   @@index([leadId])
   @@index([propiedadId])
   @@map("interacciones")
+}
+
+/// Nota personal estilo Keep (2026-11-12, fase 7 del plan de mejoras): la ve
+/// y la edita solo su autor. Texto libre o lista con casillas (`items`),
+/// color, fijada, archivada; opcionalmente atada a un Contacto o una
+/// Propiedad. Se puede convertir en Tarea. Al cambiar el texto, la versión
+/// anterior queda en `revisiones_texto` (tildar, colorear o fijar no).
+model NotaPersonal {
+  id          String     @id @default(uuid()) @db.Uuid
+  autorId     String     @map("autor_id") @db.Uuid
+  autor       Usuario    @relation(fields: [autorId], references: [id])
+  titulo      String?
+  /// Texto libre (nota común).
+  contenido   String?
+  /// Lista con casillas: `[{ texto, hecho }]`. Nulo en una nota de texto.
+  items       Json?
+  /// Clave de la paleta de la web (`amarillo`, `verde`…); nulo = sin color.
+  color       String?
+  fijadaAt    DateTime?  @map("fijada_at") @db.Timestamptz(6)
+  archivadaAt DateTime?  @map("archivada_at") @db.Timestamptz(6)
+  contactoId  String?    @map("contacto_id") @db.Uuid
+  contacto    Contacto?  @relation(fields: [contactoId], references: [id])
+  propiedadId String?    @map("propiedad_id") @db.Uuid
+  propiedad   Propiedad? @relation(fields: [propiedadId], references: [id])
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// Último cambio de texto (título, contenido o ítems).
+  editadaAt   DateTime?  @map("editada_at") @db.Timestamptz(6)
+
+  @@index([autorId, archivadaAt])
+  @@index([contactoId])
+  @@index([propiedadId])
+  @@map("notas_personales")
 }

@@ -66,6 +66,7 @@ export const DOMAIN_NAV_ITEMS: DomainNavItem[] = [
       { slug: 'tareas', label: 'Tareas', route: '/productividad/tareas' },
       { slug: 'resumen-tareas', label: 'Resumen de tareas', route: '/productividad/tareas/resumen' },
       { slug: 'agenda', label: 'Agenda', route: '/productividad/agenda' },
+      { slug: 'notas', label: 'Mis notas', route: '/productividad/notas' },
       { slug: 'presentaciones', label: 'Presentaciones', route: '/productividad/presentaciones' },
       { slug: 'plantillas-presentacion', label: 'Plantillas de presentación', route: '/productividad/presentaciones/plantillas' },
     ],
