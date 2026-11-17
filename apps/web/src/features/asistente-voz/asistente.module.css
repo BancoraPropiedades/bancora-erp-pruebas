@@ -1,0 +1,176 @@
+/* Asistente por voz de Mis notas (2026-11-17): botón y ventana flotantes. */
+.flotante {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 200;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent-strong, #d4a72c);
+  box-shadow: var(--shadow-lg);
+  font-size: 1.45rem;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.flotante:hover {
+  transform: scale(1.06);
+}
+.ventana {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 200;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: min(78vh, 640px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg, 14px);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+@media (max-width: 600px) {
+  .flotante,
+  .ventana {
+    right: 1rem;
+    bottom: 1rem;
+  }
+}
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--hairline);
+}
+.cerrar {
+  border: none;
+  background: none;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.cuerpo {
+  padding: 0.9rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.ayuda {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.microfono {
+  align-self: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  border: 2px solid var(--accent-strong, #d4a72c);
+  background: var(--bg-surface);
+  font-size: 1.8rem;
+  cursor: pointer;
+}
+.grabando {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  animation: latido 1.2s ease-in-out infinite;
+}
+@keyframes latido {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--danger) 0%, transparent);
+  }
+}
+.estado {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.texto,
+.campo {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.4rem 0.55rem;
+  font: inherit;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+.transcripcion {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  font-style: normal;
+}
+.transcripcion span {
+  font-weight: 600;
+}
+.aviso {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--warning);
+}
+.acciones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.accion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem;
+}
+.descartada {
+  opacity: 0.5;
+}
+.incluir {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.tipo {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.84rem;
+}
+.botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+.ok {
+  margin: 0;
+  color: var(--success);
+  font-size: 0.9rem;
+}
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.82rem;
+}
