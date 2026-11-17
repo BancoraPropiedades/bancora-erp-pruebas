@@ -1,20 +1,65 @@
 'use client';
 
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { DOMAIN_NAV_ITEMS, HOME_NAV_ITEM, REPORTS_NAV_ITEM, type DomainNavItem } from '@/shared/config/domains';
-import { MoonIcon, SearchIcon, SunIcon } from '@/shared/lib/icons';
+import { DOMAIN_NAV_ITEMS, HOME_NAV_ITEM, REPORTS_NAV_ITEM } from '@/shared/config/domains';
+import { apiGet } from '@/shared/lib/api/client';
+import { useSession } from '@/shared/lib/api/session';
+import {
+  BuildingIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  FileTextIcon,
+  MoonIcon,
+  PencilIcon,
+  SearchIcon,
+  SunIcon,
+  UserCheckIcon,
+  UsersIcon,
+} from '@/shared/lib/icons';
 import { useTheme } from 'next-themes';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import styles from './CommandPalette.module.css';
 
+type Icono = ComponentType<SVGProps<SVGSVGElement>>;
+
 interface Command {
   id: string;
   label: string;
+  detalle?: string;
   type: string;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  icon: Icono;
   run: () => void;
 }
+
+type GrupoBusqueda = 'contactos' | 'propiedades' | 'leads' | 'tareas' | 'eventos' | 'interacciones' | 'notas';
+
+interface ResultadoBusqueda {
+  id: string;
+  grupo: GrupoBusqueda;
+  titulo: string;
+  detalle: string;
+  href: string;
+}
+
+const GRUPOS: Record<GrupoBusqueda, { etiqueta: string; icono: Icono }> = {
+  contactos: { etiqueta: 'Contactos', icono: UsersIcon },
+  propiedades: { etiqueta: 'Propiedades', icono: BuildingIcon },
+  leads: { etiqueta: 'Leads', icono: UserCheckIcon },
+  tareas: { etiqueta: 'Tareas', icono: CheckCircleIcon },
+  eventos: { etiqueta: 'Agenda', icono: CalendarIcon },
+  interacciones: { etiqueta: 'Interacciones', icono: FileTextIcon },
+  notas: { etiqueta: 'Mis notas', icono: PencilIcon },
+};
+const ORDEN_GRUPOS = Object.keys(GRUPOS) as GrupoBusqueda[];
+const MIN_CARACTERES = 2;
+
+/** Sin mayúsculas ni acentos, como compara la API. */
+const normalizar = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -22,33 +67,44 @@ export interface CommandPaletteProps {
 }
 
 /**
- * Command Palette de navegación (docs/00_5_PRODUCT_PHILOSOPHY.md §11).
- *
- * En esta entrega solo indexa páginas (los 5 dominios + Reportes) y el
- * cambio de tema — no hay entidades de negocio todavía que buscar. La
- * lista de comandos se ampliará con Contactos, Propiedades, etc. a
- * medida que existan.
+ * Buscador general (Ctrl+K / el campo "Buscar o ir a…" del encabezado).
+ * Desde 2026-11-17 (pedido del usuario) busca en todo el sistema: contactos,
+ * propiedades, Leads, tareas, eventos, interacciones y las notas propias
+ * (`GET /busqueda`), además de las pantallas del menú y el cambio de tema.
+ * Flechas para moverse, Enter para abrir.
  */
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const router = useRouter();
+  const { roles } = useSession();
   const { resolvedTheme, setTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [resultados, setResultados] = useState<ResultadoBusqueda[]>([]);
+  const [buscando, setBuscando] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const navCommands: Command[] = useMemo(
-    () =>
-      [HOME_NAV_ITEM, ...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM].map((item: DomainNavItem) => ({
-        id: `nav-${item.slug}`,
-        label: item.label,
-        type: 'Ir a',
-        icon: item.icon,
-        run: () => router.push(item.route),
-      })),
-    [router],
-  );
+  // Pantallas: las secciones y sus subpantallas (las que el rol puede ver).
+  const pantallas: Command[] = useMemo(() => {
+    const lista: Command[] = [];
+    for (const item of [HOME_NAV_ITEM, ...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM]) {
+      lista.push({ id: `nav-${item.slug}`, label: item.label, type: 'Ir a', icon: item.icon, run: () => router.push(item.route) });
+      for (const hijo of item.children ?? []) {
+        if (hijo.roles && !hijo.roles.some((r) => roles.includes(r))) continue;
+        lista.push({
+          id: `nav-${item.slug}-${hijo.slug}`,
+          label: hijo.label,
+          detalle: item.label,
+          type: 'Ir a',
+          icon: item.icon,
+          run: () => router.push(hijo.route),
+        });
+      }
+    }
+    return lista;
+  }, [router, roles]);
 
-  const themeCommand: Command = useMemo(
+  const tema: Command = useMemo(
     () => ({
       id: 'toggle-theme',
       label: resolvedTheme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro',
@@ -59,17 +115,63 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     [resolvedTheme, setTheme],
   );
 
-  const allCommands = useMemo(() => [...navCommands, themeCommand], [navCommands, themeCommand]);
+  const q = query.trim();
+  const buscaEnSistema = q.length >= MIN_CARACTERES;
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return allCommands;
-    return allCommands.filter((cmd) => cmd.label.toLowerCase().includes(q));
-  }, [allCommands, query]);
+  // Resultados del sistema, con una pequeña espera para no pedir en cada tecla.
+  useEffect(() => {
+    if (!open || !buscaEnSistema) {
+      setResultados([]);
+      setBuscando(false);
+      return;
+    }
+    let vigente = true;
+    setBuscando(true);
+    const timer = setTimeout(() => {
+      apiGet<{ resultados: ResultadoBusqueda[] }>(`/busqueda?q=${encodeURIComponent(q)}`)
+        .then((r) => vigente && setResultados(r.resultados))
+        .catch(() => vigente && setResultados([]))
+        .finally(() => vigente && setBuscando(false));
+    }, 200);
+    return () => {
+      vigente = false;
+      clearTimeout(timer);
+    };
+  }, [q, open, buscaEnSistema]);
+
+  // Secciones a mostrar, en orden: pantallas que coinciden y después cada grupo del sistema.
+  const secciones = useMemo(() => {
+    const filtro = normalizar(q);
+    const comandos = [...pantallas, tema].filter(
+      (c) => !filtro || normalizar(`${c.label} ${c.detalle ?? ''}`).includes(filtro),
+    );
+    const lista: { titulo: string; comandos: Command[] }[] = [];
+    // Sin texto: solo las secciones principales, para no mostrar una lista larguísima.
+    const visibles = filtro ? comandos : comandos.filter((c) => !c.detalle);
+    if (visibles.length) lista.push({ titulo: 'Pantallas', comandos: visibles.slice(0, filtro ? 6 : undefined) });
+    for (const grupo of ORDEN_GRUPOS) {
+      const delGrupo = resultados.filter((r) => r.grupo === grupo);
+      if (!delGrupo.length) continue;
+      lista.push({
+        titulo: GRUPOS[grupo].etiqueta,
+        comandos: delGrupo.map((r) => ({
+          id: `${grupo}-${r.id}`,
+          label: r.titulo,
+          detalle: r.detalle,
+          type: GRUPOS[grupo].etiqueta,
+          icon: GRUPOS[grupo].icono,
+          run: () => router.push(r.href),
+        })),
+      });
+    }
+    return lista;
+  }, [q, pantallas, tema, resultados, router]);
+
+  const planos = useMemo(() => secciones.flatMap((s) => s.comandos), [secciones]);
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [query, open]);
+  }, [query, open, resultados]);
 
   useEffect(() => {
     if (open) {
@@ -78,8 +180,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     }
   }, [open]);
 
+  // La opción activa siempre a la vista al moverse con las flechas.
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-indice="${activeIndex}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
+
   function execute(index: number) {
-    const cmd = filtered[index];
+    const cmd = planos[index];
     if (!cmd) return;
     cmd.run();
     onOpenChange(false);
@@ -88,7 +195,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((i) => Math.min(i + 1, filtered.length - 1));
+      setActiveIndex((i) => Math.min(i + 1, planos.length - 1));
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setActiveIndex((i) => Math.max(i - 1, 0));
@@ -98,12 +205,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     }
   }
 
+  let indice = -1;
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className={styles.overlay}>
           <RadixDialog.Content className={styles.box} aria-describedby={undefined}>
-            <RadixDialog.Title className="visually-hidden">Paleta de comandos</RadixDialog.Title>
+            <RadixDialog.Title className="visually-hidden">Buscador</RadixDialog.Title>
             <div className={styles.inputRow}>
               <SearchIcon />
               <input
@@ -111,33 +219,47 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Buscar páginas o ejecutar una acción..."
+                placeholder="Buscar contactos, propiedades, Leads, tareas… o ir a una pantalla"
                 autoComplete="off"
+                aria-label="Buscar en todo el sistema"
               />
               <kbd>Esc</kbd>
             </div>
-            <div className={styles.list}>
-              {filtered.length ? (
-                filtered.map((cmd, index) => {
-                  const Icon = cmd.icon;
-                  return (
-                    <button
-                      key={cmd.id}
-                      type="button"
-                      className={`${styles.item} ${index === activeIndex ? styles.active : ''}`}
-                      onMouseEnter={() => setActiveIndex(index)}
-                      onClick={() => execute(index)}
-                    >
-                      <span className={styles.itemIcon}>
-                        <Icon />
-                      </span>
-                      <span className={styles.itemText}>{cmd.label}</span>
-                      <span className={styles.itemType}>{cmd.type}</span>
-                    </button>
-                  );
-                })
-              ) : (
-                <div className={styles.empty}>Sin resultados para &quot;{query}&quot;</div>
+            <div className={styles.list} ref={listRef}>
+              {secciones.map((seccion) => (
+                <div key={seccion.titulo} role="group" aria-label={seccion.titulo}>
+                  <div className={styles.grupo}>{seccion.titulo}</div>
+                  {seccion.comandos.map((cmd) => {
+                    indice++;
+                    const i = indice;
+                    const Icon = cmd.icon;
+                    return (
+                      <button
+                        key={cmd.id}
+                        type="button"
+                        data-indice={i}
+                        className={`${styles.item} ${i === activeIndex ? styles.active : ''}`}
+                        onMouseEnter={() => setActiveIndex(i)}
+                        onClick={() => execute(i)}
+                      >
+                        <span className={styles.itemIcon}>
+                          <Icon />
+                        </span>
+                        <span className={styles.itemTexto}>
+                          <span className={styles.itemText}>{cmd.label}</span>
+                          {cmd.detalle && <span className={styles.itemDetalle}>{cmd.detalle}</span>}
+                        </span>
+                        <span className={styles.itemType}>{cmd.type}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+              {buscando && <div className={styles.estado}>Buscando…</div>}
+              {!buscando && planos.length === 0 && (
+                <div className={styles.empty}>
+                  {buscaEnSistema ? <>Sin resultados para &quot;{q}&quot;</> : 'Escribí al menos 2 letras para buscar en todo el sistema.'}
+                </div>
               )}
             </div>
           </RadixDialog.Content>
