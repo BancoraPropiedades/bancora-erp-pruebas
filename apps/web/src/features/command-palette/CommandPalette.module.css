@@ -135,3 +135,31 @@
     transform: translateY(0) scale(1);
   }
 }
+
+/* Buscador general (2026-11-17): grupos de resultados y detalle bajo cada uno. */
+.itemTexto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.itemDetalle {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grupo {
+  padding: 0.55rem 0.7rem 0.25rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.estado {
+  padding: 0.6rem 0.7rem;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}

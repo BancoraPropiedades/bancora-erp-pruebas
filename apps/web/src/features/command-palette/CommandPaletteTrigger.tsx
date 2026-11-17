@@ -9,7 +9,7 @@ export function CommandPaletteTrigger() {
   return (
     <button type="button" className={styles.trigger} onClick={() => setOpen(true)}>
       <SearchIcon />
-      <span className={styles.text}>Buscar o ir a…</span>
+      <span className={styles.text}>Buscar en todo el sistema…</span>
       <kbd className={styles.kbd}>Ctrl K</kbd>
     </button>
   );
