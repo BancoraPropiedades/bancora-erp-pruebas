@@ -10,6 +10,8 @@ import {
 } from '../domain/notificaciones';
 
 const DIAS_ASIGNACIONES = 7;
+/** Un aviso de diferencias con la web deja de mostrarse a los 3 días (la próxima noche lo reemplaza). */
+const DIAS_AVISO_WEB = 3;
 const ABIERTAS = [EstadoTarea.PENDIENTE, EstadoTarea.EN_PROGRESO];
 
 type Borrador = Omit<Notificacion, 'nueva'>;
@@ -37,7 +39,7 @@ export class NotificacionesService {
 
     const [usuario, tareasConFecha, recordatorios, eventos, tareasAsignadas, reasignacionesTarea, leadsNuevos, reasignacionesLead] =
       await Promise.all([
-        this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { notificacionesVistasAt: true } }),
+        this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { notificacionesVistasAt: true, rolAcceso: true } }),
         this.prisma.tarea.findMany({
           where: { asignadoAId: usuarioId, estado: { in: ABIERTAS }, archivadaAt: null, fechaVencimiento: { lte: hoyFecha } },
           select: { id: true, titulo: true, fechaVencimiento: true },
@@ -161,6 +163,19 @@ export class NotificacionesService {
     for (const r of reasignacionesLead) {
       const contacto = contactoDeLead.get(r.entidadId);
       if (contacto) agregar('LEAD_ASIGNADO', r.entidadId, { titulo: `Lead: ${contacto}`, detalle: `${quien(r.usuarioId)} te pasó este Lead`, fecha: r.ocurridoEn, href: `/comercial/leads/${r.entidadId}` });
+    }
+
+    // Administradores: la última revisión de la web, si fue la nocturna y quedaron diferencias sin resolver.
+    if (usuario?.rolAcceso === 'administrador') {
+      const revision = await this.prisma.revisionWeb.findFirst({ orderBy: { revisadaEn: 'desc' } });
+      if (revision?.automatica && revision.diferencias > 0 && revision.revisadaEn > new Date(ahora.getTime() - DIAS_AVISO_WEB * 24 * 3600_000)) {
+        agregar('WEB_DIFERENCIAS', revision.id, {
+          titulo: `La web tiene ${revision.diferencias} ${revision.diferencias === 1 ? 'diferencia' : 'diferencias'} con Bancora`,
+          detalle: 'Revisión automática de la noche: precios, propiedades nuevas o que ya no se publican',
+          fecha: revision.revisadaEn,
+          href: '/operacion-inmobiliaria/propiedades?revisarWeb=1',
+        });
+      }
     }
 
     const lista = ordenarNotificaciones(marcarNuevas(items, usuario?.notificacionesVistasAt ?? null));

@@ -4,7 +4,15 @@
  * asignaciones; no hay una tabla de notificaciones. Lo único que se guarda
  * es hasta cuándo vio cada usuario (`usuarios.notificaciones_vistas_at`).
  */
-export type TipoNotificacion = 'TAREA_VENCIDA' | 'TAREA_HOY' | 'RECORDATORIO' | 'EVENTO_HOY' | 'TAREA_ASIGNADA' | 'LEAD_ASIGNADO';
+export type TipoNotificacion =
+  | 'TAREA_VENCIDA'
+  | 'TAREA_HOY'
+  | 'RECORDATORIO'
+  | 'EVENTO_HOY'
+  | 'TAREA_ASIGNADA'
+  | 'LEAD_ASIGNADO'
+  /** Solo administradores (2026-11-17): la revisión nocturna encontró diferencias con la web. */
+  | 'WEB_DIFERENCIAS';
 
 export interface Notificacion {
   /** Estable entre pedidos (tipo + entidad): sirve de clave en la web. */
@@ -26,6 +34,7 @@ const PRIORIDAD: Record<TipoNotificacion, number> = {
   TAREA_HOY: 3,
   TAREA_ASIGNADA: 4,
   LEAD_ASIGNADO: 5,
+  WEB_DIFERENCIAS: 6,
 };
 
 export function ordenarNotificaciones(lista: Notificacion[]): Notificacion[] {
