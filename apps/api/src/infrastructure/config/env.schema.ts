@@ -56,6 +56,8 @@ export const envSchema = z.object({
    */
   GEMINI_API_KEY: z.string(),
   GEMINI_MODEL: z.string().default('gemini-flash-latest'),
+  /** Modelo que se usa si el principal está saturado (503) después de los reintentos. Vacío = sin respaldo. */
+  GEMINI_MODEL_RESPALDO: z.string().default('gemini-flash-lite-latest'),
 
   /**
    * API key de Anthropic (https://console.anthropic.com) para el motor de

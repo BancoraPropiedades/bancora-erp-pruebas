@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import { Button } from '@/shared/ui';
+import { AsistenteVoz } from '@/features/asistente-voz/AsistenteVoz';
 import { NotaEditor } from './NotaEditor';
 import { claseColor, EditorLista, Paleta } from './piezas';
 import type { ColorNota, ItemNota, NotaPersonal } from './tipos';
@@ -84,6 +85,8 @@ export function NotasPersonales({ contactoId, propiedadId }: { contactoId?: stri
       {otras.length > 0 && <Grilla notas={otras} onAbrir={setAbierta} onCambiar={cambiar} />}
 
       <NotaEditor nota={abierta} onCerrar={() => setAbierta(null)} onCambio={recargar} />
+      {/* Asistente por voz (2026-11-17): solo en la página Mis notas, no en las fichas. */}
+      {!enFicha && <AsistenteVoz onGuardado={recargar} />}
     </div>
   );
 }

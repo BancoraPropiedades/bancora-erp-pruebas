@@ -5,12 +5,14 @@ import { GoogleCalendarModule } from '@infrastructure/google-calendar/google-cal
 import { PptxModule } from '@infrastructure/pptx/pptx.module';
 import { StorageModule } from '@infrastructure/storage/storage.module';
 import { PlataformaModule } from '@domains/plataforma/plataforma.module';
+import { GeminiModule } from '@infrastructure/gemini/gemini.module';
 import { EtiquetasTareaService } from './application/etiquetas-tarea.service';
 import { EventosAgendaService } from './application/eventos-agenda.service';
 import { GoogleCalendarImportService } from './application/google-calendar-import.service';
 import { GoogleCalendarSyncService } from './application/google-calendar-sync.service';
 import { PlantillasPresentacionService } from './application/plantillas-presentacion.service';
 import { PresentacionesService } from './application/presentaciones.service';
+import { AsistenteVozService } from './application/asistente-voz.service';
 import { NotasPersonalesService } from './application/notas-personales.service';
 import { NotificacionesService } from './application/notificaciones.service';
 import { TareasService } from './application/tareas.service';
@@ -18,6 +20,7 @@ import { EtiquetasTareaController } from './infrastructure/etiquetas-tarea.contr
 import { EventosAgendaController } from './infrastructure/eventos-agenda.controller';
 import { PlantillasPresentacionController } from './infrastructure/plantillas-presentacion.controller';
 import { PresentacionesController } from './infrastructure/presentaciones.controller';
+import { AsistenteVozController } from './infrastructure/asistente-voz.controller';
 import { NotasPersonalesController } from './infrastructure/notas-personales.controller';
 import { NotificacionesController } from './infrastructure/notificaciones.controller';
 import { TareasController } from './infrastructure/tareas.controller';
@@ -35,9 +38,9 @@ import { TareasController } from './infrastructure/tareas.controller';
  * sincronizar Tareas/Eventos de Agenda, mismo criterio que `comercial.module.ts`.
  */
 @Module({
-  imports: [PlataformaModule, AuditModule, AnthropicModule, GoogleCalendarModule, PptxModule, StorageModule],
-  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EtiquetasTareaService, EventosAgendaService, GoogleCalendarSyncService, GoogleCalendarImportService, NotasPersonalesService, NotificacionesService],
-  controllers: [NotasPersonalesController, NotificacionesController, PlantillasPresentacionController, PresentacionesController, TareasController, EtiquetasTareaController, EventosAgendaController],
+  imports: [PlataformaModule, AuditModule, AnthropicModule, GeminiModule, GoogleCalendarModule, PptxModule, StorageModule],
+  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EtiquetasTareaService, EventosAgendaService, GoogleCalendarSyncService, GoogleCalendarImportService, NotasPersonalesService, NotificacionesService, AsistenteVozService],
+  controllers: [AsistenteVozController, NotasPersonalesController, NotificacionesController, PlantillasPresentacionController, PresentacionesController, TareasController, EtiquetasTareaController, EventosAgendaController],
   exports: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService],
 })
 export class ProductividadModule {}
