@@ -73,12 +73,12 @@ function MiCuentaContenido() {
         </div>
       </div>
 
-      {resultado === 'conectado' && <p className={styles.avisoOk}>Tu Google Calendar quedó conectado.</p>}
+      {resultado === 'conectado' && <p className={styles.avisoOk}>Tu cuenta de Google quedó conectada (Calendar y Tasks).</p>}
       {resultado === 'error' && (
         <p className={styles.avisoError}>No se pudo completar la conexión con Google — probá de nuevo.</p>
       )}
 
-      <Card title="Google Calendar">
+      <Card title="Google Calendar y Google Tasks">
         <p className={styles.descripcion}>
           Conectá tu cuenta de Google para que tus Tareas con vencimiento y tus Eventos de Agenda (visitas, firmas,
           llamados, reuniones) aparezcan también en tu calendario de Google. Funciona en los dos sentidos: lo que
@@ -89,23 +89,42 @@ function MiCuentaContenido() {
           sus notificaciones. Los eventos te avisan 30 minutos antes y las tareas, el día anterior a las 18:00. Al
           conectar, lo que ya tenías pendiente se copia a tu calendario en unos minutos.
         </p>
+        <p className={styles.descripcion}>
+          <strong>Google Tasks:</strong> tus tareas abiertas aparecen en la lista «Bancora» de Google Tasks (en el
+          celular, en Gmail y en Calendar). Lo que tildes, cambies o agregues en esa lista vuelve a Bancora en unos
+          minutos. Google Tasks no guarda la hora: los recordatorios figuran en su día, con la hora en la nota.
+        </p>
 
         {estado.conectado ? (
           <div className={styles.estadoRow}>
             <div>
               <Badge variant="success">Conectado</Badge>
               <span className={styles.email}>{estado.googleEmail}</span>
+              {estado.googleTasks ? (
+                <Badge variant="success">Google Tasks activo</Badge>
+              ) : (
+                <Badge variant="warning">Google Tasks sin permiso</Badge>
+              )}
             </div>
-            <Button variant="ghost" onClick={desconectar} disabled={desconectando}>
-              {desconectando ? 'Desconectando…' : 'Desconectar'}
-            </Button>
+            <div className={styles.estadoAcciones}>
+              {!estado.googleTasks && (
+                <Button variant="primary" asChild>
+                  <a href={`${API_URL}/integraciones/google-calendar/conectar`} onClick={conectar}>
+                    Reconectar para sumar Google Tasks
+                  </a>
+                </Button>
+              )}
+              <Button variant="ghost" onClick={desconectar} disabled={desconectando}>
+                {desconectando ? 'Desconectando…' : 'Desconectar'}
+              </Button>
+            </div>
           </div>
         ) : (
           <div className={styles.estadoRow}>
             <Badge variant="neutral">Sin conectar</Badge>
             <Button variant="primary" asChild>
               <a href={`${API_URL}/integraciones/google-calendar/conectar`} onClick={conectar}>
-                Conectar con Google Calendar
+                Conectar con Google
               </a>
             </Button>
           </div>

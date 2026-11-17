@@ -25,11 +25,16 @@ function pospuesto(): boolean {
  */
 export function AvisoGoogleCalendar() {
   const [visible, setVisible] = useState(false);
+  // Ya conectado pero sin el permiso de Google Tasks (2026-11-17): solo falta reconectar.
+  const [soloTasks, setSoloTasks] = useState(false);
 
   useEffect(() => {
     if (pospuesto()) return;
     apiGet<EstadoGoogleCalendar>('/integraciones/google-calendar/estado')
-      .then((estado) => setVisible(!estado.conectado))
+      .then((estado) => {
+        setSoloTasks(estado.conectado && !estado.googleTasks);
+        setVisible(!estado.conectado || !estado.googleTasks);
+      })
       .catch(() => setVisible(false));
   }, []);
 
@@ -46,19 +51,29 @@ export function AvisoGoogleCalendar() {
 
   return (
     <div className={styles.avisoGoogle} role="status">
-      <div>
-        <strong>Recibí los avisos en tu celular</strong>
-        <p>
-          Conectá tu Google Calendar: tus tareas y eventos te van a avisar en el teléfono a través de la app Google
-          Calendar, sin llenarte el correo.
-        </p>
-      </div>
+      {soloTasks ? (
+        <div>
+          <strong>Tus tareas, también en Google Tasks</strong>
+          <p>
+            Reconectá tu cuenta de Google para que tus tareas aparezcan en la lista «Bancora» de Google Tasks: las
+            tildás desde el celular y se actualizan acá.
+          </p>
+        </div>
+      ) : (
+        <div>
+          <strong>Recibí los avisos en tu celular</strong>
+          <p>
+            Conectá tu Google Calendar: tus tareas y eventos te van a avisar en el teléfono a través de la app Google
+            Calendar, sin llenarte el correo.
+          </p>
+        </div>
+      )}
       <div className={styles.avisoGoogleAcciones}>
         <Button variant="ghost" size="sm" onClick={posponer}>
           Ahora no
         </Button>
         <Button variant="primary" size="sm" asChild>
-          <Link href="/plataforma/mi-cuenta">Conectar</Link>
+          <Link href="/plataforma/mi-cuenta">{soloTasks ? 'Reconectar' : 'Conectar'}</Link>
         </Button>
       </div>
     </div>

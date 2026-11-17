@@ -5,7 +5,9 @@ import type { EnvConfig } from '../config/env.schema';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
-const SCOPE = 'openid email https://www.googleapis.com/auth/calendar.events';
+/** Google Tasks (2026-11-17): permiso sumado a la misma conexión. Las conexiones anteriores no lo tienen hasta reconectar. */
+export const SCOPE_TASKS = 'https://www.googleapis.com/auth/tasks';
+const SCOPE = `openid email https://www.googleapis.com/auth/calendar.events ${SCOPE_TASKS}`;
 
 export interface TokensGoogle {
   accessToken: string;

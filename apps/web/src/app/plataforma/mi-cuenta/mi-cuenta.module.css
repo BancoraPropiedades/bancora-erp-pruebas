@@ -44,6 +44,14 @@
   color: var(--text-dim);
   font-size: 0.86rem;
 }
+.email + span {
+  margin-left: 0.6rem;
+}
+.estadoAcciones {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
 .seccion {
   margin-top: 1.25rem;
 }

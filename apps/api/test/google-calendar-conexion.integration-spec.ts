@@ -73,7 +73,8 @@ describe('Google Calendar — conexión (integración HTTP real)', () => {
     expect(res.headers.location).toContain('/plataforma/mi-cuenta?google=conectado');
 
     const estado = await agente.get('/api/integraciones/google-calendar/estado');
-    expect(estado.body).toEqual({ conectado: true, googleEmail: 'agente@bancorapropiedades.com.ar' });
+    // El token simulado no trae el permiso de Google Tasks (2026-11-17): hace falta reconectar para sumarlo.
+    expect(estado.body).toEqual({ conectado: true, googleEmail: 'agente@bancorapropiedades.com.ar', googleTasks: false });
   });
 
   it('sin la cookie del navegador que inició el flujo, el callback no vincula nada', async () => {
