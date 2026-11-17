@@ -14,7 +14,8 @@ import {
   DropdownMenuTrigger,
   IconButton,
 } from '@/shared/ui';
-import { BellIcon, ChevronDownIcon, LogOutIcon, MenuIcon, SettingsIcon } from '@/shared/lib/icons';
+import { ChevronDownIcon, LogOutIcon, MenuIcon, SettingsIcon } from '@/shared/lib/icons';
+import { Campana } from './Campana';
 import styles from './Header.module.css';
 
 export interface HeaderProps {
@@ -28,8 +29,8 @@ export interface HeaderProps {
  *
  * El bloque de perfil muestra al usuario autenticado real
  * (`useSession()`, feat/auth-mvp) — nunca "el usuario elegido" (ese
- * concepto, `ActorBar`, ya no existe). Notificaciones sigue en
- * placeholder: no hay datos de negocio de esa naturaleza todavía.
+ * concepto, `ActorBar`, ya no existe). Notificaciones: ver `Campana`
+ * (2026-11-17).
  */
 export function Header({ onMobileMenuClick }: HeaderProps) {
   const router = useRouter();
@@ -57,26 +58,7 @@ export function Header({ onMobileMenuClick }: HeaderProps) {
       <div className={styles.actions}>
         <ThemeToggle />
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton label="Notificaciones">
-              <BellIcon />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent wide>
-            <DropdownMenuLabel>Notificaciones</DropdownMenuLabel>
-            <div
-              style={{
-                padding: '1.6rem 1rem',
-                textAlign: 'center',
-                color: 'var(--text-faint)',
-                fontSize: '0.85rem',
-              }}
-            >
-              Sin notificaciones todavía.
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Campana />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
