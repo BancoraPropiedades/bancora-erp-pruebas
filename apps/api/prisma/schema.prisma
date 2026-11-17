@@ -101,6 +101,7 @@ model Usuario {
   eventosAgenda          EventoAgenda[]          @relation("EventoAgendaAgenteAsignado")
   googleCalendarConexion GoogleCalendarConexion?
   googleCalendarEventos  GoogleCalendarEvento[]
+  googleTaskVinculos     GoogleTaskVinculo[]
   interacciones          Interaccion[]           @relation("InteraccionAutor")
   revisionesTexto        RevisionTexto[]         @relation("RevisionTextoEditor")
   notasPersonales        NotaPersonal[]
@@ -1303,18 +1304,22 @@ model TareaEtiqueta {
 /// access token nunca se persiste, se pide uno nuevo en cada sincronización
 /// para no tener que trackear su expiración por separado.
 model GoogleCalendarConexion {
-  id                   String    @id @default(uuid()) @db.Uuid
-  usuarioId            String    @unique @map("usuario_id") @db.Uuid
-  usuario              Usuario   @relation(fields: [usuarioId], references: [id])
-  googleEmail          String    @map("google_email")
-  refreshTokenCifrado  String    @map("refresh_token_cifrado")
-  scope                String
+  id                        String    @id @default(uuid()) @db.Uuid
+  usuarioId                 String    @unique @map("usuario_id") @db.Uuid
+  usuario                   Usuario   @relation(fields: [usuarioId], references: [id])
+  googleEmail               String    @map("google_email")
+  refreshTokenCifrado       String    @map("refresh_token_cifrado")
+  scope                     String
   /// Última lectura de cambios Google → Bancora (`updatedMin` de la próxima). `null` = todavía no se importó nada.
-  ultimaSincronizacion DateTime? @map("ultima_sincronizacion") @db.Timestamptz(6)
+  ultimaSincronizacion      DateTime? @map("ultima_sincronizacion") @db.Timestamptz(6)
   /// Cuándo se mandaron a Google las Tareas y Eventos pendientes que el usuario ya tenía al conectar (2026-11-12). `null` = todavía no.
-  exportacionInicialAt DateTime? @map("exportacion_inicial_at") @db.Timestamptz(6)
-  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  exportacionInicialAt      DateTime? @map("exportacion_inicial_at") @db.Timestamptz(6)
+  /// Google Tasks (2026-11-17, punto 3.6 del plan): id de la lista "Bancora" en el Google Tasks del usuario. `null` = todavía no se creó (o el permiso no está).
+  tasksListaId              String?   @map("tasks_lista_id")
+  /// Última lectura de cambios Google Tasks → Bancora (`updatedMin` de la próxima).
+  tasksUltimaSincronizacion DateTime? @map("tasks_ultima_sincronizacion") @db.Timestamptz(6)
+  createdAt                 DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                 DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("google_calendar_conexiones")
 }
@@ -1351,6 +1356,27 @@ model GoogleCalendarEvento {
   @@index([usuarioId])
   @@index([usuarioId, googleEventId])
   @@map("google_calendar_eventos")
+}
+
+/// Vínculo Tarea ↔ tarea de la lista "Bancora" en Google Tasks (2026-11-17,
+/// punto 3.6 del plan). Una Tarea se vincula solo con el Google Tasks de su
+/// responsable; si cambia de responsable, se borra de uno y se crea en el otro.
+model GoogleTaskVinculo {
+  id                String   @id @default(uuid()) @db.Uuid
+  usuarioId         String   @map("usuario_id") @db.Uuid
+  usuario           Usuario  @relation(fields: [usuarioId], references: [id])
+  tareaId           String   @unique @map("tarea_id") @db.Uuid
+  googleTaskId      String   @map("google_task_id")
+  /// `updated` que devolvió Google la última vez que se escribió o leyó: si no cambió, no hay nada nuevo del lado de Google.
+  googleActualizado String   @map("google_actualizado")
+  /// Cuándo se sincronizó por última vez: una Tarea con `updatedAt` posterior tiene cambios para mandar a Google.
+  sincronizadoAt    DateTime @map("sincronizado_at") @db.Timestamptz(6)
+  /// El usuario la borró de su Google Tasks: la Tarea sigue en Bancora pero no se vuelve a mandar.
+  borradaEnGoogle   Boolean  @default(false) @map("borrada_en_google")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([usuarioId, googleTaskId])
+  @@map("google_task_vinculos")
 }
 
 // =========================================================================

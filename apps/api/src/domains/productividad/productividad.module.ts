@@ -10,6 +10,7 @@ import { EtiquetasTareaService } from './application/etiquetas-tarea.service';
 import { EventosAgendaService } from './application/eventos-agenda.service';
 import { GoogleCalendarImportService } from './application/google-calendar-import.service';
 import { GoogleCalendarSyncService } from './application/google-calendar-sync.service';
+import { GoogleTasksSyncService } from './application/google-tasks-sync.service';
 import { PlantillasPresentacionService } from './application/plantillas-presentacion.service';
 import { PresentacionesService } from './application/presentaciones.service';
 import { AsistenteVozService } from './application/asistente-voz.service';
@@ -39,7 +40,7 @@ import { TareasController } from './infrastructure/tareas.controller';
  */
 @Module({
   imports: [PlataformaModule, AuditModule, AnthropicModule, GeminiModule, GoogleCalendarModule, PptxModule, StorageModule],
-  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EtiquetasTareaService, EventosAgendaService, GoogleCalendarSyncService, GoogleCalendarImportService, NotasPersonalesService, NotificacionesService, AsistenteVozService],
+  providers: [PlantillasPresentacionService, PresentacionesService, TareasService, EtiquetasTareaService, EventosAgendaService, GoogleCalendarSyncService, GoogleCalendarImportService, GoogleTasksSyncService, NotasPersonalesService, NotificacionesService, AsistenteVozService],
   controllers: [AsistenteVozController, NotasPersonalesController, NotificacionesController, PlantillasPresentacionController, PresentacionesController, TareasController, EtiquetasTareaController, EventosAgendaController],
   exports: [PlantillasPresentacionService, PresentacionesService, TareasService, EventosAgendaService],
 })

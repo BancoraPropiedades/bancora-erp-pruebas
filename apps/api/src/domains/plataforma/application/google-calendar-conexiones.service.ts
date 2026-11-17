@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { SecretCipherService } from '@infrastructure/crypto/secret-cipher.service';
-import { GoogleCalendarApiService } from '@infrastructure/google-calendar/google-calendar-api.service';
+import { GoogleCalendarApiService, SCOPE_TASKS } from '@infrastructure/google-calendar/google-calendar-api.service';
 import type { EnvConfig } from '@infrastructure/config/env.schema';
 import { firmarState, nonceCoincide, verificarState } from '../domain/google-calendar-state';
 
@@ -89,6 +89,8 @@ export class GoogleCalendarConexionesService {
 
   async desconectar(usuarioId: string): Promise<void> {
     await this.prisma.googleCalendarConexion.deleteMany({ where: { usuarioId } });
+    // Google Tasks: sin conexión los vínculos no sirven; al reconectar se arma la lista de nuevo.
+    await this.prisma.googleTaskVinculo.deleteMany({ where: { usuarioId } });
     // Los eventos ya creados en el Google Calendar del usuario quedan
     // como están — desconectar no los borra, solo corta la sincronización
     // futura (mismo criterio que "un usuario sin conexión no sincroniza").
@@ -102,9 +104,10 @@ export class GoogleCalendarConexionesService {
     });
   }
 
-  async obtenerEstado(usuarioId: string): Promise<{ conectado: boolean; googleEmail: string | null }> {
+  async obtenerEstado(usuarioId: string): Promise<{ conectado: boolean; googleEmail: string | null; googleTasks: boolean }> {
     const conexion = await this.prisma.googleCalendarConexion.findUnique({ where: { usuarioId } });
-    return { conectado: Boolean(conexion), googleEmail: conexion?.googleEmail ?? null };
+    // Las conexiones anteriores al 2026-11-17 no tienen el permiso de Google Tasks hasta reconectar.
+    return { conectado: Boolean(conexion), googleEmail: conexion?.googleEmail ?? null, googleTasks: Boolean(conexion?.scope.includes(SCOPE_TASKS)) };
   }
 
   /**

@@ -12,6 +12,7 @@ import { GoogleCalendarConexionesService } from '@domains/plataforma/application
 import { CATALOGO_TIPOS, TIPO_EVENTO_AGENDA } from '@domains/plataforma/domain/catalogo-tipos.const';
 import { esEstadoVigente } from '../domain/evento-agenda-transiciones';
 import { GoogleCalendarSyncService } from './google-calendar-sync.service';
+import { GoogleTasksSyncService } from './google-tasks-sync.service';
 
 const INTERVALO_MS = 2 * 60_000;
 const DIAS_ATRAS = 30;
@@ -67,6 +68,7 @@ export class GoogleCalendarImportService implements OnModuleInit, OnModuleDestro
     private readonly conexiones: GoogleCalendarConexionesService,
     private readonly googleApi: GoogleCalendarApiService,
     private readonly googleSync: GoogleCalendarSyncService,
+    private readonly googleTasks: GoogleTasksSyncService,
   ) {}
 
   onModuleInit(): void {
@@ -96,6 +98,8 @@ export class GoogleCalendarImportService implements OnModuleInit, OnModuleDestro
       } catch (error) {
         this.logger.warn(`No se pudo completar la exportación o los avisos de Google Calendar del usuario ${usuarioId}.`, error);
       }
+      // Google Tasks (2026-11-17): misma vuelta, mismo usuario. No falla nunca (se loguea adentro).
+      await this.googleTasks.sincronizarUsuario(usuarioId);
     }
   }
 

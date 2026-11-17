@@ -616,6 +616,8 @@ export type EstadoEventoAgendaCambiable = Exclude<EstadoEventoAgenda, 'REPROGRAM
 export interface EstadoGoogleCalendar {
   conectado: boolean;
   googleEmail: string | null;
+  /** La conexión incluye el permiso de Google Tasks (las anteriores al 2026-11-17 necesitan reconectar). */
+  googleTasks?: boolean;
 }
 
 export interface EventoAgenda {

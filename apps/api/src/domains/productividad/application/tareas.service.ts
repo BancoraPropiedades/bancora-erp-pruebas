@@ -17,6 +17,7 @@ import {
 import { diaArgentina, resumirTareas } from '../domain/resumen-tareas';
 import { EtiquetasTareaService } from './etiquetas-tarea.service';
 import { GoogleCalendarSyncService } from './google-calendar-sync.service';
+import { GoogleTasksSyncService } from './google-tasks-sync.service';
 import type { CrearTareaDto } from '../infrastructure/dto/crear-tarea.dto';
 import type { ActualizarTareaDto } from '../infrastructure/dto/actualizar-tarea.dto';
 import type { CambiarEstadoTareaDto } from '../infrastructure/dto/cambiar-estado-tarea.dto';
@@ -50,6 +51,7 @@ export class TareasService {
     private readonly audit: AuditService,
     private readonly googleSync: GoogleCalendarSyncService,
     private readonly etiquetas: EtiquetasTareaService,
+    private readonly googleTasks: GoogleTasksSyncService,
   ) {}
 
   async crear(dto: CrearTareaDto, actor: { id: string; roles: string[] }) {
@@ -85,6 +87,7 @@ export class TareasService {
       occurredAt: new Date(),
     });
     await this.googleSync.tareaCreada(tarea);
+    this.googleTasks.programar(tarea.asignadoAId);
     return tarea;
   }
 
@@ -164,6 +167,8 @@ export class TareasService {
       occurredAt: new Date(),
     });
     await this.googleSync.tareaActualizada(tarea, anterior.asignadoAId);
+    this.googleTasks.programar(tarea.asignadoAId);
+    if (anterior.asignadoAId !== tarea.asignadoAId) this.googleTasks.programar(anterior.asignadoAId);
     return tarea;
   }
 
@@ -214,6 +219,7 @@ export class TareasService {
       entityId: id,
       occurredAt: new Date(),
     });
+    this.googleTasks.programar(actualizada.asignadoAId);
     return actualizada;
   }
 
@@ -350,6 +356,7 @@ export class TareasService {
       occurredAt: new Date(),
     });
     await this.googleSync.tareaEstadoCambiado(actualizada, dto.estado);
+    this.googleTasks.programar(actualizada.asignadoAId);
     return actualizada;
   }
 }
