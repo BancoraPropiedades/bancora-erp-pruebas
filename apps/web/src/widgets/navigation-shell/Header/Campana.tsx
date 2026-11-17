@@ -9,7 +9,14 @@ import { BellIcon } from '@/shared/lib/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, IconButton } from '@/shared/ui';
 import styles from './Campana.module.css';
 
-type TipoNotificacion = 'TAREA_VENCIDA' | 'TAREA_HOY' | 'RECORDATORIO' | 'EVENTO_HOY' | 'TAREA_ASIGNADA' | 'LEAD_ASIGNADO';
+type TipoNotificacion =
+  | 'TAREA_VENCIDA'
+  | 'TAREA_HOY'
+  | 'RECORDATORIO'
+  | 'EVENTO_HOY'
+  | 'TAREA_ASIGNADA'
+  | 'LEAD_ASIGNADO'
+  | 'WEB_DIFERENCIAS';
 
 interface Notificacion {
   id: string;
@@ -27,6 +34,7 @@ const ICONO: Record<TipoNotificacion, string> = {
   TAREA_HOY: '✔️',
   TAREA_ASIGNADA: '📥',
   LEAD_ASIGNADO: '👤',
+  WEB_DIFERENCIAS: '🌐',
 };
 
 const REFRESCO_MS = 2 * 60_000;

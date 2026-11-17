@@ -1,6 +1,7 @@
 import { Readable } from 'node:stream';
 import type { INestApplication } from '@nestjs/common';
 import sharp from 'sharp';
+import { DiferenciasWebService } from '@domains/operacion-inmobiliaria/application/diferencias-web.service';
 import { OperacionInmobiliariaModule } from '@domains/operacion-inmobiliaria/operacion-inmobiliaria.module';
 import {
   GLASSPROP_FEED_CLIENT,
@@ -137,6 +138,8 @@ describe('Operación Inmobiliaria — importación del feed web (integración HT
     await prisma.ofertaCaracteristica.deleteMany({ where: { ofertaId: { in: ofertas.map((o) => o.id) } } });
     await prisma.oferta.deleteMany({ where: { propiedadId: { in: pids } } });
     await prisma.propiedadImagen.deleteMany({ where: { propiedadId: { in: pids } } });
+    await prisma.propiedadNota.deleteMany({ where: { propiedadId: { in: pids } } });
+    await prisma.diferenciaWebIgnorada.deleteMany({ where: { clave: { endsWith: String(ids.recien) } } });
     await prisma.propiedad.deleteMany({ where: { id: { in: pids } } });
     await prisma.$disconnect();
     await app.close();
@@ -245,6 +248,78 @@ describe('Operación Inmobiliaria — importación del feed web (integración HT
       expect(await prisma.propiedadImagen.count({ where: { propiedadId: previaId } })).toBe(fotosAntes);
 
       expect((await admin.post(`/api/propiedades/${previaId}/desarchivar`)).body.archivadaAt).toBeNull();
+    });
+  });
+
+  describe('aplicar las diferencias desde la app (2026-11-17)', () => {
+    const aplicar = (navegador: Navegador, body: Record<string, unknown>) =>
+      navegador.post('/api/importaciones/feed-propiedades/diferencias/aplicar').send(body);
+    const buscar = <T extends { clave: string; propiedadId?: string; feedId?: number }>(lista: T[], id: string | number) =>
+      lista.find((x) => x.propiedadId === id || x.feedId === id);
+    let nuevaId: string;
+
+    it('precio de la web, volver a disponible e importar una nueva', async () => {
+      publicadas = () => [
+        propiedadFeed(ids.nueva, `${RUN} Depto nuevo`, 3),
+        propiedadFeed(ids.previa, `${RUN} Cargada a mano`, 2),
+        propiedadFeed(ids.recien, `${RUN} Recién publicada`, 1),
+      ];
+      nuevaId = (await prisma.propiedad.findUniqueOrThrow({ where: { referenciaExterna: `glassprop:${ids.nueva}` } })).id;
+      const r = (await admin.get('/api/importaciones/feed-propiedades/diagnostico')).body;
+      const precio = buscar(r.preciosDistintos, previaId)!;
+      const estado = buscar(r.estadoARevisar, nuevaId)!;
+      const nueva = buscar(r.nuevas, ids.recien)!;
+      expect(precio.clave).toBe(`precio:${previaId}:venta:USD 99000`);
+
+      expect((await aplicar(agente, { clave: precio.clave, accion: 'actualizar_precio' })).status).toBe(403);
+      // Una acción que no corresponde a esa diferencia.
+      expect((await aplicar(admin, { clave: precio.clave, accion: 'archivar' })).status).toBe(400);
+
+      const p = await aplicar(admin, { clave: precio.clave, accion: 'actualizar_precio' });
+      expect(p.status).toBe(200);
+      const oferta = await prisma.oferta.findFirstOrThrow({ where: { propiedadId: previaId, vigenteHasta: null } });
+      expect(Number(oferta.precio)).toBe(99000);
+
+      expect((await aplicar(admin, { clave: estado.clave, accion: 'cambiar_estado' })).status).toBe(200);
+      expect((await prisma.propiedad.findUniqueOrThrow({ where: { id: nuevaId } })).estado).toBe('DISPONIBLE');
+      expect(await prisma.propiedadNota.count({ where: { propiedadId: nuevaId, tipo: 'CAMBIO_ESTADO', estadoNuevo: 'DISPONIBLE' } })).toBe(1);
+
+      expect((await aplicar(admin, { clave: nueva.clave, accion: 'importar' })).status).toBe(200);
+      expect(await prisma.propiedad.count({ where: { referenciaExterna: `glassprop:${ids.recien}` } })).toBe(1);
+
+      // La última revisión ya no muestra lo resuelto.
+      const ultima = (await admin.get('/api/importaciones/feed-propiedades/diagnostico/ultima')).body;
+      expect(ultima.id).toBe(r.id);
+      expect(ultima.pendientes).toBe(r.pendientes - 3);
+      expect(buscar(ultima.preciosDistintos, previaId)).toBeUndefined();
+    });
+
+    it('ya no publicadas: se elige el estado; lo ignorado no vuelve a aparecer', async () => {
+      publicadas = () => [propiedadFeed(ids.previa, `${RUN} Cargada a mano`, 2)];
+      const r = (await admin.get('/api/importaciones/feed-propiedades/diagnostico')).body;
+      const recienId = (await prisma.propiedad.findUniqueOrThrow({ where: { referenciaExterna: `glassprop:${ids.recien}` } })).id;
+      const deNueva = buscar(r.yaNoPublicadas, nuevaId)!;
+      const deRecien = buscar(r.yaNoPublicadas, recienId)!;
+
+      expect((await aplicar(admin, { clave: deNueva.clave, accion: 'cambiar_estado' })).status).toBe(400);
+      expect((await aplicar(admin, { clave: deNueva.clave, accion: 'cambiar_estado', estado: 'ALQUILADA' })).status).toBe(200);
+      expect((await prisma.propiedad.findUniqueOrThrow({ where: { id: nuevaId } })).estado).toBe('ALQUILADA');
+
+      expect((await aplicar(admin, { clave: deRecien.clave, accion: 'ignorar' })).status).toBe(200);
+      const otra = (await admin.get('/api/importaciones/feed-propiedades/diagnostico')).body;
+      expect(buscar(otra.yaNoPublicadas, recienId)).toBeUndefined();
+      await prisma.diferenciaWebIgnorada.deleteMany({ where: { clave: deRecien.clave } });
+    });
+
+    it('la revisión nocturna corre una vez, a las 5 de Argentina', async () => {
+      const servicio = app.get(DiferenciasWebService);
+      const cincoYCuarto = new Date('2031-03-10T08:15:00Z'); // 05:15 en Argentina
+      await prisma.revisionWeb.deleteMany({ where: { automatica: true, revisadaEn: { gte: new Date('2031-03-10T03:00:00Z') } } });
+      expect(await servicio.revisionNocturna(new Date('2031-03-10T13:00:00Z'))).toBe(false);
+      // La guardada queda con la fecha real; para el test basta con que la de "hoy" no exista todavía.
+      expect(await servicio.revisionNocturna(cincoYCuarto)).toBe(true);
+      const ultima = await prisma.revisionWeb.findFirstOrThrow({ orderBy: { revisadaEn: 'desc' } });
+      expect(ultima.automatica).toBe(true);
     });
   });
 });

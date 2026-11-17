@@ -62,3 +62,44 @@
   color: var(--text-dim);
   text-align: right;
 }
+/* Acciones por diferencia (2026-11-17). */
+.dato {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.dato .detalle {
+  text-align: left;
+}
+.acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+.selector {
+  height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0 0.4rem;
+}
+.errorFila {
+  font-size: 0.78rem;
+  color: var(--danger);
+}
+@media (max-width: 600px) {
+  .lista li {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .acciones {
+    justify-content: flex-start;
+  }
+}

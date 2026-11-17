@@ -10,6 +10,7 @@ import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
 import { separarCaracteristicas } from '../domain/caracteristicas';
+import { claveEstado, claveNoPublicada, claveNueva, clavePrecio } from '../domain/diferencias-web';
 import { mapearPropiedadFeed, nombreFotoFeed, type PropiedadMapeada } from '../domain/feed-glassprop.mapeo';
 import { MAX_IMAGENES_POR_PROPIEDAD, PropiedadImagenesService } from './propiedad-imagenes.service';
 import { OfertasService } from './ofertas.service';
@@ -34,10 +35,11 @@ export interface EstadoImportacionFeed {
 export interface DiagnosticoFeed {
   revisadoEn: Date;
   publicadasEnLaWeb: number;
-  nuevas: { feedId: number; titulo: string; precio: string | null; link: string | null }[];
-  yaNoPublicadas: { propiedadId: string; direccion: string; estado: string }[];
-  preciosDistintos: { propiedadId: string; direccion: string; operacion: string; enLaWeb: string; enBancora: string }[];
-  estadoARevisar: { propiedadId: string; direccion: string; estado: string }[];
+  /** Cada diferencia lleva su `clave` (domain/diferencias-web.ts) para aplicarla o ignorarla. */
+  nuevas: { clave: string; feedId: number; titulo: string; precio: string | null; link: string | null }[];
+  yaNoPublicadas: { clave: string; propiedadId: string; direccion: string; estado: string }[];
+  preciosDistintos: { clave: string; propiedadId: string; direccion: string; operacion: string; enLaWeb: string; enBancora: string }[];
+  estadoARevisar: { clave: string; propiedadId: string; direccion: string; estado: string }[];
 }
 
 const INICIAL: EstadoImportacionFeed = {
@@ -143,18 +145,8 @@ export class ImportacionFeedService {
    * - estado a revisar: siguen publicadas en la web pero en Bancora están vendidas, alquiladas o retiradas.
    * Las archivadas en Bancora no se cuentan.
    */
-  async diagnosticar(): Promise<DiagnosticoFeed> {
-    const [propiedadesFeed, atributos] = await Promise.all([this.feed.propiedadesPublicadas(), this.feed.atributos()]);
-    const porId = new Map<number, FeedAtributo>(atributos.map((a) => [a.id, a]));
-    const enLaWeb = new Map<string, PropiedadMapeada>();
-    for (const p of propiedadesFeed) {
-      try {
-        const m = mapearPropiedadFeed(p, porId, new Date());
-        enLaWeb.set(m.referenciaExterna, m);
-      } catch {
-        // Una propiedad que no se puede leer ya aparece como error al importar; acá no cambia el diagnóstico.
-      }
-    }
+  async diagnosticar(web?: Map<string, PropiedadMapeada>): Promise<DiagnosticoFeed> {
+    const enLaWeb = web ?? (await this.leerWeb());
     const importadas = await this.prisma.propiedad.findMany({
       where: { deletedAt: null, referenciaExterna: { startsWith: 'glassprop:' } },
       select: {
@@ -186,8 +178,10 @@ export class ImportacionFeedService {
     for (const [ref, m] of enLaWeb) {
       if (!yaImportadas.has(ref)) {
         const oferta = m.ofertas[0];
+        const feedId = Number(ref.split(':')[1]);
         diagnostico.nuevas.push({
-          feedId: Number(ref.split(':')[1]),
+          clave: claveNueva(feedId),
+          feedId,
           titulo: m.titulo,
           precio: oferta ? `${oferta.monedaCodigo} ${oferta.precio}` : null,
           link: oferta?.linkPublicacion ?? null,
@@ -198,11 +192,11 @@ export class ImportacionFeedService {
       if (p.archivadaAt) continue;
       const web = enLaWeb.get(p.referenciaExterna!);
       if (!web) {
-        diagnostico.yaNoPublicadas.push({ propiedadId: p.id, direccion: direccion(p), estado: p.estado });
+        diagnostico.yaNoPublicadas.push({ clave: claveNoPublicada(p.id), propiedadId: p.id, direccion: direccion(p), estado: p.estado });
         continue;
       }
       if (p.estado === 'VENDIDA' || p.estado === 'ALQUILADA' || p.estado === 'RETIRADA') {
-        diagnostico.estadoARevisar.push({ propiedadId: p.id, direccion: direccion(p), estado: p.estado });
+        diagnostico.estadoARevisar.push({ clave: claveEstado(p.id, p.estado), propiedadId: p.id, direccion: direccion(p), estado: p.estado });
       }
       for (const ofertaWeb of web.ofertas) {
         const local = p.ofertas.find((o) => o.operacion.codigo === ofertaWeb.operacionCodigo);
@@ -210,6 +204,7 @@ export class ImportacionFeedService {
         const mismoPrecio = Number(local.precio) === ofertaWeb.precio && local.moneda.codigo === ofertaWeb.monedaCodigo;
         if (!mismoPrecio) {
           diagnostico.preciosDistintos.push({
+            clave: clavePrecio(p.id, ofertaWeb.operacionCodigo, ofertaWeb.monedaCodigo, ofertaWeb.precio),
             propiedadId: p.id,
             direccion: direccion(p),
             operacion: local.operacion.etiqueta,
@@ -220,6 +215,27 @@ export class ImportacionFeedService {
       }
     }
     return diagnostico;
+  }
+
+  /** Lo publicado en la web, ya traducido, por `referenciaExterna` ("glassprop:<id>"). */
+  async leerWeb(): Promise<Map<string, PropiedadMapeada>> {
+    const [propiedadesFeed, atributos] = await Promise.all([this.feed.propiedadesPublicadas(), this.feed.atributos()]);
+    const porId = new Map<number, FeedAtributo>(atributos.map((a) => [a.id, a]));
+    const enLaWeb = new Map<string, PropiedadMapeada>();
+    for (const p of propiedadesFeed) {
+      try {
+        const m = mapearPropiedadFeed(p, porId, new Date());
+        enLaWeb.set(m.referenciaExterna, m);
+      } catch {
+        // Una propiedad que no se puede leer ya aparece como error al importar; acá no cambia el diagnóstico.
+      }
+    }
+    return enLaWeb;
+  }
+
+  /** Importa una sola propiedad de la web ("Cambios en la web" → Importar, 2026-11-17). Mismas reglas que la importación completa. */
+  importarDesdeWeb(m: PropiedadMapeada, actorId: string): Promise<void> {
+    return this.importarUna(m, actorId);
   }
 
   private async importarUna(m: PropiedadMapeada, actorId: string): Promise<void> {

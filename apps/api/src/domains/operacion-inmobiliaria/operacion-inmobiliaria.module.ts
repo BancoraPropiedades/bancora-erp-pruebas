@@ -6,6 +6,7 @@ import { GLASSPROP_FEED_CLIENT, HttpGlasspropFeedClient } from '@infrastructure/
 import { StorageModule } from '@infrastructure/storage/storage.module';
 import { AlquileresService } from './application/alquileres.service';
 import { ContratosService } from './application/contratos.service';
+import { DiferenciasWebService } from './application/diferencias-web.service';
 import { ImportacionFeedService } from './application/importacion-feed.service';
 import { OfertasService } from './application/ofertas.service';
 import { PropiedadImagenesService } from './application/propiedad-imagenes.service';
@@ -47,6 +48,7 @@ import { TitularidadesController } from './infrastructure/titularidades.controll
     PropiedadDocumentosService,
     { provide: GLASSPROP_FEED_CLIENT, useClass: HttpGlasspropFeedClient },
     ImportacionFeedService,
+    DiferenciasWebService,
     PropiedadesService,
     PropiedadImagenesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
   controllers: [PropiedadesController, PropiedadNotasController, PropiedadDocumentosController, PropiedadImagenesController, ImportacionFeedController, OfertasController, TitularidadesController, ContratosController],

@@ -1680,3 +1680,31 @@ model NotaPersonal {
   @@index([propiedadId])
   @@map("notas_personales")
 }
+
+/// Revisión de la página web contra Bancora (2026-11-17, punto 6.2 del plan
+/// de mejoras): el resultado del diagnóstico, para mostrar el último sin
+/// volver a leer la web y para avisar en la campana después de la revisión
+/// nocturna. Solo se guardan las últimas.
+model RevisionWeb {
+  id          String   @id @default(uuid()) @db.Uuid
+  revisadaEn  DateTime @default(now()) @map("revisada_en") @db.Timestamptz(6)
+  /// `true` = la corrida nocturna; `false` = la pidió un administrador.
+  automatica  Boolean  @default(false)
+  /// Cantidad de diferencias pendientes (sin las ignoradas).
+  diferencias Int
+  resultado   Json
+
+  @@index([revisadaEn])
+  @@map("revisiones_web")
+}
+
+/// Diferencia con la web que un administrador decidió dejar como está. La
+/// clave incluye el valor de la web: si la web cambia otra vez, vuelve a aparecer.
+model DiferenciaWebIgnorada {
+  id        String   @id @default(uuid()) @db.Uuid
+  clave     String   @unique
+  createdBy String   @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("diferencias_web_ignoradas")
+}
