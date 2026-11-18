@@ -132,3 +132,50 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Aviso de borrador recuperado (2026-11-18). */
+.borrador {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-rail-active);
+  font-size: 0.85rem;
+  color: var(--accent-text, var(--text));
+}
+
+/* Alta de contacto con consulta: datos que no hacen falta en la llamada, plegados. */
+.masDatos {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.85rem;
+}
+.masDatos summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  padding: 0.2rem 0;
+}
+.masDatos[open] summary {
+  margin-bottom: 0.7rem;
+}
+.masDatosCuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.interruptor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  font-size: 0.9rem;
+  font-weight: 600;
+}

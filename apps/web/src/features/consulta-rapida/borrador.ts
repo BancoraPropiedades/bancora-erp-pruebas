@@ -1,0 +1,64 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+/**
+ * Borrador de lo que se va cargando mientras se habla con alguien
+ * (2026-11-18, pedido del usuario: "crear la consulta a medida que voy
+ * hablando"). Cada cambio queda guardado en este navegador; si el diálogo
+ * se cierra sin querer, al volver a abrirlo está todo como estaba. Se borra
+ * al guardar o con "Empezar de cero".
+ */
+export function useBorrador<T>(
+  clave: string | null,
+  valor: T,
+  restaurar: (guardado: T) => void,
+  activo: boolean,
+) {
+  const [recuperado, setRecuperado] = useState(false);
+  const restaurarRef = useRef(restaurar);
+  restaurarRef.current = restaurar;
+  const listo = useRef(false);
+
+  // Al abrir: si había un borrador, se recupera.
+  useEffect(() => {
+    listo.current = false;
+    setRecuperado(false);
+    if (!activo || !clave) return;
+    try {
+      const crudo = window.localStorage.getItem(clave);
+      if (crudo) {
+        restaurarRef.current(JSON.parse(crudo) as T);
+        setRecuperado(true);
+      }
+    } catch {
+      // Sin almacenamiento disponible: se sigue sin borrador.
+    }
+    listo.current = true;
+  }, [clave, activo]);
+
+  // Cada cambio se guarda (un instante después, para no escribir en cada tecla).
+  useEffect(() => {
+    if (!activo || !clave || !listo.current) return;
+    const t = setTimeout(() => {
+      try {
+        window.localStorage.setItem(clave, JSON.stringify(valor));
+      } catch {
+        // Ídem.
+      }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [clave, valor, activo]);
+
+  const descartar = useCallback(() => {
+    setRecuperado(false);
+    if (!clave) return;
+    try {
+      window.localStorage.removeItem(clave);
+    } catch {
+      // Ídem.
+    }
+  }, [clave]);
+
+  return { recuperado, descartar };
+}
