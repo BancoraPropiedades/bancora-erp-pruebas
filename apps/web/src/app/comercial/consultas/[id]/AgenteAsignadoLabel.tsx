@@ -3,7 +3,7 @@
 import { useUsuarios } from '@/shared/lib/api/useUsuarios';
 
 /**
- * Resuelve el nombre del agente asignado a un Lead — client-only porque
+ * Resuelve el nombre del agente asignado a una Consulta — client-only porque
  * `GET /usuarios` ya no es público (feat/auth-mvp, Fase 10) y el token de
  * sesión no existe en el Server Component padre que renderiza el resto
  * del detalle.

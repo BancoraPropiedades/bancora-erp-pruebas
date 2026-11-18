@@ -6,7 +6,7 @@ import { formatFechaHora } from '@/shared/lib/format';
 import { Dialog, DialogBody, DialogContent, DialogTrigger } from '@/shared/ui';
 import styles from './historial.module.css';
 
-export type EntidadRevisada = 'PROPIEDAD_NOTA' | 'INTERACCION' | 'LEAD' | 'NOTA_PERSONAL';
+export type EntidadRevisada = 'PROPIEDAD_NOTA' | 'INTERACCION' | 'CONSULTA' | 'NOTA_PERSONAL';
 
 interface Revision {
   id: string;
@@ -76,11 +76,17 @@ export function HistorialVersiones({
               {revisiones.map((r) => (
                 <li key={r.id}>
                   <p className={styles.meta}>
-                    {ETIQUETA_CAMPO[r.campo] ?? r.campo} antes de la edición de {r.editadoPor.nombreCompleto} ·{' '}
-                    {formatFechaHora(r.editadoAt)}
+                    {ETIQUETA_CAMPO[r.campo] ?? r.campo} antes de la edición de{' '}
+                    {r.editadoPor.nombreCompleto} · {formatFechaHora(r.editadoAt)}
                   </p>
                   <p className={styles.valor}>
-                    {r.valorAnterior === null ? <em>(vacío)</em> : formatear ? formatear(r.campo, r.valorAnterior) : r.valorAnterior}
+                    {r.valorAnterior === null ? (
+                      <em>(vacío)</em>
+                    ) : formatear ? (
+                      formatear(r.campo, r.valorAnterior)
+                    ) : (
+                      r.valorAnterior
+                    )}
                   </p>
                 </li>
               ))}

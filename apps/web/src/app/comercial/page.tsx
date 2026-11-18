@@ -1,39 +1,67 @@
 import Link from 'next/link';
+import { ConsultaRapidaDialog } from '@/features/consulta-rapida/ConsultaRapidaDialog';
 import { apiGetServidor } from '@/shared/lib/api/server';
-import type { Consulta, Contacto, Lead } from '@/shared/lib/api/types';
-import { formatDia, formatFecha } from '@/shared/lib/format';
+import type { Consulta, Contacto } from '@/shared/lib/api/types';
+import { resumenBusqueda } from '@/shared/lib/consultas';
+import { formatDia } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { Badge, Card, Stat, StatStrip } from '@/shared/ui';
+import { Badge, Button, Card, Stat, StatStrip } from '@/shared/ui';
 import styles from './dashboard.module.css';
 
-const ESTADOS_CERRADOS = new Set(['convertido', 'perdido']);
+const ABIERTAS = new Set(['nueva', 'contactada', 'activa', 'propuesta', 'negociacion']);
 
+/** Panel Comercial: el embudo de consultas de un vistazo y los contactos recientes. */
 export default async function ComercialPage() {
-  const [leads, consultas, contactosRecientes, { total: totalContactos }] = await Promise.all([
-    apiGetServidor<Lead[]>('/leads'),
+  const [consultas, contactosRecientes, { total: totalContactos }] = await Promise.all([
     apiGetServidor<Consulta[]>('/consultas'),
     apiGetServidor<Contacto[]>('/contactos?orden=recientes&porPagina=8'),
     apiGetServidor<{ total: number }>('/contactos/total'),
   ]);
 
-  const leadsActivos = leads.filter((lead) => !ESTADOS_CERRADOS.has(lead.estado.codigo) && lead.estado.codigo !== 'pausado');
-  const leadsPausados = leads.filter((lead) => lead.estado.codigo === 'pausado');
-  const consultasSinLead = consultas.filter((consulta) => !consulta.leadId);
+  const cuenta = (codigo: string) => consultas.filter((c) => c.estado.codigo === codigo).length;
+  const abiertas = consultas.filter((c) => ABIERTAS.has(c.estado.codigo));
 
   return (
     <div>
-      <h1>Panel Comercial</h1>
-      <p className={styles.subtitle}>Contactos, Leads, Consultas y Conversaciones — CRM (docs/00_PROJECT_VISION.md, módulo 14).</p>
+      <div className={styles.header}>
+        <div>
+          <h1>Panel Comercial</h1>
+          <p className={styles.subtitle}>
+            Quién está buscando, en qué etapa está cada consulta y los contactos nuevos.
+          </p>
+        </div>
+        <ConsultaRapidaDialog trigger={<Button variant="primary">Nueva consulta</Button>} />
+      </div>
 
       <StatStrip>
         <Stat value={totalContactos} label="Contactos" />
-        <Stat value={leadsActivos.length} label="Leads activos" />
-        <Stat value={leadsPausados.length} label="Leads pausados" />
-        <Stat value={consultas.length} label="Consultas totales" />
-        <Stat value={consultasSinLead.length} label="Consultas sin Lead" />
+        <Stat value={cuenta('nueva')} label="Consultas nuevas" />
+        <Stat value={abiertas.length} label="En curso" />
+        <Stat value={cuenta('negociacion')} label="En negociación" />
+        <Stat value={cuenta('ganada')} label="Concretadas" />
       </StatStrip>
 
       <div className={styles.columns}>
+        <Card title="Consultas en curso">
+          <ul className={styles.list}>
+            {abiertas.slice(0, 8).map((c) => (
+              <li key={c.id} className={styles.row}>
+                <Link href={`/comercial/consultas/${c.id}`} className={styles.rowTitle}>
+                  {c.contacto?.nombreCompleto ?? 'Contacto'}
+                </Link>
+                <span className={styles.rowMeta}>
+                  <Badge variant={varianteEstado(c.estado.codigo)}>{c.estado.etiqueta}</Badge>
+                  <span>{resumenBusqueda(c) || formatDia(c.fecha)}</span>
+                </span>
+              </li>
+            ))}
+            {abiertas.length === 0 && <li className={styles.empty}>No hay consultas en curso.</li>}
+          </ul>
+          <Link href="/comercial/consultas" className={styles.verTodos}>
+            Ver todas las consultas →
+          </Link>
+        </Card>
+
         <Card title="Contactos recientes">
           <ul className={styles.list}>
             {contactosRecientes.slice(0, 8).map((contacto) => (
@@ -46,49 +74,13 @@ export default async function ComercialPage() {
                 </span>
               </li>
             ))}
-            {contactosRecientes.length === 0 && <li className={styles.empty}>Sin Contactos todavía.</li>}
+            {contactosRecientes.length === 0 && (
+              <li className={styles.empty}>Sin contactos todavía.</li>
+            )}
           </ul>
           <Link href="/comercial/contactos" className={styles.verTodos}>
-            Ver todos los Contactos →
+            Ver todos los contactos →
           </Link>
-        </Card>
-
-        <Card title="Leads recientes">
-          <ul className={styles.list}>
-            {leads.slice(0, 8).map((lead) => (
-              <li key={lead.id} className={styles.row}>
-                <Link href={`/comercial/leads/${lead.id}`} className={styles.rowTitle}>
-                  {lead.contacto?.nombreCompleto ?? 'Contacto'}
-                </Link>
-                <span className={styles.rowMeta}>
-                  <Badge variant={varianteEstado(lead.estado.codigo)}>{lead.estado.etiqueta}</Badge>
-                  <span>{formatFecha(lead.createdAt)}</span>
-                </span>
-              </li>
-            ))}
-            {leads.length === 0 && <li className={styles.empty}>Sin Leads todavía.</li>}
-          </ul>
-          <Link href="/comercial/leads" className={styles.verTodos}>
-            Ver todos los Leads →
-          </Link>
-        </Card>
-
-        <Card title="Consultas recientes">
-          <ul className={styles.list}>
-            {consultas.slice(0, 8).map((consulta) => (
-              <li key={consulta.id} className={styles.row}>
-                <Link href={`/comercial/contactos/${consulta.contactoId}`} className={styles.rowTitle}>
-                  {consulta.contacto?.nombreCompleto ?? 'Contacto'}
-                </Link>
-                <span className={styles.rowMeta}>
-                  <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
-                  <span>{formatDia(consulta.fecha)}</span>
-                  {!consulta.leadId && <span className={styles.sinLead}>sin Lead</span>}
-                </span>
-              </li>
-            ))}
-            {consultas.length === 0 && <li className={styles.empty}>Sin Consultas todavía.</li>}
-          </ul>
         </Card>
       </div>
     </div>

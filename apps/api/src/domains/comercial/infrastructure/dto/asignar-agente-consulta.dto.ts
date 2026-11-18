@@ -1,6 +1,6 @@
 import { IsUUID } from 'class-validator';
 
-export class AsignarAgenteLeadDto {
+export class AsignarAgenteConsultaDto {
   @IsUUID()
   agenteAsignadoId!: string;
 }

@@ -6,10 +6,11 @@ import { anonimo, crearAppHttp, type Navegador, sesion, usuariosSeed } from './h
 /**
  * Etapa 4 (2026-09-24) — flujo diario de un agente en Comercial, por HTTP
  * real contra Postgres real: alta, búsqueda, ficha y edición de Contacto;
- * Lead con asignación y ciclo de estados; Consulta vinculada al Lead.
+ * Consulta (desde 2026-11-18 lleva también el seguimiento que era del
+ * Lead) con asignación y embudo; registro en caliente.
  * Todo lo creado lleva el prefijo del run y se borra en `afterAll`.
  */
-describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', () => {
+describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
   const RUN = `TEST-COM-${Date.now()}`;
 
   let app: INestApplication;
@@ -19,7 +20,7 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
   let otroAgenteId: string;
 
   let contactoId: string;
-  let leadId: string;
+  let consultaId: string;
 
   beforeAll(async () => {
     ({ app, prisma } = await crearAppHttp([ComercialModule]));
@@ -34,10 +35,17 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
       where: { numeroDocumento: { startsWith: RUN } },
       select: { id: true },
     });
-    const ids = contactos.map((c) => c.id);
+    // Los contactos del registro en caliente quedan "Sin documentar" con el teléfono del run.
+    const rapidos = await prisma.contacto.findMany({
+      where: { nombreCompleto: { startsWith: RUN } },
+      select: { id: true },
+    });
+    const ids = [...contactos, ...rapidos].map((c) => c.id);
+    await prisma.revisionTexto.deleteMany({
+      where: { entidadTipo: 'CONSULTA', editadoPorId: agenteId, campo: 'observaciones' },
+    });
     await prisma.consulta.deleteMany({ where: { contactoId: { in: ids } } });
     await prisma.asignacionRol.deleteMany({ where: { contactoId: { in: ids } } });
-    await prisma.lead.deleteMany({ where: { contactoId: { in: ids } } });
     await prisma.contacto.deleteMany({ where: { id: { in: ids } } });
     await prisma.$disconnect();
     await app.close();
@@ -47,7 +55,6 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
     it.each([
       '/api/contactos',
       '/api/contactos/11111111-1111-4111-8111-111111111111',
-      '/api/leads',
       '/api/consultas',
       '/api/conversaciones?contactoId=11111111-1111-4111-8111-111111111111',
       '/api/conversaciones/11111111-1111-4111-8111-111111111111/mensajes',
@@ -126,130 +133,179 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
     });
   });
 
-  describe('Leads', () => {
-    it('alta de Lead para el Contacto, asignado a un agente', async () => {
-      const res = await agente.post('/api/leads').send({
+  describe('Consultas (qué busca + seguimiento)', () => {
+    it('alta con lo que busca: arranca nueva y, sin indicar agente, la sigue quien la carga', async () => {
+      const res = await agente.post('/api/consultas').send({
         contactoId,
+        canalOrigenCodigo: 'whatsapp',
         origenCodigo: 'whatsapp',
         prioridadCodigo: 'alta',
-        agenteAsignadoId: agenteId,
-        descripcion: '  Busca casa de 3 dormitorios en Melipal, hasta USD 180.000.  ',
+        operacionBuscadaCodigo: 'alquiler',
+        presupuestoMonto: 850000,
+        presupuestoMonedaCodigo: 'ARS',
+        ubicacionBuscada: '  Centro, Bariloche ',
+        dormitorios: 2,
+        observaciones: '  Busca 2 dormitorios cerca del centro.  ',
       });
       expect(res.status).toBe(201);
-      leadId = res.body.id;
+      consultaId = res.body.id;
+      expect(res.body.estado.codigo).toBe('nueva');
+      expect(res.body.agenteAsignadoId).toBe(agenteId);
+      expect(res.body.origen.codigo).toBe('whatsapp');
+      expect(res.body.ubicacionBuscada).toBe('Centro, Bariloche');
+      expect(res.body.observaciones).toBe('Busca 2 dormitorios cerca del centro.');
 
-      const ficha = await agente.get(`/api/leads/${leadId}`);
-      expect(ficha.body.estado.codigo).toBe('nuevo');
-      expect(ficha.body.agenteAsignadoId).toBe(agenteId);
-      expect(ficha.body.descripcion).toBe('Busca casa de 3 dormitorios en Melipal, hasta USD 180.000.');
+      const delContacto = await agente.get('/api/consultas').query({ contactoId });
+      expect(delContacto.body.map((c: { id: string }) => c.id)).toContain(consultaId);
     });
 
-    it('el agente es obligatorio y tiene que ser un usuario activo', async () => {
-      const sinAgente = await agente.post('/api/leads').send({ contactoId, origenCodigo: 'whatsapp' });
-      expect(sinAgente.status).toBe(400);
+    it('el agente tiene que ser un usuario activo', async () => {
       const inexistente = await agente
-        .post('/api/leads')
-        .send({ contactoId, origenCodigo: 'whatsapp', agenteAsignadoId: '00000000-0000-4000-8000-000000000000' });
+        .post('/api/consultas')
+        .send({ contactoId, agenteAsignadoId: '00000000-0000-4000-8000-000000000000' });
       expect(inexistente.status).toBe(400);
-      const reasignarInexistente = await agente
-        .patch(`/api/leads/${leadId}/agente`)
+      const reasignar = await agente
+        .patch(`/api/consultas/${consultaId}/agente`)
         .send({ agenteAsignadoId: '00000000-0000-4000-8000-000000000000' });
-      expect(reasignarInexistente.status).toBe(400);
-      // Un Lead viejo sin agente aparece con el filtro sinAgente.
-      const { origenId, estadoId } = await prisma.lead.findUniqueOrThrow({ where: { id: leadId } });
-      const viejo = await prisma.lead.create({ data: { contactoId, origenId, estadoId } });
-      const sinAsignar = await agente.get('/api/leads').query({ sinAgente: 'true', contactoId });
-      expect(sinAsignar.body.map((l: { id: string }) => l.id)).toEqual([viejo.id]);
-      await prisma.lead.delete({ where: { id: viejo.id } });
+      expect(reasignar.status).toBe(400);
     });
 
-    it('la descripción se edita, y vacía se borra', async () => {
-      const editada = await agente.patch(`/api/leads/${leadId}`).send({ descripcion: 'Ahora también acepta departamento.' });
+    it('las observaciones se editan (la anterior queda en el historial) y vacías se borran', async () => {
+      const editada = await agente
+        .patch(`/api/consultas/${consultaId}`)
+        .send({ observaciones: 'Ahora también acepta casa.' });
       expect(editada.status).toBe(200);
-      expect(editada.body.descripcion).toBe('Ahora también acepta departamento.');
-      // Cambiar solo la prioridad no la toca.
-      expect((await agente.patch(`/api/leads/${leadId}`).send({ prioridadCodigo: 'alta' })).body.descripcion).toBe(
-        'Ahora también acepta departamento.',
-      );
-      expect((await agente.patch(`/api/leads/${leadId}`).send({ descripcion: '   ' })).body.descripcion).toBeNull();
-      expect((await agente.patch(`/api/leads/${leadId}`).send({ descripcion: 'x'.repeat(5001) })).status).toBe(400);
+      expect(editada.body.observaciones).toBe('Ahora también acepta casa.');
+      const versiones = await agente
+        .get('/api/revisiones')
+        .query({ entidadTipo: 'CONSULTA', entidadId: consultaId });
+      expect(versiones.body[0]).toMatchObject({
+        campo: 'observaciones',
+        valorAnterior: 'Busca 2 dormitorios cerca del centro.',
+      });
+      // Cambiar solo la prioridad no las toca.
+      expect(
+        (await agente.patch(`/api/consultas/${consultaId}`).send({ prioridadCodigo: 'media' })).body
+          .observaciones,
+      ).toBe('Ahora también acepta casa.');
+      expect(
+        (await agente.patch(`/api/consultas/${consultaId}`).send({ observaciones: '   ' })).body
+          .observaciones,
+      ).toBeNull();
+      expect(
+        (
+          await agente
+            .patch(`/api/consultas/${consultaId}`)
+            .send({ observaciones: 'x'.repeat(5001) })
+        ).status,
+      ).toBe(400);
     });
 
-    it('reasignación de agente', async () => {
+    it('reasignación de agente y filtro por agente', async () => {
       const res = await agente
-        .patch(`/api/leads/${leadId}/agente`)
+        .patch(`/api/consultas/${consultaId}/agente`)
         .send({ agenteAsignadoId: otroAgenteId });
       expect(res.status).toBe(200);
-      const listado = await agente.get('/api/leads').query({ agenteAsignadoId: otroAgenteId });
-      expect(listado.body.map((l: { id: string }) => l.id)).toContain(leadId);
+      const listado = await agente.get('/api/consultas').query({ agenteAsignadoId: otroAgenteId });
+      expect(listado.body.map((c: { id: string }) => c.id)).toContain(consultaId);
     });
 
-    it('avanza de estado siguiendo el embudo', async () => {
+    it('avanza por el embudo (desde nueva puede ir directo a buscando opciones)', async () => {
       const res = await agente
-        .patch(`/api/leads/${leadId}/estado`)
-        .send({ estadoCodigo: 'contactado' });
+        .patch(`/api/consultas/${consultaId}/estado`)
+        .send({ estadoCodigo: 'activa' });
       expect(res.status).toBe(200);
-      const ficha = await agente.get(`/api/leads/${leadId}`);
-      expect(ficha.body.estado.codigo).toBe('contactado');
+      expect(res.body.estado.codigo).toBe('activa');
+      const abiertas = await agente.get('/api/consultas').query({ contactoId, abiertas: 'true' });
+      expect(abiertas.body.map((c: { id: string }) => c.id)).toContain(consultaId);
     });
 
     it('rechaza saltearse etapas con un 400 legible (no un 500)', async () => {
       const res = await agente
-        .patch(`/api/leads/${leadId}/estado`)
-        .send({ estadoCodigo: 'convertido' });
+        .patch(`/api/consultas/${consultaId}/estado`)
+        .send({ estadoCodigo: 'ganada' });
       expect(res.status).toBe(400);
-      expect(res.body.message).toMatch(/contactado/);
+      expect(res.body.message).toMatch(/activa/);
     });
 
-    it('perder un Lead exige motivo', async () => {
-      const sinMotivo = await agente
-        .patch(`/api/leads/${leadId}/estado`)
-        .send({ estadoCodigo: 'perdido' });
-      expect(sinMotivo.status).toBe(400);
-
+    it('perderla exige motivo y queda cerrada', async () => {
+      expect(
+        (
+          await agente
+            .patch(`/api/consultas/${consultaId}/estado`)
+            .send({ estadoCodigo: 'perdida' })
+        ).status,
+      ).toBe(400);
       const conMotivo = await agente
-        .patch(`/api/leads/${leadId}/estado`)
-        .send({ estadoCodigo: 'perdido', motivoPerdidaCodigo: 'dejo_de_responder' });
+        .patch(`/api/consultas/${consultaId}/estado`)
+        .send({ estadoCodigo: 'perdida', motivoPerdidaCodigo: 'dejo_de_responder' });
       expect(conMotivo.status).toBe(200);
-    });
-
-    it('un Lead perdido queda cerrado', async () => {
-      const res = await agente
-        .patch(`/api/leads/${leadId}/estado`)
-        .send({ estadoCodigo: 'contactado' });
-      expect(res.status).toBe(400);
+      expect(conMotivo.body.cerradoAt).not.toBeNull();
+      expect(
+        (await agente.patch(`/api/consultas/${consultaId}/estado`).send({ estadoCodigo: 'activa' }))
+          .status,
+      ).toBe(400);
+      const abiertas = await agente.get('/api/consultas').query({ contactoId, abiertas: 'true' });
+      expect(abiertas.body.map((c: { id: string }) => c.id)).not.toContain(consultaId);
     });
   });
 
-  describe('Consultas', () => {
-    let consultaId: string;
+  describe('Registro en caliente', () => {
+    const telefono = `294 15 ${String(Date.now()).slice(-7)}`;
 
-    it('alta de Consulta del Contacto con lo que busca', async () => {
-      const res = await agente.post('/api/consultas').send({
-        contactoId,
-        fecha: '2026-09-24',
-        canalOrigenCodigo: 'whatsapp',
-        operacionBuscadaCodigo: 'alquiler',
-        presupuestoMonto: 850000,
-        presupuestoMonedaCodigo: 'ARS',
-        ubicacionBuscada: 'Centro, Bariloche',
-        dormitorios: 2,
+    it('persona nueva: se crea "Sin documentar" con su consulta', async () => {
+      const res = await agente.post('/api/consultas/rapida').send({
+        contacto: { nombreCompleto: `${RUN} Rápido`, telefono },
+        operacionBuscadaCodigo: 'venta',
+        presupuestoMonto: 120000,
+        ubicacionBuscada: 'Melipal',
+        origenCodigo: 'portal_inmobiliario',
       });
       expect(res.status).toBe(201);
-      consultaId = res.body.id;
+      expect(res.body.contactoNuevo).toBe(true);
+      expect(res.body.consulta.operacionBuscada.codigo).toBe('venta');
+      expect(res.body.consulta.presupuestoMoneda.codigo).toBe('USD');
+      expect(res.body.consulta.agenteAsignadoId).toBe(agenteId);
+      const contacto = await prisma.contacto.findUniqueOrThrow({
+        where: { id: res.body.contactoId },
+        include: { tipoDocumento: true },
+      });
+      expect(contacto.tipoDocumento.codigo).toBe('SIN_DOC');
     });
 
-    it('se vincula al Lead y aparece en el historial del Contacto', async () => {
-      const vinculada = await agente.patch(`/api/consultas/${consultaId}/lead`).send({ leadId });
-      expect(vinculada.status).toBe(200);
+    it('el mismo teléfono escrito de otra forma no duplica a la persona', async () => {
+      const otraForma = `+54 9 294 ${telefono.slice(-7)}`;
+      const res = await agente.post('/api/consultas/rapida').send({
+        contacto: { nombreCompleto: `${RUN} Rápido otra vez`, telefono: otraForma },
+        operacionBuscadaCodigo: 'alquiler',
+      });
+      expect(res.status).toBe(201);
+      expect(res.body.contactoNuevo).toBe(false);
+      expect(
+        (await agente.get('/api/consultas').query({ contactoId: res.body.contactoId })).body,
+      ).toHaveLength(2);
+    });
 
-      const delContacto = await agente.get('/api/consultas').query({ contactoId });
-      expect(delContacto.status).toBe(200);
-      const consulta = delContacto.body.find((c: { id: string }) => c.id === consultaId);
-      expect(consulta).toBeDefined();
-      expect(consulta.leadId).toBe(leadId);
+    it('contacto existente, y datos inválidos con 400', async () => {
+      const res = await agente
+        .post('/api/consultas/rapida')
+        .send({ contactoId, operacionBuscadaCodigo: 'venta' });
+      expect(res.status).toBe(201);
+      expect(res.body.contactoId).toBe(contactoId);
+      expect(
+        (await agente.post('/api/consultas/rapida').send({ operacionBuscadaCodigo: 'venta' }))
+          .status,
+      ).toBe(400);
+      expect(
+        (
+          await agente
+            .post('/api/consultas/rapida')
+            .send({ contactoId, operacionBuscadaCodigo: 'permuta' })
+        ).status,
+      ).toBe(400);
     });
   });
+
   describe('Roles de Contacto y listado paginado', () => {
     const prefijo = `${RUN}-R`;
     const ids: string[] = [];
@@ -270,17 +326,23 @@ describe('Comercial — Contactos, Leads y Consultas (integración HTTP real)', 
     it('el catálogo incluye los roles nuevos (cliente, colega, proveedor…)', async () => {
       const res = await agente.get('/api/catalogos/rol_contacto');
       const codigos = res.body.map((v: { codigo: string }) => v.codigo);
-      expect(codigos).toEqual(expect.arrayContaining(['cliente', 'comprador', 'vendedor', 'proveedor', 'colega']));
+      expect(codigos).toEqual(
+        expect.arrayContaining(['cliente', 'comprador', 'vendedor', 'proveedor', 'colega']),
+      );
     });
 
     it('asigna roles nuevos y filtra el listado por rol vigente (con total)', async () => {
       for (const [i, rolCodigo] of ['cliente', 'cliente', 'colega'].entries()) {
-        const res = await agente.post('/api/asignaciones-rol').send({ contactoId: ids[i], rolCodigo });
+        const res = await agente
+          .post('/api/asignaciones-rol')
+          .send({ contactoId: ids[i], rolCodigo });
         expect(res.status).toBe(201);
         if (i === 0) asignaciones.clienteA = res.body.id;
       }
       const clientes = await agente.get('/api/contactos').query({ q: prefijo, rol: 'cliente' });
-      expect(clientes.body.map((c: { id: string }) => c.id).sort()).toEqual([ids[0], ids[1]].sort());
+      expect(clientes.body.map((c: { id: string }) => c.id).sort()).toEqual(
+        [ids[0], ids[1]].sort(),
+      );
       const total = await agente.get('/api/contactos/total').query({ q: prefijo, rol: 'cliente' });
       expect(total.body).toEqual({ total: 2 });
     });

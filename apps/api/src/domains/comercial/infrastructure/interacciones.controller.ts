@@ -14,10 +14,10 @@ export class InteraccionesController {
   @Get()
   listar(
     @Query('contactoId', new ParseUUIDPipe({ optional: true })) contactoId?: string,
-    @Query('leadId', new ParseUUIDPipe({ optional: true })) leadId?: string,
+    @Query('consultaId', new ParseUUIDPipe({ optional: true })) consultaId?: string,
     @Query('propiedadId', new ParseUUIDPipe({ optional: true })) propiedadId?: string,
   ) {
-    return this.interacciones.listar({ contactoId, leadId, propiedadId });
+    return this.interacciones.listar({ contactoId, consultaId, propiedadId });
   }
 
   @Post()
@@ -26,7 +26,11 @@ export class InteraccionesController {
   }
 
   @Patch(':id')
-  editar(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ActualizarInteraccionDto, @CurrentUserId() actorId: string) {
+  editar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ActualizarInteraccionDto,
+    @CurrentUserId() actorId: string,
+  ) {
     return this.interacciones.editar(id, dto, actorId);
   }
 }

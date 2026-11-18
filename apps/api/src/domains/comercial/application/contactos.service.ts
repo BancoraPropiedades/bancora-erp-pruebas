@@ -6,7 +6,10 @@ import { CatalogosService } from '@domains/plataforma/application/catalogos.serv
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
 import { Prisma } from '@prisma/client';
 import type { CrearContactoDto } from '../infrastructure/dto/crear-contacto.dto';
-import { POR_PAGINA_DEFECTO, type ListarContactosQuery } from '../infrastructure/dto/listar-contactos.query';
+import {
+  POR_PAGINA_DEFECTO,
+  type ListarContactosQuery,
+} from '../infrastructure/dto/listar-contactos.query';
 import type { ActualizarContactoDto } from '../infrastructure/dto/actualizar-contacto.dto';
 
 const INCLUDE_ROLES_VIGENTES = {
@@ -41,7 +44,10 @@ export class ContactosService {
     return this.prisma.contacto.findMany({
       where: this.filtro(filtros),
       include: { tipoDocumento: true, asignacionesRol: INCLUDE_ROLES_VIGENTES },
-      orderBy: filtros.orden === 'recientes' ? [{ createdAt: 'desc' }, { id: 'asc' }] : [{ nombreCompleto: 'asc' }, { id: 'asc' }],
+      orderBy:
+        filtros.orden === 'recientes'
+          ? [{ createdAt: 'desc' }, { id: 'asc' }]
+          : [{ nombreCompleto: 'asc' }, { id: 'asc' }],
       skip: ((filtros.pagina ?? 1) - 1) * porPagina,
       take: porPagina,
     });
@@ -76,7 +82,7 @@ export class ContactosService {
       include: {
         tipoDocumento: true,
         asignacionesRol: { include: { rol: true }, orderBy: { vigenteDesde: 'desc' } },
-        _count: { select: { leads: true, consultas: true, conversaciones: true } },
+        _count: { select: { consultas: true, conversaciones: true } },
       },
     });
     if (!contacto || contacto.deletedAt) throw new NotFoundException(`Contacto ${id} no existe.`);
@@ -84,17 +90,31 @@ export class ContactosService {
   }
 
   /** Invariante 1 del Domain Model: no pueden coexistir dos Contactos que representen la misma identidad — reforzado acá porque el `@@unique` de Prisma solo lanza un error genérico de Postgres, no uno legible por el usuario. */
-  private async validarUnicidad(tipoDocumentoId: string, numeroDocumento: string, excluirId?: string) {
+  private async validarUnicidad(
+    tipoDocumentoId: string,
+    numeroDocumento: string,
+    excluirId?: string,
+  ) {
     const existente = await this.prisma.contacto.findFirst({
-      where: { tipoDocumentoId, numeroDocumento, deletedAt: null, id: excluirId ? { not: excluirId } : undefined },
+      where: {
+        tipoDocumentoId,
+        numeroDocumento,
+        deletedAt: null,
+        id: excluirId ? { not: excluirId } : undefined,
+      },
     });
     if (existente) {
-      throw new ConflictException(`Ya existe un Contacto con ese tipo y número de documento (id ${existente.id}).`);
+      throw new ConflictException(
+        `Ya existe un Contacto con ese tipo y número de documento (id ${existente.id}).`,
+      );
     }
   }
 
   async crear(dto: CrearContactoDto, actorId: string) {
-    const tipoDocumentoId = await this.catalogos.obtenerId(CATALOGO_TIPOS.TIPO_DOCUMENTO, dto.tipoDocumentoCodigo);
+    const tipoDocumentoId = await this.catalogos.obtenerId(
+      CATALOGO_TIPOS.TIPO_DOCUMENTO,
+      dto.tipoDocumentoCodigo,
+    );
     await this.validarUnicidad(tipoDocumentoId, dto.numeroDocumento);
     const contacto = await this.prisma.contacto.create({
       data: {
@@ -118,7 +138,11 @@ export class ContactosService {
       action: 'contacto.creado',
       entityType: 'Contacto',
       entityId: contacto.id,
-      after: { nombreCompleto: contacto.nombreCompleto, tipoDocumento: dto.tipoDocumentoCodigo, numeroDocumento: dto.numeroDocumento },
+      after: {
+        nombreCompleto: contacto.nombreCompleto,
+        tipoDocumento: dto.tipoDocumentoCodigo,
+        numeroDocumento: dto.numeroDocumento,
+      },
       occurredAt: new Date(),
     });
     return contacto;
@@ -146,8 +170,16 @@ export class ContactosService {
       action: 'contacto.actualizado',
       entityType: 'Contacto',
       entityId: id,
-      before: { nombreCompleto: actual.nombreCompleto, email: actual.email, telefono: actual.telefono },
-      after: { nombreCompleto: contacto.nombreCompleto, email: contacto.email, telefono: contacto.telefono },
+      before: {
+        nombreCompleto: actual.nombreCompleto,
+        email: actual.email,
+        telefono: actual.telefono,
+      },
+      after: {
+        nombreCompleto: contacto.nombreCompleto,
+        email: contacto.email,
+        telefono: contacto.telefono,
+      },
       occurredAt: new Date(),
     });
     return contacto;
@@ -164,9 +196,14 @@ export class ContactosService {
       where: { id },
       include: {
         asignacionesRol: { include: { rol: true }, orderBy: { vigenteDesde: 'desc' } },
-        leads: { include: { origen: true, estado: true, prioridad: true } },
         consultas: {
-          include: { operacionBuscada: true, presupuestoMoneda: true, estado: true },
+          include: {
+            operacionBuscada: true,
+            presupuestoMoneda: true,
+            estado: true,
+            origen: true,
+            prioridad: true,
+          },
           orderBy: { fecha: 'desc' },
         },
         titularidades: { include: { propiedad: true } },
@@ -184,13 +221,6 @@ export class ContactosService {
         desde: r.vigenteDesde,
         hasta: r.vigenteHasta,
       })),
-      leads: contacto.leads.map((l) => ({
-        origen: l.origen.etiqueta,
-        estado: l.estado.etiqueta,
-        prioridad: l.prioridad?.etiqueta ?? null,
-        creado: l.createdAt,
-        cerrado: l.cerradoAt,
-      })),
       consultas: contacto.consultas.map((c) => ({
         fecha: c.fecha,
         operacionBuscada: c.operacionBuscada?.etiqueta ?? null,
@@ -204,9 +234,14 @@ export class ContactosService {
         cochera: c.cochera,
         observaciones: c.observaciones,
         estado: c.estado.etiqueta,
+        origen: c.origen?.etiqueta ?? null,
+        prioridad: c.prioridad?.etiqueta ?? null,
+        cerrada: c.cerradoAt,
       })),
       titularidades: contacto.titularidades.map((t) => ({
-        propiedad: [t.propiedad.direccionCalle, t.propiedad.direccionAltura].filter(Boolean).join(' '),
+        propiedad: [t.propiedad.direccionCalle, t.propiedad.direccionAltura]
+          .filter(Boolean)
+          .join(' '),
         porcentaje: t.porcentaje,
         vigente: !t.vigenteHasta,
       })),

@@ -2,24 +2,44 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, type ComponentType, type SVGProps } from 'react';
-import { BellIcon, BuildingIcon, CalendarIcon, CheckCircleIcon, PencilIcon, UserCheckIcon, UsersIcon } from '@/shared/lib/icons';
+import {
+  BellIcon,
+  BuildingIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  PencilIcon,
+  UserCheckIcon,
+  UsersIcon,
+} from '@/shared/lib/icons';
 
 /**
  * "+ Nuevo" (revisión de navegación, 2026-11-17): crear algo desde cualquier
  * pantalla sin tener que ir a buscar el botón. Cada alta sigue viviendo en
  * su pantalla; el menú lleva ahí con `?nuevo=<tipo>` y el botón de esa
  * pantalla se abre solo (`useAperturaRemota`). Si ya se está en la
- * pantalla, se le avisa con un evento, sin navegar.
+ * pantalla, se le avisa con un evento, sin navegar. Las altas sin `ruta`
+ * (la consulta en caliente) se abren encima de cualquier pantalla.
  */
-export type TipoNuevo = 'tarea' | 'recordatorio' | 'evento' | 'nota' | 'contacto' | 'lead' | 'propiedad';
+export type TipoNuevo =
+  'consulta' | 'tarea' | 'recordatorio' | 'evento' | 'nota' | 'contacto' | 'propiedad';
 
-export const ACCIONES_NUEVO: { tipo: TipoNuevo; label: string; ruta: string; icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
+export const ACCIONES_NUEVO: {
+  tipo: TipoNuevo;
+  label: string;
+  ruta?: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+}[] = [
+  { tipo: 'consulta', label: 'Consulta (alguien pregunta por una propiedad)', icon: UserCheckIcon },
   { tipo: 'tarea', label: 'Tarea', ruta: '/productividad/tareas', icon: CheckCircleIcon },
   { tipo: 'recordatorio', label: 'Recordatorio', ruta: '/productividad/tareas', icon: BellIcon },
-  { tipo: 'evento', label: 'Evento en la agenda', ruta: '/productividad/agenda', icon: CalendarIcon },
+  {
+    tipo: 'evento',
+    label: 'Evento en la agenda',
+    ruta: '/productividad/agenda',
+    icon: CalendarIcon,
+  },
   { tipo: 'nota', label: 'Nota', ruta: '/productividad/notas', icon: PencilIcon },
   { tipo: 'contacto', label: 'Contacto', ruta: '/comercial/contactos', icon: UsersIcon },
-  { tipo: 'lead', label: 'Lead', ruta: '/comercial/leads', icon: UserCheckIcon },
   { tipo: 'propiedad', label: 'Propiedad', ruta: '/propiedades', icon: BuildingIcon },
 ];
 
@@ -34,7 +54,8 @@ export function useCrearNuevo(): (tipo: TipoNuevo) => void {
     (tipo: TipoNuevo) => {
       const accion = ACCIONES_NUEVO.find((a) => a.tipo === tipo);
       if (!accion) return;
-      if (pathname === accion.ruta) window.dispatchEvent(new CustomEvent(EVENTO, { detail: tipo }));
+      if (!accion.ruta || pathname === accion.ruta)
+        window.dispatchEvent(new CustomEvent(EVENTO, { detail: tipo }));
       else router.push(`${accion.ruta}?${PARAMETRO}=${tipo}`);
     },
     [router, pathname],

@@ -6,7 +6,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import { BellIcon } from '@/shared/lib/icons';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, IconButton } from '@/shared/ui';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  IconButton,
+} from '@/shared/ui';
 import styles from './Campana.module.css';
 
 type TipoNotificacion =
@@ -15,7 +22,7 @@ type TipoNotificacion =
   | 'RECORDATORIO'
   | 'EVENTO_HOY'
   | 'TAREA_ASIGNADA'
-  | 'LEAD_ASIGNADO'
+  | 'CONSULTA_ASIGNADA'
   | 'WEB_DIFERENCIAS';
 
 interface Notificacion {
@@ -33,7 +40,7 @@ const ICONO: Record<TipoNotificacion, string> = {
   TAREA_VENCIDA: '⚠️',
   TAREA_HOY: '✔️',
   TAREA_ASIGNADA: '📥',
-  LEAD_ASIGNADO: '👤',
+  CONSULTA_ASIGNADA: '👤',
   WEB_DIFERENCIAS: '🌐',
 };
 
@@ -93,9 +100,14 @@ export function Campana() {
   return (
     <DropdownMenu onOpenChange={alCambiar}>
       <DropdownMenuTrigger asChild>
-        <IconButton label={noVistas > 0 ? `Notificaciones: ${noVistas} nuevas` : 'Notificaciones'} className={styles.boton}>
+        <IconButton
+          label={noVistas > 0 ? `Notificaciones: ${noVistas} nuevas` : 'Notificaciones'}
+          className={styles.boton}
+        >
           <BellIcon />
-          {noVistas > 0 && <span className={styles.contador}>{noVistas > 9 ? '9+' : noVistas}</span>}
+          {noVistas > 0 && (
+            <span className={styles.contador}>{noVistas > 9 ? '9+' : noVistas}</span>
+          )}
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent wide align="end" className={styles.panel}>
@@ -103,11 +115,18 @@ export function Campana() {
         {items === null ? (
           <p className={styles.vacio}>Cargando…</p>
         ) : items.length === 0 ? (
-          <p className={styles.vacio}>Nada pendiente. Acá aparecen tus tareas vencidas, los recordatorios y eventos de hoy y lo que te asignen.</p>
+          <p className={styles.vacio}>
+            Nada pendiente. Acá aparecen tus tareas vencidas, los recordatorios y eventos de hoy y
+            lo que te asignen.
+          </p>
         ) : (
           <div className={styles.lista}>
             {items.map((n) => (
-              <DropdownMenuItem key={n.id} className={clsx(styles.item, n.nueva && styles.nueva)} onClick={() => router.push(n.href)}>
+              <DropdownMenuItem
+                key={n.id}
+                className={clsx(styles.item, n.nueva && styles.nueva)}
+                onClick={() => router.push(n.href)}
+              >
                 <span className={styles.icono} aria-hidden>
                   {ICONO[n.tipo]}
                 </span>

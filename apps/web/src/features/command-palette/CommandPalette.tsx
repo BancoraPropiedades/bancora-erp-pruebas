@@ -35,7 +35,8 @@ interface Command {
   run: () => void;
 }
 
-type GrupoBusqueda = 'contactos' | 'propiedades' | 'leads' | 'tareas' | 'eventos' | 'interacciones' | 'notas';
+type GrupoBusqueda =
+  'contactos' | 'propiedades' | 'consultas' | 'tareas' | 'eventos' | 'interacciones' | 'notas';
 
 interface ResultadoBusqueda {
   id: string;
@@ -48,7 +49,7 @@ interface ResultadoBusqueda {
 const GRUPOS: Record<GrupoBusqueda, { etiqueta: string; icono: Icono }> = {
   contactos: { etiqueta: 'Contactos', icono: UsersIcon },
   propiedades: { etiqueta: 'Propiedades', icono: BuildingIcon },
-  leads: { etiqueta: 'Leads', icono: UserCheckIcon },
+  consultas: { etiqueta: 'Consultas', icono: UserCheckIcon },
   tareas: { etiqueta: 'Tareas', icono: CheckCircleIcon },
   eventos: { etiqueta: 'Agenda', icono: CalendarIcon },
   interacciones: { etiqueta: 'Interacciones', icono: FileTextIcon },
@@ -58,18 +59,14 @@ const ORDEN_GRUPOS = Object.keys(GRUPOS) as GrupoBusqueda[];
 
 const RECIENTE: Record<TipoReciente, { etiqueta: string; icono: Icono }> = {
   contacto: { etiqueta: 'Contacto', icono: UsersIcon },
-  lead: { etiqueta: 'Lead', icono: UserCheckIcon },
+  consulta: { etiqueta: 'Consulta', icono: UserCheckIcon },
   propiedad: { etiqueta: 'Propiedad', icono: BuildingIcon },
   oferta: { etiqueta: 'Oferta', icono: TagIcon },
 };
 const MIN_CARACTERES = 2;
 
 /** Sin mayúsculas ni acentos, como compara la API. */
-const normalizar = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
+const normalizar = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -79,7 +76,7 @@ export interface CommandPaletteProps {
 /**
  * Buscador general (Ctrl+K / el campo "Buscar o ir a…" del encabezado).
  * Desde 2026-11-17 (pedido del usuario) busca en todo el sistema: contactos,
- * propiedades, Leads, tareas, eventos, interacciones y las notas propias
+ * propiedades, consultas, tareas, eventos, interacciones y las notas propias
  * (`GET /busqueda`), además de las pantallas del menú y el cambio de tema.
  * Desde la revisión de navegación (2026-11-17): sin texto muestra las fichas
  * vistas recientemente, y ofrece las altas de "+ Nuevo" ("nueva tarea"…).
@@ -103,7 +100,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     const lista: Command[] = [];
     for (const area of NAV_AREAS) {
       if (!puedeVer(area.roles, roles)) continue;
-      lista.push({ id: `nav-${area.slug}`, label: area.label, type: 'Ir a', icon: area.icon, run: () => router.push(area.route) });
+      lista.push({
+        id: `nav-${area.slug}`,
+        label: area.label,
+        type: 'Ir a',
+        icon: area.icon,
+        run: () => router.push(area.route),
+      });
       for (const tab of area.tabs) {
         if (!puedeVer(tab.roles, roles) || tab.route === area.route) continue;
         lista.push({
@@ -117,7 +120,14 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       }
     }
     for (const p of PANTALLAS_EXTRA) {
-      lista.push({ id: `nav-${p.slug}`, label: p.label, detalle: p.detalle, type: 'Ir a', icon: p.icon, run: () => router.push(p.route) });
+      lista.push({
+        id: `nav-${p.slug}`,
+        label: p.label,
+        detalle: p.detalle,
+        type: 'Ir a',
+        icon: p.icon,
+        run: () => router.push(p.route),
+      });
     }
     return lista;
   }, [router, roles]);
@@ -173,7 +183,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   // Secciones a mostrar, en orden: pantallas que coinciden y después cada grupo del sistema.
   const secciones = useMemo(() => {
     const filtro = normalizar(q);
-    const coincide = (c: Command) => !filtro || normalizar(`${c.label} ${c.detalle ?? ''}`).includes(filtro);
+    const coincide = (c: Command) =>
+      !filtro || normalizar(`${c.label} ${c.detalle ?? ''}`).includes(filtro);
     const comandos = [...pantallas, tema].filter(coincide);
     const lista: { titulo: string; comandos: Command[] }[] = [];
     // Sin texto: primero lo último que se abrió.
@@ -190,11 +201,14 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       });
     }
     // "nueva tarea", "nuevo contacto"…: también por la palabra "nuevo"/"nueva" o "crear".
-    const altasVisibles = filtro ? altas.filter((c) => coincide(c) || normalizar(`nueva ${c.label.slice(7)}`).includes(filtro)) : [];
+    const altasVisibles = filtro
+      ? altas.filter((c) => coincide(c) || normalizar(`nueva ${c.label.slice(7)}`).includes(filtro))
+      : [];
     if (altasVisibles.length) lista.push({ titulo: 'Crear', comandos: altasVisibles });
     // Sin texto: solo las secciones principales, para no mostrar una lista larguísima.
     const visibles = filtro ? comandos : comandos.filter((c) => !c.detalle);
-    if (visibles.length) lista.push({ titulo: 'Pantallas', comandos: visibles.slice(0, filtro ? 6 : undefined) });
+    if (visibles.length)
+      lista.push({ titulo: 'Pantallas', comandos: visibles.slice(0, filtro ? 6 : undefined) });
     for (const grupo of ORDEN_GRUPOS) {
       const delGrupo = resultados.filter((r) => r.grupo === grupo);
       if (!delGrupo.length) continue;
@@ -229,7 +243,9 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   // La opción activa siempre a la vista al moverse con las flechas.
   useEffect(() => {
-    listRef.current?.querySelector(`[data-indice="${activeIndex}"]`)?.scrollIntoView({ block: 'nearest' });
+    listRef.current
+      ?.querySelector(`[data-indice="${activeIndex}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex]);
 
   function execute(index: number) {
@@ -266,7 +282,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder="Buscar contactos, propiedades, Leads, tareas… o ir a una pantalla"
+                placeholder="Buscar contactos, propiedades, consultas, tareas… o ir a una pantalla"
                 autoComplete="off"
                 aria-label="Buscar en todo el sistema"
               />
@@ -305,7 +321,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               {buscando && <div className={styles.estado}>Buscando…</div>}
               {!buscando && planos.length === 0 && (
                 <div className={styles.empty}>
-                  {buscaEnSistema ? <>Sin resultados para &quot;{q}&quot;</> : 'Escribí al menos 2 letras para buscar en todo el sistema.'}
+                  {buscaEnSistema ? (
+                    <>Sin resultados para &quot;{q}&quot;</>
+                  ) : (
+                    'Escribí al menos 2 letras para buscar en todo el sistema.'
+                  )}
                 </div>
               )}
             </div>

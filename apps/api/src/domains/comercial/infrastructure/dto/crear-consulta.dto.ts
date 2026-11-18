@@ -9,11 +9,13 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 
 /**
- * Creación manual de una Consulta (docs/01_5_DOMAIN_MODEL.md v1.4: puede
- * existir sin Lead — `leadId` es opcional a propósito). Los campos que
+ * Alta de una Consulta (2026-11-18: absorbió al Lead — lleva qué busca y
+ * quién la sigue). Arranca siempre en "nueva"; el agente, si no se indica,
+ * es quien la carga. Los campos que
  * tienen proveniencia (docs/02_DATABASE_DESIGN.md §29.10) se marcan acá
  * como HUMAN_CONFIRMED por el `ConsultasService`, porque este endpoint es
  * carga humana directa — no el pipeline de importación (fuera de alcance
@@ -23,12 +25,28 @@ export class CrearConsultaDto {
   @IsUUID()
   contactoId!: string;
 
+  /** Día de la consulta (sin indicar: hoy). */
+  @IsOptional()
+  @IsDateString()
+  fecha?: string;
+
+  /** De dónde vino el cliente (catálogo `origen_lead`). */
+  @IsOptional()
+  @IsString()
+  origenCodigo?: string;
+
+  @IsOptional()
+  @IsString()
+  prioridadCodigo?: string;
+
   @IsOptional()
   @IsUUID()
-  leadId?: string;
+  agenteAsignadoId?: string;
 
-  @IsDateString()
-  fecha!: string;
+  /** Propiedad (oferta) por la que preguntó, si fue por una puntual. */
+  @IsOptional()
+  @IsUUID()
+  ofertaId?: string;
 
   @IsOptional()
   @IsString()
@@ -72,7 +90,16 @@ export class CrearConsultaDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(5000)
   observaciones?: string;
+
+  @IsOptional()
+  @IsString()
+  proximaAccion?: string;
+
+  @IsOptional()
+  @IsDateString()
+  proximaAccionFecha?: string;
 
   /** Códigos de `caracteristica_propiedad` (Patrón D — compartido con Oferta). */
   @IsOptional()

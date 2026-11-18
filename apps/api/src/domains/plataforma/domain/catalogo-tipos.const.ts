@@ -10,7 +10,6 @@ export const CATALOGO_TIPOS = {
   TIPO_PROPIEDAD: 'tipo_propiedad',
   MONEDA: 'moneda',
   ORIGEN_LEAD: 'origen_lead',
-  ESTADO_LEAD: 'estado_lead',
   PRIORIDAD_LEAD: 'prioridad_lead',
   MOTIVO_PERDIDA_LEAD: 'motivo_perdida_lead',
   ESTADO_CONSULTA: 'estado_consulta',
@@ -60,35 +59,19 @@ export const ROL_EN_CONTRATO = {
   GARANTE: 'garante',
 } as const;
 
-/**
- * Valores semilla de `estado_lead` (docs/01_5_DOMAIN_MODEL.md v1.4) — el
- * conjunto es una propuesta de negocio, no una regla arquitectónica; vive
- * acá porque `LeadsService` necesita conocer los códigos para validar
- * transiciones (docs/02_DATABASE_DESIGN.md §29.13, punto 21: la transición
- * válida es una regla de Aplicación, no de la base de datos).
- */
-export const ESTADO_LEAD = {
-  NUEVO: 'nuevo',
-  CONTACTADO: 'contactado',
-  CALIFICANDO: 'calificando',
-  ACTIVO: 'activo',
-  PROPUESTA: 'propuesta',
-  NEGOCIACION: 'negociacion',
-  CONVERTIDO: 'convertido',
-  PERDIDO: 'perdido',
-  PAUSADO: 'pausado',
-} as const;
-
-export type EstadoLeadCodigo = (typeof ESTADO_LEAD)[keyof typeof ESTADO_LEAD];
-
+/** Embudo de la Consulta (2026-11-18: absorbió al Lead — ver `comercial/domain/consulta-transiciones.ts`). */
 export const ESTADO_CONSULTA = {
   NUEVA: 'nueva',
-  EN_ANALISIS: 'en_analisis',
+  CONTACTADA: 'contactada',
   ACTIVA: 'activa',
-  SATISFECHA: 'satisfecha',
-  CANCELADA: 'cancelada',
-  ARCHIVADA: 'archivada',
+  PROPUESTA: 'propuesta',
+  NEGOCIACION: 'negociacion',
+  GANADA: 'ganada',
+  PERDIDA: 'perdida',
+  PAUSADA: 'pausada',
 } as const;
+
+export type EstadoConsultaCodigo = (typeof ESTADO_CONSULTA)[keyof typeof ESTADO_CONSULTA];
 
 /** Valores semilla de `tipo_evento_agenda` (docs/01_5_DOMAIN_MODEL.md §3). */
 export const TIPO_EVENTO_AGENDA = {

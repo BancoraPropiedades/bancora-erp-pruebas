@@ -1,9 +1,13 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
-import type { Prisma } from '@prisma/client';
+import { type Prisma, TipoEntidadRevisada, TipoPersona } from '@prisma/client';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { GeminiService } from '@infrastructure/gemini/gemini.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
+import {
+  camposCambiados,
+  RevisionesService,
+} from '@domains/plataforma/application/revisiones.service';
 import { CATALOGO_TIPOS, ESTADO_CONSULTA } from '@domains/plataforma/domain/catalogo-tipos.const';
 import {
   confirmarCampo,
@@ -11,18 +15,46 @@ import {
   type CampoConProveniencia,
   type ProvenienciaCampos,
 } from '../domain/consulta-proveniencia';
+import {
+  esEstadoCerrado,
+  ESTADOS_ABIERTOS,
+  MotivoPerdidaRequeridoError,
+  TransicionConsultaInvalidaError,
+  validarMotivoPerdida,
+  validarTransicionConsulta,
+} from '../domain/consulta-transiciones';
+import { claveTelefono, soloDigitos } from '../domain/importacion-contactos';
 import type { ActualizarConsultaDto } from '../infrastructure/dto/actualizar-consulta.dto';
+import type { CambiarEstadoConsultaDto } from '../infrastructure/dto/cambiar-estado-consulta.dto';
 import type { CrearConsultaDto } from '../infrastructure/dto/crear-consulta.dto';
+import type { RegistroRapidoDto } from '../infrastructure/dto/registro-rapido.dto';
 
 const INCLUDE_CONSULTA = {
   contacto: true,
-  lead: { include: { estado: true } },
-  oferta: true,
+  oferta: {
+    include: {
+      operacion: true,
+      moneda: true,
+      propiedad: {
+        select: {
+          id: true,
+          direccionCalle: true,
+          direccionAltura: true,
+          direccionUnidad: true,
+          direccionBarrio: true,
+        },
+      },
+    },
+  },
   canalOrigen: true,
   operacionBuscada: true,
   presupuestoMoneda: true,
   estado: true,
+  origen: true,
+  prioridad: true,
+  motivoPerdida: true,
   caracteristicas: { include: { caracteristica: true } },
+  _count: { select: { interacciones: true } },
 } as const;
 
 /** DTO campo (camelCase, sufijo "Codigo" o valor plano) → clave de `proveniencia_campos` (docs/02_DATABASE_DESIGN.md §29.10). */
@@ -38,13 +70,33 @@ const CAMPO_A_PROVENIENCIA: Record<string, CampoConProveniencia> = {
   cochera: 'cochera',
 };
 
+/** "Hoy" en Argentina, como fecha (`@db.Date`). */
+const hoyArgentina = () =>
+  new Date(`${new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)}T00:00:00Z`);
+
+const limpiar = (texto: string | null | undefined) => {
+  const t = texto?.trim();
+  return t ? t : null;
+};
+
+export interface FiltrosConsultas {
+  contactoId?: string;
+  estadoCodigo?: string;
+  ofertaId?: string;
+  agenteAsignadoId?: string;
+  sinAgente?: boolean;
+  /** Solo las que siguen vivas (ni concretadas ni perdidas). */
+  abiertas?: boolean;
+}
+
 /**
  * Caso de uso: Consulta (docs/01_5_DOMAIN_MODEL.md v1.4; docs/02_DATABASE_DESIGN.md
- * §29.2). El historial de cambios de una Consulta vive en `Auditoria`
- * (reutilización aprobada en la Etapa 2, no una tabla de versionado nueva) —
- * crear una fila nueva de Consulta es una decisión de negocio (¿es una
- * necesidad distinta o la misma que evoluciona?), no algo que este service
- * decida solo.
+ * §29.2). Desde 2026-11-18 (pedido del usuario: "son muy confusas las
+ * diferencias") es la única entidad del seguimiento comercial: qué busca el
+ * contacto y en qué etapa está, quién la sigue, con qué prioridad y de
+ * dónde vino. Reemplaza al Lead (`LeadsService` ya no existe). Toda
+ * mutación queda en `Auditoria`; las observaciones editadas, en el
+ * historial de textos.
  */
 @Injectable()
 export class ConsultasService {
@@ -53,44 +105,71 @@ export class ConsultasService {
     private readonly catalogos: CatalogosService,
     private readonly audit: AuditService,
     private readonly gemini: GeminiService,
+    private readonly revisiones: RevisionesService,
   ) {}
 
-  async crear(dto: CrearConsultaDto, actorId: string) {
-    const [canalOrigenId, operacionBuscadaId, presupuestoMonedaId, estadoId] = await Promise.all([
-      dto.canalOrigenCodigo ? this.catalogos.obtenerId(CATALOGO_TIPOS.CANAL_COMUNICACION, dto.canalOrigenCodigo) : Promise.resolve(undefined),
-      dto.operacionBuscadaCodigo
-        ? this.catalogos.obtenerId(CATALOGO_TIPOS.OPERACION_BUSCADA, dto.operacionBuscadaCodigo)
-        : Promise.resolve(undefined),
-      dto.presupuestoMonedaCodigo ? this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, dto.presupuestoMonedaCodigo) : Promise.resolve(undefined),
+  async crear(dto: CrearConsultaDto, actorId: string, tx: Prisma.TransactionClient = this.prisma) {
+    const agenteAsignadoId = dto.agenteAsignadoId ?? actorId;
+    await this.exigirAgenteActivo(agenteAsignadoId);
+    if (dto.ofertaId) await this.exigirOferta(dto.ofertaId);
+    const opcional = (tipo: string, codigo?: string) =>
+      codigo ? this.catalogos.obtenerId(tipo, codigo) : Promise.resolve(undefined);
+    const [
+      canalOrigenId,
+      operacionBuscadaId,
+      presupuestoMonedaId,
+      estadoId,
+      origenId,
+      prioridadId,
+    ] = await Promise.all([
+      opcional(CATALOGO_TIPOS.CANAL_COMUNICACION, dto.canalOrigenCodigo),
+      opcional(CATALOGO_TIPOS.OPERACION_BUSCADA, dto.operacionBuscadaCodigo),
+      opcional(CATALOGO_TIPOS.MONEDA, dto.presupuestoMonedaCodigo),
       this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_CONSULTA, ESTADO_CONSULTA.NUEVA),
+      opcional(CATALOGO_TIPOS.ORIGEN_LEAD, dto.origenCodigo),
+      opcional(CATALOGO_TIPOS.PRIORIDAD_LEAD, dto.prioridadCodigo),
     ]);
     const caracteristicaIds = dto.caracteristicasCodigos
-      ? await Promise.all(dto.caracteristicasCodigos.map((c) => this.catalogos.obtenerId(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD, c)))
+      ? await Promise.all(
+          dto.caracteristicasCodigos.map((c) =>
+            this.catalogos.obtenerId(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD, c),
+          ),
+        )
       : [];
 
     const provenienciaCampos = this.provenienciaDesdeDto(dto, actorId);
 
-    const consulta = await this.prisma.consulta.create({
+    const consulta = await tx.consulta.create({
       data: {
         contactoId: dto.contactoId,
-        leadId: dto.leadId,
-        fecha: new Date(dto.fecha),
+        fecha: dto.fecha ? new Date(dto.fecha) : hoyArgentina(),
         canalOrigenId,
         operacionBuscadaId,
         presupuestoMonto: dto.presupuestoMonto,
         presupuestoMonedaId,
-        ubicacionBuscada: dto.ubicacionBuscada,
+        ubicacionBuscada: limpiar(dto.ubicacionBuscada),
         ambientes: dto.ambientes,
         dormitorios: dto.dormitorios,
         banos: dto.banos,
         superficieM2: dto.superficieM2,
         cochera: dto.cochera,
-        observaciones: dto.observaciones,
+        observaciones: limpiar(dto.observaciones),
         estadoId,
+        origenId,
+        prioridadId,
+        agenteAsignadoId,
+        ofertaId: dto.ofertaId,
+        proximaAccion: limpiar(dto.proximaAccion),
+        proximaAccionFecha: dto.proximaAccionFecha ? new Date(dto.proximaAccionFecha) : undefined,
         provenienciaCampos: provenienciaCampos as unknown as Prisma.InputJsonValue,
         createdBy: actorId,
         updatedBy: actorId,
-        caracteristicas: { create: caracteristicaIds.map((caracteristicaId) => ({ caracteristicaId, createdBy: actorId })) },
+        caracteristicas: {
+          create: caracteristicaIds.map((caracteristicaId) => ({
+            caracteristicaId,
+            createdBy: actorId,
+          })),
+        },
       },
       include: INCLUDE_CONSULTA,
     });
@@ -100,65 +179,195 @@ export class ConsultasService {
       action: 'consulta.creada',
       entityType: 'Consulta',
       entityId: consulta.id,
-      after: { contactoId: dto.contactoId, leadId: dto.leadId ?? null },
+      after: {
+        contactoId: dto.contactoId,
+        agenteAsignadoId,
+        origen: dto.origenCodigo ?? null,
+        ofertaId: dto.ofertaId ?? null,
+      },
       occurredAt: new Date(),
     });
     return consulta;
   }
 
-  listar(filtros: { contactoId?: string; leadId?: string; estadoCodigo?: string; ofertaId?: string }) {
+  /**
+   * Registro en caliente (2026-11-18): persona + consulta en un paso. Si el
+   * teléfono ya es de un contacto, se usa ese (no se duplica); si no, se da
+   * de alta "Sin documentar" con el teléfono como identificación.
+   */
+  async registroRapido(dto: RegistroRapidoDto, actorId: string) {
+    let contactoId = dto.contactoId;
+    let contactoNuevo = false;
+    if (contactoId) {
+      const existe = await this.prisma.contacto.findFirst({
+        where: { id: contactoId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!existe) throw new NotFoundException('Ese contacto no existe.');
+    } else if (dto.contacto) {
+      const existente = await this.contactoPorTelefono(dto.contacto.telefono);
+      if (existente) contactoId = existente.id;
+      else {
+        const digitos = soloDigitos(dto.contacto.telefono);
+        if (digitos.length < 6)
+          throw new BadRequestException('El teléfono tiene que tener al menos 6 números.');
+        const sinDocumentoId = await this.catalogos.obtenerId(
+          CATALOGO_TIPOS.TIPO_DOCUMENTO,
+          'SIN_DOC',
+        );
+        const creado = await this.prisma.contacto.create({
+          data: {
+            tipoPersona: TipoPersona.FISICA,
+            tipoDocumentoId: sinDocumentoId,
+            numeroDocumento: digitos,
+            nombreCompleto: dto.contacto.nombreCompleto.trim(),
+            telefono: dto.contacto.telefono.trim(),
+            email: dto.contacto.email?.trim() || undefined,
+          },
+          select: { id: true },
+        });
+        contactoId = creado.id;
+        contactoNuevo = true;
+        this.audit.record({
+          actorId,
+          actorType: 'user',
+          action: 'contacto.creado',
+          entityType: 'Contacto',
+          entityId: creado.id,
+          after: {
+            nombreCompleto: dto.contacto.nombreCompleto,
+            tipoDocumento: 'SIN_DOC',
+            origen: 'registro_rapido',
+          },
+          occurredAt: new Date(),
+        });
+      }
+    } else {
+      throw new BadRequestException('Indicá el contacto: uno existente o nombre y teléfono.');
+    }
+
+    const consulta = await this.crear(
+      {
+        contactoId: contactoId,
+        operacionBuscadaCodigo: dto.operacionBuscadaCodigo,
+        ofertaId: dto.ofertaId,
+        presupuestoMonto: dto.presupuestoMonto,
+        presupuestoMonedaCodigo:
+          dto.presupuestoMonto !== undefined ? (dto.presupuestoMonedaCodigo ?? 'USD') : undefined,
+        ubicacionBuscada: dto.ubicacionBuscada,
+        origenCodigo: dto.origenCodigo,
+        agenteAsignadoId: dto.agenteAsignadoId,
+        observaciones: dto.observaciones,
+      },
+      actorId,
+    );
+    return { consulta, contactoId: contactoId, contactoNuevo };
+  }
+
+  /** El contacto vigente con ese teléfono (comparando como la importación: últimos 10 dígitos, sin el "15"). */
+  private async contactoPorTelefono(telefono: string) {
+    const clave = claveTelefono(telefono);
+    if (clave.length < 6) return null;
+    const candidatos = await this.prisma.contacto.findMany({
+      where: {
+        deletedAt: null,
+        OR: [
+          { telefono: { contains: clave.slice(-6) } },
+          { numeroDocumento: { contains: clave.slice(-6) } },
+        ],
+      },
+      select: {
+        id: true,
+        telefono: true,
+        numeroDocumento: true,
+        tipoDocumento: { select: { codigo: true } },
+      },
+      take: 50,
+    });
+    return (
+      candidatos.find(
+        (c) =>
+          (c.telefono && claveTelefono(c.telefono) === clave) ||
+          (c.tipoDocumento.codigo === 'SIN_DOC' && claveTelefono(c.numeroDocumento) === clave),
+      ) ?? null
+    );
+  }
+
+  listar(filtros: FiltrosConsultas) {
     return this.prisma.consulta.findMany({
       where: {
         contactoId: filtros.contactoId,
-        leadId: filtros.leadId,
         ofertaId: filtros.ofertaId,
-        estado: filtros.estadoCodigo ? { codigo: filtros.estadoCodigo } : undefined,
+        agenteAsignadoId: filtros.sinAgente ? null : filtros.agenteAsignadoId,
+        estado: filtros.estadoCodigo
+          ? { codigo: filtros.estadoCodigo }
+          : filtros.abiertas
+            ? { codigo: { in: ESTADOS_ABIERTOS } }
+            : undefined,
       },
       include: INCLUDE_CONSULTA,
-      orderBy: { fecha: 'desc' },
+      orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
     });
   }
 
   async obtener(id: string) {
-    const consulta = await this.prisma.consulta.findUnique({ where: { id }, include: INCLUDE_CONSULTA });
+    const consulta = await this.prisma.consulta.findUnique({
+      where: { id },
+      include: INCLUDE_CONSULTA,
+    });
     if (!consulta) throw new NotFoundException(`Consulta ${id} no existe.`);
     return consulta;
   }
 
   async actualizar(id: string, dto: ActualizarConsultaDto, actorId: string) {
     const actual = await this.obtener(id);
-    const [operacionBuscadaId, presupuestoMonedaId, estadoId] = await Promise.all([
-      dto.operacionBuscadaCodigo
-        ? this.catalogos.obtenerId(CATALOGO_TIPOS.OPERACION_BUSCADA, dto.operacionBuscadaCodigo)
-        : Promise.resolve(undefined),
-      dto.presupuestoMonedaCodigo ? this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, dto.presupuestoMonedaCodigo) : Promise.resolve(undefined),
-      dto.estadoCodigo ? this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_CONSULTA, dto.estadoCodigo) : Promise.resolve(undefined),
+    const opcional = (tipo: string, codigo?: string) =>
+      codigo ? this.catalogos.obtenerId(tipo, codigo) : Promise.resolve(undefined);
+    const [operacionBuscadaId, presupuestoMonedaId, prioridadId, origenId] = await Promise.all([
+      opcional(CATALOGO_TIPOS.OPERACION_BUSCADA, dto.operacionBuscadaCodigo),
+      opcional(CATALOGO_TIPOS.MONEDA, dto.presupuestoMonedaCodigo),
+      opcional(CATALOGO_TIPOS.PRIORIDAD_LEAD, dto.prioridadCodigo),
+      opcional(CATALOGO_TIPOS.ORIGEN_LEAD, dto.origenCodigo),
     ]);
     const provenienciaCampos: ProvenienciaCampos = {
       ...((actual.provenienciaCampos as ProvenienciaCampos | null) ?? {}),
       ...this.provenienciaDesdeDto(dto, actorId),
     };
+    const observaciones = dto.observaciones === undefined ? undefined : limpiar(dto.observaciones);
+    const cambios = camposCambiados({ observaciones: actual.observaciones }, { observaciones });
 
-    const consulta = await this.prisma.consulta.update({
-      where: { id },
-      data: {
-        operacionBuscadaId,
-        presupuestoMonto: dto.presupuestoMonto,
-        presupuestoMonedaId,
-        ubicacionBuscada: dto.ubicacionBuscada,
-        ambientes: dto.ambientes,
-        dormitorios: dto.dormitorios,
-        banos: dto.banos,
-        superficieM2: dto.superficieM2,
-        cochera: dto.cochera,
-        observaciones: dto.observaciones,
-        estadoId,
-        proximaAccion: dto.proximaAccion,
-        proximaAccionFecha: dto.proximaAccionFecha ? new Date(dto.proximaAccionFecha) : undefined,
-        provenienciaCampos: provenienciaCampos as unknown as Prisma.InputJsonValue,
-        updatedBy: actorId,
-      },
-      include: INCLUDE_CONSULTA,
+    const consulta = await this.prisma.$transaction(async (tx) => {
+      // Las observaciones anteriores quedan en el historial (como la descripción del Lead).
+      if (actual.observaciones !== null) {
+        await this.revisiones.registrar(
+          tx,
+          { tipo: TipoEntidadRevisada.CONSULTA, id },
+          cambios,
+          actorId,
+        );
+      }
+      return tx.consulta.update({
+        where: { id },
+        data: {
+          operacionBuscadaId,
+          presupuestoMonto: dto.presupuestoMonto,
+          presupuestoMonedaId,
+          ubicacionBuscada: dto.ubicacionBuscada,
+          ambientes: dto.ambientes,
+          dormitorios: dto.dormitorios,
+          banos: dto.banos,
+          superficieM2: dto.superficieM2,
+          cochera: dto.cochera,
+          observaciones,
+          prioridadId,
+          origenId,
+          proximaAccion: dto.proximaAccion,
+          proximaAccionFecha: dto.proximaAccionFecha ? new Date(dto.proximaAccionFecha) : undefined,
+          provenienciaCampos: provenienciaCampos as unknown as Prisma.InputJsonValue,
+          updatedBy: actorId,
+        },
+        include: INCLUDE_CONSULTA,
+      });
     });
     this.audit.record({
       actorId,
@@ -166,6 +375,75 @@ export class ConsultasService {
       action: 'consulta.actualizada',
       entityType: 'Consulta',
       entityId: id,
+      // El texto de las observaciones no va a la auditoría: solo que cambiaron.
+      after: {
+        prioridad: dto.prioridadCodigo,
+        origen: dto.origenCodigo,
+        observacionesModificadas: cambios.length > 0 || undefined,
+      },
+      occurredAt: new Date(),
+    });
+    return consulta;
+  }
+
+  async cambiarEstado(id: string, dto: CambiarEstadoConsultaDto, actorId: string) {
+    const actual = await this.obtener(id);
+    const desde = actual.estado.codigo;
+    const hacia = dto.estadoCodigo;
+    const motivoPerdidaId = dto.motivoPerdidaCodigo
+      ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MOTIVO_PERDIDA_LEAD, dto.motivoPerdidaCodigo)
+      : null;
+    try {
+      validarTransicionConsulta(desde, hacia);
+      validarMotivoPerdida(hacia, motivoPerdidaId);
+    } catch (error) {
+      if (
+        error instanceof TransicionConsultaInvalidaError ||
+        error instanceof MotivoPerdidaRequeridoError
+      ) {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+    const estadoId = await this.catalogos.obtenerId(CATALOGO_TIPOS.ESTADO_CONSULTA, hacia);
+    const consulta = await this.prisma.consulta.update({
+      where: { id },
+      data: {
+        estadoId,
+        motivoPerdidaId,
+        cerradoAt: esEstadoCerrado(hacia) ? new Date() : null,
+        updatedBy: actorId,
+      },
+      include: INCLUDE_CONSULTA,
+    });
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'consulta.estado_cambiado',
+      entityType: 'Consulta',
+      entityId: id,
+      before: { estado: desde },
+      after: { estado: hacia, motivoPerdida: dto.motivoPerdidaCodigo ?? null },
+      occurredAt: new Date(),
+    });
+    return consulta;
+  }
+
+  async asignarAgente(id: string, agenteAsignadoId: string, actorId: string) {
+    await this.obtener(id);
+    await this.exigirAgenteActivo(agenteAsignadoId);
+    const consulta = await this.prisma.consulta.update({
+      where: { id },
+      data: { agenteAsignadoId, updatedBy: actorId },
+      include: INCLUDE_CONSULTA,
+    });
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'consulta.agente_asignado',
+      entityType: 'Consulta',
+      entityId: id,
+      after: { agenteAsignadoId },
       occurredAt: new Date(),
     });
     return consulta;
@@ -173,10 +451,17 @@ export class ConsultasService {
 
   async confirmarCampo(id: string, campo: CampoConProveniencia, actorId: string) {
     const actual = await this.obtener(id);
-    const provenienciaCampos = confirmarCampo(actual.provenienciaCampos as ProvenienciaCampos | null, campo, actorId);
+    const provenienciaCampos = confirmarCampo(
+      actual.provenienciaCampos as ProvenienciaCampos | null,
+      campo,
+      actorId,
+    );
     const consulta = await this.prisma.consulta.update({
       where: { id },
-      data: { provenienciaCampos: provenienciaCampos as unknown as Prisma.InputJsonValue, updatedBy: actorId },
+      data: {
+        provenienciaCampos: provenienciaCampos as unknown as Prisma.InputJsonValue,
+        updatedBy: actorId,
+      },
       include: INCLUDE_CONSULTA,
     });
     this.audit.record({
@@ -191,34 +476,10 @@ export class ConsultasService {
     return consulta;
   }
 
-  async vincularLead(id: string, leadId: string, actorId: string) {
-    await this.obtener(id);
-    if (!(await this.prisma.lead.findUnique({ where: { id: leadId } }))) {
-      throw new NotFoundException(`Lead ${leadId} no existe.`);
-    }
-    const consulta = await this.prisma.consulta.update({
-      where: { id },
-      data: { leadId, updatedBy: actorId },
-      include: INCLUDE_CONSULTA,
-    });
-    this.audit.record({
-      actorId,
-      actorType: 'user',
-      action: 'consulta.vinculada_lead',
-      entityType: 'Consulta',
-      entityId: id,
-      after: { leadId },
-      occurredAt: new Date(),
-    });
-    return consulta;
-  }
-
   /** Interés explícito en una Oferta — referencia de lectura/asociación (docs/01_SYSTEM_ARCHITECTURE.md §7.5), no un match calculado ni una reserva. */
   async vincularOferta(id: string, ofertaId: string, actorId: string) {
     await this.obtener(id);
-    if (!(await this.prisma.oferta.findUnique({ where: { id: ofertaId } }))) {
-      throw new NotFoundException(`Oferta ${ofertaId} no existe.`);
-    }
+    await this.exigirOferta(ofertaId);
     const consulta = await this.prisma.consulta.update({
       where: { id },
       data: { ofertaId, updatedBy: actorId },
@@ -234,6 +495,22 @@ export class ConsultasService {
       occurredAt: new Date(),
     });
     return consulta;
+  }
+
+  private async exigirOferta(ofertaId: string) {
+    if (!(await this.prisma.oferta.findUnique({ where: { id: ofertaId }, select: { id: true } }))) {
+      throw new NotFoundException(`Oferta ${ofertaId} no existe.`);
+    }
+  }
+
+  /** El agente tiene que ser un usuario activo (no hay FK: ver la nota de `agenteAsignadoId` en el schema). */
+  private async exigirAgenteActivo(usuarioId: string) {
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { deletedAt: true },
+    });
+    if (!usuario || usuario.deletedAt)
+      throw new BadRequestException('El agente elegido no es un usuario activo.');
   }
 
   /**
@@ -291,7 +568,8 @@ export class ConsultasService {
 
     const comoTexto = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
     const comoNumero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-    const comoCodigo = (v: unknown, validos: Set<string>) => (typeof v === 'string' && validos.has(v) ? v : null);
+    const comoCodigo = (v: unknown, validos: Set<string>) =>
+      typeof v === 'string' && validos.has(v) ? v : null;
 
     return {
       canalOrigenCodigo: comoCodigo(sugerido.canalOrigenCodigo, canalesValidos),
@@ -305,7 +583,9 @@ export class ConsultasService {
       superficieM2: comoNumero(sugerido.superficieM2),
       cochera: typeof sugerido.cochera === 'boolean' ? sugerido.cochera : null,
       caracteristicasCodigos: Array.isArray(sugerido.caracteristicasCodigos)
-        ? sugerido.caracteristicasCodigos.filter((c): c is string => typeof c === 'string' && caracteristicasValidas.has(c))
+        ? sugerido.caracteristicasCodigos.filter(
+            (c): c is string => typeof c === 'string' && caracteristicasValidas.has(c),
+          )
         : [],
     };
   }

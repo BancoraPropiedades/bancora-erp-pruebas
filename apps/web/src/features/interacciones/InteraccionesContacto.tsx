@@ -5,10 +5,20 @@ import { HistorialVersiones } from '@/features/historial/HistorialVersiones';
 import { PropiedadSelector } from '@/features/propiedad-selector/PropiedadSelector';
 import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
-import type { Interaccion, Lead, TipoInteraccion } from '@/shared/lib/api/types';
+import type { Consulta, Interaccion, TipoInteraccion } from '@/shared/lib/api/types';
+import { resumenBusqueda } from '@/shared/lib/consultas';
 import { formatFechaHora } from '@/shared/lib/format';
 import { PencilIcon, PlusIcon } from '@/shared/lib/icons';
-import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger, IconButton } from '@/shared/ui';
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogTrigger,
+  IconButton,
+} from '@/shared/ui';
 import styles from './interacciones.module.css';
 
 export const ETIQUETA_INTERACCION: Record<TipoInteraccion, string> = {
@@ -29,29 +39,33 @@ function aLocal(fecha: Date): string {
 /**
  * Historial de interacciones de un Contacto (2026-11-12, punto 1d / 4.1 del
  * plan de mejoras): registro rápido de llamadas, WhatsApp, visitas… con un
- * resumen. Desde la ficha del Contacto (todas) o la de un Lead (las de ese
- * Lead, que queda elegido). Cada uno edita las suyas; la versión anterior
+ * resumen. Desde la ficha del Contacto (todas) o la de una Consulta (las de
+ * esa consulta, que queda elegida). Cada uno edita las suyas; la versión anterior
  * queda a la vista.
  */
 export function InteraccionesContacto({
   contactoId,
-  leads = [],
-  leadFijo,
+  consultas = [],
+  consultaFija,
 }: {
   contactoId: string;
-  /** Leads del Contacto, para atar la interacción a uno. */
-  leads?: Lead[];
-  /** Desde la ficha de un Lead: solo las de ese Lead, y las nuevas quedan atadas a él. */
-  leadFijo?: string;
+  /** Consultas del Contacto, para atar la interacción a una. */
+  consultas?: Consulta[];
+  /** Desde la ficha de una Consulta: solo las de esa consulta, y las nuevas quedan atadas a ella. */
+  consultaFija?: string;
 }) {
   const { usuario } = useSession();
   const [interacciones, setInteracciones] = useState<Interaccion[] | null>(null);
 
   const recargar = useCallback(() => {
-    apiGet<Interaccion[]>(leadFijo ? `/interacciones?leadId=${leadFijo}` : `/interacciones?contactoId=${contactoId}`)
+    apiGet<Interaccion[]>(
+      consultaFija
+        ? `/interacciones?consultaId=${consultaFija}`
+        : `/interacciones?contactoId=${contactoId}`,
+    )
       .then(setInteracciones)
       .catch(() => setInteracciones([]));
-  }, [contactoId, leadFijo]);
+  }, [contactoId, consultaFija]);
 
   useEffect(() => {
     recargar();
@@ -61,7 +75,12 @@ export function InteraccionesContacto({
     <div>
       <div className={styles.encabezado}>
         <h2>Interacciones ({interacciones?.length ?? 0})</h2>
-        <InteraccionDialog contactoId={contactoId} leads={leads} leadFijo={leadFijo} onGuardada={recargar} />
+        <InteraccionDialog
+          contactoId={contactoId}
+          consultas={consultas}
+          consultaFija={consultaFija}
+          onGuardada={recargar}
+        />
       </div>
       {interacciones === null ? null : interacciones.length === 0 ? (
         <p className={styles.vacio}>Todavía no se registró ninguna llamada, mensaje o visita.</p>
@@ -73,14 +92,22 @@ export function InteraccionesContacto({
                 <Badge variant="neutral">{ETIQUETA_INTERACCION[i.tipo]}</Badge>
                 <span className={styles.fecha}>{formatFechaHora(i.fecha)}</span>
                 {i.autor.id === usuario?.id && (
-                  <InteraccionDialog contactoId={contactoId} leads={leads} leadFijo={leadFijo} interaccion={i} onGuardada={recargar} />
+                  <InteraccionDialog
+                    contactoId={contactoId}
+                    consultas={consultas}
+                    consultaFija={consultaFija}
+                    interaccion={i}
+                    onGuardada={recargar}
+                  />
                 )}
               </div>
               <p className={styles.resumen}>{i.resumen}</p>
               <p className={styles.meta}>
                 {i.autor.nombreCompleto}
                 {i.propiedad && ` · ${i.propiedad.direccionCalle} ${i.propiedad.direccionAltura}`}
-                {!leadFijo && i.lead && ` · Lead: ${i.lead.descripcion?.slice(0, 40) ?? i.lead.estado.etiqueta}`}
+                {!consultaFija &&
+                  i.consulta &&
+                  ` · Consulta: ${i.consulta.operacionBuscada?.etiqueta ?? i.consulta.observaciones?.slice(0, 40) ?? i.consulta.estado.etiqueta}`}
                 {i.editadaAt && (
                   <>
                     {' · '}
@@ -108,14 +135,14 @@ export function InteraccionesContacto({
 
 function InteraccionDialog({
   contactoId,
-  leads,
-  leadFijo,
+  consultas,
+  consultaFija,
   interaccion,
   onGuardada,
 }: {
   contactoId: string;
-  leads: Lead[];
-  leadFijo?: string;
+  consultas: Consulta[];
+  consultaFija?: string;
   interaccion?: Interaccion;
   onGuardada: () => void;
 }) {
@@ -124,7 +151,7 @@ function InteraccionDialog({
   const [tipo, setTipo] = useState<TipoInteraccion>('LLAMADA');
   const [fecha, setFecha] = useState('');
   const [resumen, setResumen] = useState('');
-  const [leadId, setLeadId] = useState('');
+  const [consultaId, setConsultaId] = useState('');
   const [propiedadId, setPropiedadId] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -140,10 +167,10 @@ function InteraccionDialog({
       setTipo('LLAMADA');
       setFecha(aLocal(new Date()));
       setResumen('');
-      setLeadId(leadFijo ?? '');
+      setConsultaId(consultaFija ?? '');
       setPropiedadId('');
     }
-  }, [abierto, interaccion, leadFijo]);
+  }, [abierto, interaccion, consultaFija]);
 
   async function guardar() {
     setEnviando(true);
@@ -158,7 +185,7 @@ function InteraccionDialog({
           tipo,
           fecha: fechaIso,
           resumen,
-          leadId: leadId || undefined,
+          consultaId: consultaId || undefined,
           propiedadId: propiedadId || undefined,
         });
       }
@@ -203,7 +230,11 @@ function InteraccionDialog({
             </div>
             <label>
               Cuándo
-              <input type="datetime-local" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+              <input
+                type="datetime-local"
+                value={fecha}
+                onChange={(e) => setFecha(e.target.value)}
+              />
             </label>
             <label>
               Resumen
@@ -216,14 +247,15 @@ function InteraccionDialog({
                 autoFocus
               />
             </label>
-            {!editando && !leadFijo && leads.length > 0 && (
+            {!editando && !consultaFija && consultas.length > 0 && (
               <label>
-                Lead (opcional)
-                <select value={leadId} onChange={(e) => setLeadId(e.target.value)}>
-                  <option value="">Sin Lead</option>
-                  {leads.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.estado.etiqueta} · {l.descripcion?.slice(0, 50) ?? l.origen.etiqueta}
+                Consulta (opcional)
+                <select value={consultaId} onChange={(e) => setConsultaId(e.target.value)}>
+                  <option value="">Ninguna en particular</option>
+                  {consultas.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.estado.etiqueta} ·{' '}
+                      {resumenBusqueda(c) || c.observaciones?.slice(0, 50) || 'Consulta'}
                     </option>
                   ))}
                 </select>
@@ -232,10 +264,18 @@ function InteraccionDialog({
             {!editando && (
               <label>
                 Propiedad (opcional)
-                <PropiedadSelector value={propiedadId} onChange={(id) => setPropiedadId(id)} permitirAlta={false} />
+                <PropiedadSelector
+                  value={propiedadId}
+                  onChange={(id) => setPropiedadId(id)}
+                  permitirAlta={false}
+                />
               </label>
             )}
-            {editando && <p className={styles.ayuda}>La versión anterior queda guardada y cualquiera del equipo la puede ver.</p>}
+            {editando && (
+              <p className={styles.ayuda}>
+                La versión anterior queda guardada y cualquiera del equipo la puede ver.
+              </p>
+            )}
             {error && <p className={styles.error}>{error}</p>}
           </div>
         </DialogBody>
@@ -243,7 +283,11 @@ function InteraccionDialog({
           <Button variant="ghost" onClick={() => setAbierto(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" disabled={!resumen.trim() || !fecha || enviando} onClick={guardar}>
+          <Button
+            variant="primary"
+            disabled={!resumen.trim() || !fecha || enviando}
+            onClick={guardar}
+          >
             {enviando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Registrar'}
           </Button>
         </DialogFooter>

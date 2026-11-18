@@ -13,7 +13,7 @@ export interface CambioDeCampo {
  * del usuario: cada uno puede editar lo que escribió él, y la versión
  * anterior queda guardada — el historial sigue siendo verídico e
  * inmodificable. Lo usan la bitácora de Propiedades, las interacciones con
- * Contactos y la descripción de los Leads.
+ * Contactos y las observaciones de las Consultas.
  */
 @Injectable()
 export class RevisionesService {
@@ -21,7 +21,8 @@ export class RevisionesService {
 
   /** Solo el autor edita lo suyo — tampoco el administrador lo de otro. */
   exigirAutor(autorId: string, actorId: string, que = 'este texto'): void {
-    if (autorId !== actorId) throw new ForbiddenException(`Solo quien escribió ${que} lo puede editar.`);
+    if (autorId !== actorId)
+      throw new ForbiddenException(`Solo quien escribió ${que} lo puede editar.`);
   }
 
   /** Guarda los valores anteriores de los campos que cambiaron (dentro de la transacción de la edición). */
@@ -46,14 +47,23 @@ export class RevisionesService {
   listar(entidadTipo: TipoEntidadRevisada, entidadId: string) {
     return this.prisma.revisionTexto.findMany({
       where: { entidadTipo, entidadId },
-      select: { id: true, campo: true, valorAnterior: true, editadoAt: true, editadoPor: { select: { id: true, nombreCompleto: true } } },
+      select: {
+        id: true,
+        campo: true,
+        valorAnterior: true,
+        editadoAt: true,
+        editadoPor: { select: { id: true, nombreCompleto: true } },
+      },
       orderBy: { editadoAt: 'desc' },
     });
   }
 }
 
 /** Compara valores viejos y nuevos y devuelve solo los que cambiaron (los no enviados no cuentan). */
-export function camposCambiados(antes: Record<string, string | null>, despues: Record<string, string | null | undefined>): CambioDeCampo[] {
+export function camposCambiados(
+  antes: Record<string, string | null>,
+  despues: Record<string, string | null | undefined>,
+): CambioDeCampo[] {
   return Object.entries(despues)
     .filter(([campo, nuevo]) => nuevo !== undefined && (nuevo ?? null) !== (antes[campo] ?? null))
     .map(([campo]) => ({ campo, valorAnterior: antes[campo] ?? null }));

@@ -59,6 +59,9 @@ const nextConfig = {
       { source: '/operacion-inmobiliaria/propiedades/:path*', destination: '/propiedades/:path*', permanent: false },
       { source: '/operacion-inmobiliaria/ofertas/:path*', destination: '/propiedades/ofertas/:path*', permanent: false },
       { source: '/operacion-inmobiliaria/:path*', destination: '/propiedades', permanent: false },
+      // Lead + Consulta → Consulta (2026-11-18): los leads viejos conservan su id como consulta.
+      { source: '/comercial/leads', destination: '/comercial/consultas', permanent: false },
+      { source: '/comercial/leads/:id', destination: '/comercial/consultas/:id', permanent: false },
       { source: '/productividad', destination: '/productividad/tareas', permanent: false },
       { source: '/plataforma', destination: '/plataforma/mi-cuenta', permanent: false },
     ];

@@ -8,14 +8,12 @@ import { ConsultasService } from './application/consultas.service';
 import { ConversacionesService } from './application/conversaciones.service';
 import { ImportacionContactosService } from './application/importacion-contactos.service';
 import { InteraccionesService } from './application/interacciones.service';
-import { LeadsService } from './application/leads.service';
 import { AsignacionesRolController } from './infrastructure/asignaciones-rol.controller';
 import { ContactosController } from './infrastructure/contactos.controller';
 import { ConsultasController } from './infrastructure/consultas.controller';
 import { ConversacionesController } from './infrastructure/conversaciones.controller';
 import { ImportacionContactosController } from './infrastructure/importacion-contactos.controller';
 import { InteraccionesController } from './infrastructure/interacciones.controller';
-import { LeadsController } from './infrastructure/leads.controller';
 
 /**
  * Dominio Comercial (docs/01_SYSTEM_ARCHITECTURE.md §5).
@@ -27,8 +25,9 @@ import { LeadsController } from './infrastructure/leads.controller';
  * (`CatalogosService`), que es infraestructura transversal, no otro
  * dominio de negocio (docs/01_SYSTEM_ARCHITECTURE.md §7).
  *
- * Etapa 3 (CRM): implementación de Lead, Consulta y lectura de
- * Conversación/Mensaje (docs/01_5_DOMAIN_MODEL.md v1.4).
+ * Etapa 3 (CRM): Consulta y lectura de Conversación/Mensaje
+ * (docs/01_5_DOMAIN_MODEL.md v1.4). Desde 2026-11-18 la Consulta absorbió
+ * al Lead (ya no hay `LeadsService`).
  *
  * Vertical slice (docs/02_DATABASE_DESIGN.md v1.3 §31): Contacto deja de
  * ser de solo lectura (alta/edición básica) y se implementa Asignación de
@@ -41,8 +40,22 @@ import { LeadsController } from './infrastructure/leads.controller';
  */
 @Module({
   imports: [PlataformaModule, AuditModule, GeminiModule],
-  providers: [ContactosService, LeadsService, ConsultasService, ConversacionesService, AsignacionesRolService, InteraccionesService, ImportacionContactosService],
-  controllers: [ImportacionContactosController, ContactosController, LeadsController, ConsultasController, ConversacionesController, AsignacionesRolController, InteraccionesController],
-  exports: [ContactosService, LeadsService, ConsultasService, ConversacionesService, AsignacionesRolService],
+  providers: [
+    ContactosService,
+    ConsultasService,
+    ConversacionesService,
+    AsignacionesRolService,
+    InteraccionesService,
+    ImportacionContactosService,
+  ],
+  controllers: [
+    ImportacionContactosController,
+    ContactosController,
+    ConsultasController,
+    ConversacionesController,
+    AsignacionesRolController,
+    InteraccionesController,
+  ],
+  exports: [ContactosService, ConsultasService, ConversacionesService, AsignacionesRolService],
 })
 export class ComercialModule {}
