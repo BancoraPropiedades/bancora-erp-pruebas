@@ -1,49 +1,106 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { apiGet, apiPost } from '@/shared/lib/api/client';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CampoCumpleanos,
   cumpleanosParaApi,
   cumpleanosVacio,
+  type ValorCumpleanos,
 } from '@/features/cumpleanos/CampoCumpleanos';
+import { useBorrador } from '@/features/consulta-rapida/borrador';
+import {
+  CamposConsulta,
+  consultaParaApi,
+  consultaVacia,
+  crearTareaResponder,
+  esConsultaVacia,
+  type BorradorConsulta,
+} from '@/features/consulta-rapida/CamposConsulta';
+import { useCoincidencias } from '@/features/consulta-rapida/useCoincidencias';
+import consultaStyles from '@/features/consulta-rapida/ConsultaRapida.module.css';
+import { apiGet, apiPost } from '@/shared/lib/api/client';
+import { useSession } from '@/shared/lib/api/session';
 import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
-import { Button, DialogBody, DialogFooter } from '@/shared/ui';
+import { Button, DialogBody, DialogFooter, Switch } from '@/shared/ui';
 import styles from './ContactoForm.module.css';
 
+const SIN_DOC = 'SIN_DOC';
+const soloDigitos = (t: string) => t.replace(/\D/g, '');
+
+interface Campos {
+  tipoPersona: 'FISICA' | 'JURIDICA';
+  tipoDocumentoCodigo: string;
+  numeroDocumento: string;
+  nombreCompleto: string;
+  email: string;
+  telefono: string;
+  direccionCalle: string;
+  direccionAltura: string;
+  direccionBarrio: string;
+  notas: string;
+  cumpleanos: ValorCumpleanos;
+}
+
+interface Borrador {
+  campos: Campos;
+  conConsulta: boolean;
+  consulta: BorradorConsulta;
+  elegido: { id: string; nombreCompleto: string } | null;
+}
+
+const camposIniciales = (textoInicial: string, tipoDocumentoCodigo: string): Campos => {
+  const esNumero = /^[\d.\s-]+$/.test(textoInicial);
+  return {
+    tipoPersona: 'FISICA',
+    tipoDocumentoCodigo,
+    numeroDocumento: esNumero ? soloDigitos(textoInicial) : '',
+    nombreCompleto: esNumero ? '' : textoInicial,
+    email: '',
+    telefono: '',
+    direccionCalle: '',
+    direccionAltura: '',
+    direccionBarrio: '',
+    notas: '',
+    cumpleanos: cumpleanosVacio,
+  };
+};
+
 /**
- * Formulario de alta de Contacto (docs/02_DATABASE_DESIGN.md §5). Lo usan el
- * botón "Nuevo Contacto" y la creación en línea de `ContactoSelector`
- * (2026-10-07). Renderiza el cuerpo y el pie de un diálogo; quien lo usa
- * decide qué hacer con el Contacto creado.
+ * Alta de Contacto (docs/02_DATABASE_DESIGN.md §5). Renderiza el cuerpo y el
+ * pie de un diálogo; quien lo usa decide qué hacer con el Contacto creado.
+ *
+ * - Desde un selector (creación en línea, 2026-10-07): solo los datos de la persona.
+ * - Con `conConsulta` (botón "Nuevo contacto", 2026-11-18, pedido del
+ *   usuario): pensado para cargar mientras se habla — nombre y teléfono
+ *   arriba, enseguida qué busca (la consulta se crea junto con el contacto)
+ *   y el resto de los datos plegado. Sin documento: queda "Sin
+ *   documentar" con el teléfono. Si el teléfono ya es de alguien, ofrece
+ *   cargarle la consulta a esa persona. Todo queda como borrador hasta guardar.
  */
 export function ContactoForm({
   textoInicial = '',
   onCreado,
   onCancelar,
+  conConsulta: permitirConsulta = false,
 }: {
   /** Lo que el usuario venía escribiendo en el buscador: si son solo dígitos es el documento; si no, el nombre. */
   textoInicial?: string;
   onCreado: (contacto: Contacto) => void;
   onCancelar: () => void;
+  conConsulta?: boolean;
 }) {
-  const esNumero = /^[\d.\s-]+$/.test(textoInicial);
+  const { usuario } = useSession();
   const [tiposDocumento, setTiposDocumento] = useState<CatalogoValor[]>([]);
-  const [tipoPersona, setTipoPersona] = useState<'FISICA' | 'JURIDICA'>('FISICA');
-  const [tipoDocumentoCodigo, setTipoDocumentoCodigo] = useState('');
-  const [numeroDocumento, setNumeroDocumento] = useState(
-    esNumero ? textoInicial.replace(/\D/g, '') : '',
+  const [c, setC] = useState<Campos>(() =>
+    camposIniciales(textoInicial, permitirConsulta ? SIN_DOC : ''),
   );
-  const [nombreCompleto, setNombreCompleto] = useState(esNumero ? '' : textoInicial);
-  const [email, setEmail] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [direccionCalle, setDireccionCalle] = useState('');
-  const [direccionAltura, setDireccionAltura] = useState('');
-  const [direccionBarrio, setDireccionBarrio] = useState('');
-  const [notas, setNotas] = useState('');
-  const [cumpleanos, setCumpleanos] = useState(cumpleanosVacio);
+  const [conConsulta, setConConsulta] = useState(permitirConsulta);
+  const [consulta, setConsulta] = useState<BorradorConsulta>(consultaVacia(usuario?.id ?? ''));
+  const [elegido, setElegido] = useState<Borrador['elegido']>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const set = <K extends keyof Campos>(campo: K, v: Campos[K]) =>
+    setC((prev) => ({ ...prev, [campo]: v }));
 
   useEffect(() => {
     apiGet<CatalogoValor[]>('/catalogos/tipo_documento')
@@ -51,115 +108,307 @@ export function ContactoForm({
       .catch(() => setTiposDocumento([]));
   }, []);
 
-  const valido =
-    tipoDocumentoCodigo !== '' && numeroDocumento.trim() !== '' && nombreCompleto.trim() !== '';
+  const borrador = useMemo<Borrador>(
+    () => ({ campos: c, conConsulta, consulta, elegido }),
+    [c, conConsulta, consulta, elegido],
+  );
+  const { recuperado, descartar } = useBorrador<Borrador>(
+    permitirConsulta && usuario ? `bancora-borrador-contacto:${usuario.id}` : null,
+    borrador,
+    (b) => {
+      setC({ ...camposIniciales('', SIN_DOC), ...b.campos });
+      setConConsulta(b.conConsulta ?? true);
+      setConsulta({ ...consultaVacia(usuario?.id ?? ''), ...b.consulta });
+      setElegido(b.elegido ?? null);
+    },
+    permitirConsulta,
+    !c.nombreCompleto.trim() && !c.telefono.trim() && !elegido && esConsultaVacia(consulta),
+  );
+
+  const coincidencias = useCoincidencias(
+    c.telefono,
+    c.nombreCompleto,
+    permitirConsulta && !elegido,
+  );
+  const sinDocumento = c.tipoDocumentoCodigo === SIN_DOC;
+  const documentoOk = sinDocumento
+    ? soloDigitos(c.telefono).length >= 6
+    : c.tipoDocumentoCodigo !== '' && c.numeroDocumento.trim() !== '';
+  const consultaOk = !conConsulta || consulta.operacion !== null;
+  const valido = elegido
+    ? consulta.operacion !== null
+    : c.nombreCompleto.trim().length >= 2 && documentoOk && consultaOk;
+
+  function empezarDeCero() {
+    descartar();
+    setC(camposIniciales('', SIN_DOC));
+    setConConsulta(true);
+    setConsulta(consultaVacia(usuario?.id ?? ''));
+    setElegido(null);
+  }
+
+  async function crearConsulta(contactoId: string, nombre: string) {
+    await apiPost('/consultas', { contactoId, ...consultaParaApi(consulta) });
+    await crearTareaResponder(consulta, contactoId, nombre, usuario?.id);
+  }
 
   async function crear() {
     if (!valido) return;
     setEnviando(true);
     setError(null);
     try {
+      // La persona ya estaba cargada: solo su consulta nueva.
+      if (elegido) {
+        await crearConsulta(elegido.id, elegido.nombreCompleto);
+        descartar();
+        onCreado(await apiGet<Contacto>(`/contactos/${elegido.id}`));
+        return;
+      }
       const contacto = await apiPost<Contacto>('/contactos', {
-        tipoPersona,
-        tipoDocumentoCodigo,
-        numeroDocumento: numeroDocumento.trim(),
-        nombreCompleto: nombreCompleto.trim(),
-        email: email || undefined,
-        telefono: telefono || undefined,
-        direccionCalle: direccionCalle || undefined,
-        direccionAltura: direccionAltura || undefined,
-        direccionBarrio: direccionBarrio || undefined,
-        notas: notas || undefined,
-        ...(cumpleanos.dia || cumpleanos.mes ? cumpleanosParaApi(cumpleanos) : {}),
+        tipoPersona: c.tipoPersona,
+        tipoDocumentoCodigo: c.tipoDocumentoCodigo,
+        numeroDocumento: sinDocumento ? soloDigitos(c.telefono) : c.numeroDocumento.trim(),
+        nombreCompleto: c.nombreCompleto.trim(),
+        email: c.email.trim() || undefined,
+        telefono: c.telefono.trim() || undefined,
+        direccionCalle: c.direccionCalle || undefined,
+        direccionAltura: c.direccionAltura || undefined,
+        direccionBarrio: c.direccionBarrio || undefined,
+        notas: c.notas || undefined,
+        ...(c.cumpleanos.dia || c.cumpleanos.mes ? cumpleanosParaApi(c.cumpleanos) : {}),
       });
+      if (conConsulta) {
+        try {
+          await crearConsulta(contacto.id, contacto.nombreCompleto);
+        } catch (err) {
+          // El contacto ya existe: reintentar solo crea la consulta.
+          setElegido({ id: contacto.id, nombreCompleto: contacto.nombreCompleto });
+          setError(
+            `El contacto quedó creado, pero la consulta no: ${err instanceof Error ? err.message : 'error desconocido'}. Probá guardar de nuevo.`,
+          );
+          return;
+        }
+      }
+      descartar();
       onCreado(contacto);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo crear el Contacto.');
+      setError(err instanceof Error ? err.message : 'No se pudo crear el contacto.');
     } finally {
       setEnviando(false);
     }
   }
 
+  const persona = (
+    <>
+      <label>
+        Nombre completo / razón social
+        <input
+          value={c.nombreCompleto}
+          onChange={(e) => set('nombreCompleto', e.target.value)}
+          autoFocus={permitirConsulta}
+        />
+      </label>
+      <div className={styles.formGrid}>
+        <label>
+          Teléfono{permitirConsulta && sinDocumento ? '' : ' (opcional)'}
+          <input
+            type="tel"
+            inputMode="tel"
+            value={c.telefono}
+            onChange={(e) => set('telefono', e.target.value)}
+            placeholder="294 412 3456"
+          />
+        </label>
+        <label>
+          Email (opcional)
+          <input
+            type="email"
+            inputMode="email"
+            value={c.email}
+            onChange={(e) => set('email', e.target.value)}
+          />
+        </label>
+      </div>
+    </>
+  );
+
+  const documento = (
+    <>
+      <div className={styles.formGrid}>
+        <label>
+          Tipo
+          <select
+            value={c.tipoPersona}
+            onChange={(e) => set('tipoPersona', e.target.value as 'FISICA' | 'JURIDICA')}
+          >
+            <option value="FISICA">Persona física</option>
+            <option value="JURIDICA">Persona jurídica</option>
+          </select>
+        </label>
+        <label>
+          Tipo de documento
+          <select
+            value={c.tipoDocumentoCodigo}
+            onChange={(e) => set('tipoDocumentoCodigo', e.target.value)}
+          >
+            <option value="">Elegir…</option>
+            {tiposDocumento.map((t) => (
+              <option key={t.id} value={t.codigo}>
+                {t.etiqueta}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {sinDocumento ? (
+        <p className={styles.nota}>
+          Sin documento por ahora: se identifica por el teléfono. El DNI o CUIT se carga después,
+          cuando haga falta.
+        </p>
+      ) : (
+        <label>
+          Número de documento
+          <input
+            value={c.numeroDocumento}
+            onChange={(e) => set('numeroDocumento', e.target.value)}
+            placeholder="Ej. 30712345678"
+          />
+        </label>
+      )}
+    </>
+  );
+
+  const resto = (
+    <>
+      <div className={styles.formGrid}>
+        <label>
+          Calle (opcional)
+          <input value={c.direccionCalle} onChange={(e) => set('direccionCalle', e.target.value)} />
+        </label>
+        <label>
+          Altura (opcional)
+          <input
+            value={c.direccionAltura}
+            onChange={(e) => set('direccionAltura', e.target.value)}
+          />
+        </label>
+      </div>
+      <label>
+        Barrio (opcional)
+        <input value={c.direccionBarrio} onChange={(e) => set('direccionBarrio', e.target.value)} />
+      </label>
+      <CampoCumpleanos value={c.cumpleanos} onChange={(v) => set('cumpleanos', v)} />
+      <label>
+        Notas sobre la persona (opcional)
+        <textarea rows={2} value={c.notas} onChange={(e) => set('notas', e.target.value)} />
+      </label>
+    </>
+  );
+
   return (
     <>
       <DialogBody>
         <div className={styles.form}>
-          <div className={styles.formGrid}>
-            <label>
-              Tipo
-              <select
-                value={tipoPersona}
-                onChange={(e) => setTipoPersona(e.target.value as 'FISICA' | 'JURIDICA')}
-              >
-                <option value="FISICA">Persona física</option>
-                <option value="JURIDICA">Persona jurídica</option>
-              </select>
-            </label>
-            <label>
-              Tipo de documento
-              <select
-                value={tipoDocumentoCodigo}
-                onChange={(e) => setTipoDocumentoCodigo(e.target.value)}
-              >
-                <option value="">Elegir…</option>
-                {tiposDocumento.map((t) => (
-                  <option key={t.id} value={t.codigo}>
-                    {t.etiqueta}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label>
-            Número de documento
-            <input
-              value={numeroDocumento}
-              onChange={(e) => setNumeroDocumento(e.target.value)}
-              placeholder="Ej. 30712345678"
-            />
-          </label>
-          <label>
-            Nombre completo / razón social
-            <input value={nombreCompleto} onChange={(e) => setNombreCompleto(e.target.value)} />
-          </label>
-          <div className={styles.formGrid}>
-            <label>
-              Email (opcional)
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </label>
-            <label>
-              Teléfono (opcional)
-              <input value={telefono} onChange={(e) => setTelefono(e.target.value)} />
-            </label>
-          </div>
-          <div className={styles.formGrid}>
-            <label>
-              Calle (opcional)
-              <input value={direccionCalle} onChange={(e) => setDireccionCalle(e.target.value)} />
-            </label>
-            <label>
-              Altura (opcional)
-              <input value={direccionAltura} onChange={(e) => setDireccionAltura(e.target.value)} />
-            </label>
-          </div>
-          <label>
-            Barrio (opcional)
-            <input value={direccionBarrio} onChange={(e) => setDireccionBarrio(e.target.value)} />
-          </label>
-          <CampoCumpleanos value={cumpleanos} onChange={setCumpleanos} />
-          <label>
-            Notas (opcional)
-            <textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />
-          </label>
+          {!permitirConsulta ? (
+            <>
+              {documento}
+              {persona}
+              {resto}
+            </>
+          ) : (
+            <>
+              {recuperado && (
+                <div className={consultaStyles.borrador}>
+                  <span>Seguís con lo que habías empezado a cargar.</span>
+                  <Button variant="ghost" size="sm" onClick={empezarDeCero}>
+                    Empezar de cero
+                  </Button>
+                </div>
+              )}
+
+              {elegido ? (
+                <div className={consultaStyles.elegido}>
+                  <span>
+                    Ya estaba cargado: <b>{elegido.nombreCompleto}</b>. Se le suma esta consulta.
+                  </span>
+                  <Button variant="ghost" size="sm" onClick={() => setElegido(null)}>
+                    No, es otra persona
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  {persona}
+                  {coincidencias.length > 0 && (
+                    <div className={consultaStyles.coincidencias}>
+                      <span>
+                        ¿Es alguien que ya está cargado? Tocalo para cargarle la consulta a esa
+                        persona.
+                      </span>
+                      {coincidencias.map((x) => (
+                        <button
+                          key={x.id}
+                          type="button"
+                          className={consultaStyles.coincidencia}
+                          onClick={() => {
+                            setElegido({ id: x.id, nombreCompleto: x.titulo });
+                            setConConsulta(true);
+                          }}
+                        >
+                          <b>{x.titulo}</b>
+                          <small>{x.detalle}</small>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {!elegido && (
+                <label className={consultaStyles.interruptor}>
+                  <span>Consulta por una propiedad</span>
+                  <Switch
+                    checked={conConsulta}
+                    onCheckedChange={setConConsulta}
+                    aria-label="Cargar también la consulta"
+                  />
+                </label>
+              )}
+              {(conConsulta || elegido) && (
+                <CamposConsulta
+                  value={consulta}
+                  onChange={setConsulta}
+                  nombre={elegido?.nombreCompleto ?? c.nombreCompleto}
+                />
+              )}
+
+              {!elegido && (
+                <details className={consultaStyles.masDatos}>
+                  <summary>
+                    Más datos de la persona (documento, dirección, cumpleaños, notas)
+                  </summary>
+                  <div className={consultaStyles.masDatosCuerpo}>
+                    {documento}
+                    {resto}
+                  </div>
+                </details>
+              )}
+            </>
+          )}
           {error && <p className={styles.error}>{error}</p>}
         </div>
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" onClick={onCancelar}>
-          Cancelar
+          {permitirConsulta ? 'Cerrar' : 'Cancelar'}
         </Button>
         <Button variant="primary" disabled={!valido || enviando} onClick={crear}>
-          {enviando ? 'Creando…' : 'Crear Contacto'}
+          {enviando
+            ? 'Guardando…'
+            : elegido
+              ? 'Guardar consulta'
+              : conConsulta
+                ? 'Crear contacto y consulta'
+                : 'Crear contacto'}
         </Button>
       </DialogFooter>
     </>
