@@ -1,6 +1,6 @@
 # Dominio Operación Inmobiliaria
 
-**Implementado**: Propiedades, Ofertas (comercialización vigente de una Propiedad), Titularidades y Contratos (con Alquiler embebido). Frontend con fichas de Propiedad/Oferta (`apps/web/src/app/operacion-inmobiliaria/`) — **todavía sin páginas de listado** (se llega a cada ficha por link desde otra pantalla, no navegando directo).
+**Implementado**: Propiedades, Ofertas (comercialización vigente de una Propiedad), Titularidades y Contratos (con Alquiler embebido). Frontend con fichas de Propiedad/Oferta (`apps/web/src/app/propiedades/`, sección "Propiedades" del menú desde 2026-11-17).
 
 Módulos: **Propiedades, Contratos, Alquileres** — ciclo de vida comercial, jurídico y operativo de los inmuebles administrados y de las relaciones contractuales sobre ellos (`docs/01_5_DOMAIN_MODEL.md` §1-2).
 

@@ -1,3 +1,4 @@
+import { AnotarReciente } from '@/features/recientes/AnotarReciente';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiError } from '@/shared/lib/api/client';
@@ -30,8 +31,9 @@ export default async function PropiedadDetailPage({
 
   return (
     <div>
+      <AnotarReciente href={`/propiedades/${id}`} titulo={[propiedad?.direccionCalle, propiedad?.direccionAltura].filter(Boolean).join(' ') || 'Propiedad'} tipo="propiedad" />
       <p className={styles.breadcrumb}>
-        <Link href="/operacion-inmobiliaria">← Propiedades y Ofertas</Link>
+        <Link href="/propiedades">← Propiedades</Link>
       </p>
       <PropiedadDetail propiedad={propiedad} titularidades={titularidades} contratos={contratos} tabInicial={tab} />
     </div>

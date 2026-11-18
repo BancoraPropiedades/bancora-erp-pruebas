@@ -6,7 +6,7 @@ import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Oferta } from '@/shared/lib/api/types';
 import { esCaracteristicaComercial } from '@/shared/lib/caracteristicas';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
-import styles from '../propiedades/[id]/propiedad-detail.module.css';
+import styles from '../[id]/propiedad-detail.module.css';
 
 /** Las características que pidió el cliente van primero; el resto del catálogo, después. */
 const DESTACADAS = ['amoblado', 'acepta_mascotas', 'apto_credito'];
@@ -265,7 +265,7 @@ export function NuevaOfertaButton({ propiedadId, esTerreno }: { propiedadId: str
       }}
       onGuardar={async (cuerpo) => {
         const creada = await apiPost<Oferta>('/ofertas', { ...cuerpo, propiedadId });
-        router.push(`/operacion-inmobiliaria/ofertas/${creada.id}`);
+        router.push(`/propiedades/ofertas/${creada.id}`);
       }}
     />
   );

@@ -79,7 +79,7 @@ export function NuevoContratoButton({ propiedadId, titularesVigentes }: { propie
         },
       );
       setAbierto(false);
-      router.push(`/operacion-inmobiliaria/propiedades/${propiedadId}?tab=contratos&contrato=${contrato.id}`);
+      router.push(`/propiedades/${propiedadId}?tab=contratos&contrato=${contrato.id}`);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo crear el Contrato.');

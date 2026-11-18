@@ -8,7 +8,7 @@ import { estadoPropiedad, ESTADOS_PROPIEDAD } from '@/shared/lib/estado-propieda
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { BuildingIcon } from '@/shared/lib/icons';
 import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
-import styles from '../operacion-inmobiliaria.module.css';
+import styles from './propiedades.module.css';
 import { ImportarFeedButton } from './ImportarFeedButton';
 import { RevisarWebButton } from './RevisarWebButton';
 import { NuevaPropiedadButton } from './PropiedadFormButton';
@@ -61,7 +61,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
     const p = new URLSearchParams(params);
     p.delete('estado');
     if (valor) p.set('estado', valor);
-    return p.size ? `/operacion-inmobiliaria/propiedades?${p.toString()}` : '/operacion-inmobiliaria/propiedades';
+    return p.size ? `/propiedades?${p.toString()}` : '/propiedades';
   };
 
   return (
@@ -73,7 +73,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
             {verArchivadas
               ? 'Fuera del listado y de los buscadores, con todo su historial. Desde la ficha se desarchivan.'
               : 'Identidad física del inmueble — base de Ofertas, Titularidad y Contrato.'}{' '}
-            <Link href={verArchivadas ? '/operacion-inmobiliaria/propiedades' : '/operacion-inmobiliaria/propiedades?archivadas=true'}>
+            <Link href={verArchivadas ? '/propiedades' : '/propiedades?archivadas=true'}>
               {verArchivadas ? 'Volver al listado' : 'Ver archivadas'}
             </Link>
           </p>
@@ -152,7 +152,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
             Filtrar
           </button>
           {(hayFiltros || estado) && (
-            <Link href="/operacion-inmobiliaria/propiedades" className={styles.limpiarFiltros}>
+            <Link href="/propiedades" className={styles.limpiarFiltros}>
               Limpiar
             </Link>
           )}
@@ -227,7 +227,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                   )}
                 </td>
                 <td>
-                  <Link href={`/operacion-inmobiliaria/propiedades/${propiedad.id}`}>
+                  <Link href={`/propiedades/${propiedad.id}`}>
                     {propiedad.direccionCalle} {propiedad.direccionAltura}
                     {propiedad.direccionUnidad ? `, ${propiedad.direccionUnidad}` : ''}
                   </Link>

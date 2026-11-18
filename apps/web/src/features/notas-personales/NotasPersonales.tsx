@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import { Button } from '@/shared/ui';
 import { AsistenteVoz } from '@/features/asistente-voz/AsistenteVoz';
+import { useAperturaRemota } from '@/features/nuevo/nuevo';
 import { NotaEditor } from './NotaEditor';
 import { claseColor, EditorLista, Paleta } from './piezas';
 import type { ColorNota, ItemNota, NotaPersonal } from './tipos';
@@ -167,6 +168,7 @@ function Tarjeta({ nota, onAbrir, onCambiar }: { nota: NotaPersonal; onAbrir: ()
 /** "Tomar una nota…": se despliega al tocarla; texto o lista, con color. */
 function Composer({ contactoId, propiedadId, onCreada }: { contactoId?: string; propiedadId?: string; onCreada: () => void }) {
   const [abierto, setAbierto] = useState(false);
+  useAperturaRemota(contactoId || propiedadId ? undefined : 'nota', () => setAbierto(true));
   const [titulo, setTitulo] = useState('');
   const [contenido, setContenido] = useState('');
   const [items, setItems] = useState<ItemNota[] | null>(null);

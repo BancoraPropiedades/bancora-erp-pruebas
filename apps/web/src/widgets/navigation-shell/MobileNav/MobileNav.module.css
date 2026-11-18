@@ -1,0 +1,170 @@
+/* Mobile first: la barra existe en el celular y se esconde en escritorio. */
+.barra {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--hairline);
+}
+
+.boton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22rem;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 0.68rem;
+  font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.boton svg {
+  width: 21px;
+  height: 21px;
+}
+.boton span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boton:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -4px;
+  border-radius: var(--radius-sm);
+}
+.activo {
+  color: var(--accent-text, var(--text));
+}
+
+@media (min-width: 781px) {
+  .barra {
+    display: none;
+  }
+}
+
+/* "Más": hoja que sube desde abajo. */
+.fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.42);
+  animation: aparecer var(--dur-fast, 140ms) var(--ease, ease);
+}
+.hoja {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-lg);
+  padding: 0.4rem 1rem calc(1.2rem + env(safe-area-inset-bottom, 0px));
+  animation: subir 200ms var(--ease, ease);
+}
+.hoja:focus {
+  outline: none;
+}
+.hojaCabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: var(--bg-surface);
+  padding: 0.6rem 0 0.5rem;
+}
+.hojaTitulo {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0;
+}
+.cerrar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-pill);
+  color: var(--text-dim);
+}
+.cerrar svg {
+  width: 18px;
+  height: 18px;
+}
+.cerrar:hover {
+  background: var(--bg-hover);
+}
+
+.areas {
+  display: flex;
+  flex-direction: column;
+}
+.area {
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--hairline);
+}
+.areaTitulo {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 0.35rem 0;
+  color: var(--text);
+}
+.areaTitulo svg {
+  width: 19px;
+  height: 19px;
+  color: var(--text-dim);
+}
+.areaActual,
+.areaActual svg {
+  color: var(--accent-text, var(--text));
+}
+.pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.35rem 0 0 1.85rem;
+}
+.pestana {
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.pestanaActual {
+  background: var(--bg-rail-active);
+  color: var(--accent-text, var(--text));
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes subir {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fondo,
+  .hoja {
+    animation: none;
+  }
+}

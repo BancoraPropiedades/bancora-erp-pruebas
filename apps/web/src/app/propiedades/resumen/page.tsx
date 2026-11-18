@@ -4,7 +4,7 @@ import type { Oferta, Propiedad } from '@/shared/lib/api/types';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatMonto } from '@/shared/lib/format';
 import { Badge, Card, Stat, StatStrip } from '@/shared/ui';
-import styles from './operacion-inmobiliaria.module.css';
+import styles from '../propiedades.module.css';
 
 export default async function OperacionInmobiliariaPage() {
   const [propiedades, ofertas] = await Promise.all([
@@ -22,7 +22,7 @@ export default async function OperacionInmobiliariaPage() {
 
   return (
     <div>
-      <h1>Propiedades y Ofertas</h1>
+      <h1>Resumen de propiedades</h1>
       <p className={styles.subtitle}>
         Identidad física (Propiedad) y comercialización vigente (Oferta) — pueden coexistir venta y alquiler sobre la
         misma Propiedad (docs/02_DATABASE_DESIGN.md §29.6).
@@ -39,7 +39,7 @@ export default async function OperacionInmobiliariaPage() {
           <Card
             key={propiedad.id}
             title={
-              <Link href={`/operacion-inmobiliaria/propiedades/${propiedad.id}`} className={styles.tituloPropiedad}>
+              <Link href={`/propiedades/${propiedad.id}`} className={styles.tituloPropiedad}>
                 {propiedad.direccionCalle} {propiedad.direccionAltura}
               </Link>
             }
@@ -54,7 +54,7 @@ export default async function OperacionInmobiliariaPage() {
             <ul className={styles.ofertas}>
               {(ofertasPorPropiedad.get(propiedad.id) ?? []).map((oferta) => (
                 <li key={oferta.id}>
-                  <Link href={`/operacion-inmobiliaria/ofertas/${oferta.id}`} className={styles.ofertaRow}>
+                  <Link href={`/propiedades/ofertas/${oferta.id}`} className={styles.ofertaRow}>
                     <span>
                       {oferta.operacion.etiqueta} — {formatMonto(oferta.precio, oferta.moneda.codigo)}
                     </span>

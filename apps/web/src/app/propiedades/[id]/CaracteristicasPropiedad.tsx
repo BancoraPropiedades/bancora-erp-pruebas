@@ -101,7 +101,7 @@ export function CaracteristicasPropiedad({ propiedad }: { propiedad: Propiedad }
           <ul className={styles.list}>
             {ofertasVigentes.map((o) => (
               <li key={o.id} className={styles.row}>
-                <Link href={`/operacion-inmobiliaria/ofertas/${o.id}`} className={styles.rowTitle}>
+                <Link href={`/propiedades/ofertas/${o.id}`} className={styles.rowTitle}>
                   {o.operacion.etiqueta}
                 </Link>
                 <span className={styles.rowMeta}>

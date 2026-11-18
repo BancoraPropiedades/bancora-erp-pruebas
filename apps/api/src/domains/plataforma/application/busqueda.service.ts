@@ -136,7 +136,7 @@ export class BusquedaService {
         grupo: 'propiedades' as const,
         titulo: `${p.direccion_calle} ${p.direccion_altura}${p.direccion_unidad ? `, ${p.direccion_unidad}` : ''}`,
         detalle: [p.direccion_barrio, ESTADO_PROPIEDAD[p.estado] ?? p.estado, p.archivada_at ? 'Archivada' : null].filter(Boolean).join(' · '),
-        href: `/operacion-inmobiliaria/propiedades/${p.id}`,
+        href: `/propiedades/${p.id}`,
       })),
       ...leads.map((l) => ({
         id: l.id,

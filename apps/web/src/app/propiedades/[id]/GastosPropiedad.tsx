@@ -7,7 +7,7 @@ import type { Gasto, PagadorGasto } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { DollarSignIcon } from '@/shared/lib/icons';
 import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
-import { NuevoGastoButton } from '../../../financiero/gastos/NuevoGastoButton';
+import { NuevoGastoButton } from '../../financiero/gastos/NuevoGastoButton';
 import styles from './propiedad-detail.module.css';
 
 const ETIQUETA_PAGADOR: Record<PagadorGasto, string> = {

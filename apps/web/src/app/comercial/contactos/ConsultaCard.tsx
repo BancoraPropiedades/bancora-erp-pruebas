@@ -84,7 +84,7 @@ export function ConsultaCard({ consulta, leadsDelContacto = [] }: { consulta: Co
           <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
           {!consulta.leadId && <Badge variant="neutral">sin Lead</Badge>}
           {consulta.oferta && (
-            <Link href={`/operacion-inmobiliaria/ofertas/${consulta.ofertaId}`} className={styles.ofertaLink}>
+            <Link href={`/propiedades/ofertas/${consulta.ofertaId}`} className={styles.ofertaLink}>
               Interesado en {consulta.oferta.codigoReferencia ?? 'una Oferta'}
             </Link>
           )}

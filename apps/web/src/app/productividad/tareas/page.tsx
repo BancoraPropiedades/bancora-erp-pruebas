@@ -220,8 +220,8 @@ function TareasPanel() {
               Resumen
             </Link>
           </Button>
-          <TareaDialog etiquetas={etiquetas} onGuardada={recargar} modo="recordatorio" />
-          <TareaDialog etiquetas={etiquetas} onGuardada={recargar} />
+          <TareaDialog etiquetas={etiquetas} onGuardada={recargar} modo="recordatorio" aperturaRemota="recordatorio" />
+          <TareaDialog etiquetas={etiquetas} onGuardada={recargar} aperturaRemota="tarea" />
         </div>
       </div>
 

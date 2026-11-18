@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CommandPaletteTrigger } from '@/features/command-palette/CommandPaletteTrigger';
+import { NuevoMenu } from '@/features/nuevo/NuevoMenu';
 import { ThemeToggle } from '@/features/theme-toggle/ThemeToggle';
 import { useSession } from '@/shared/lib/api/session';
 import {
@@ -12,27 +14,22 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  IconButton,
 } from '@/shared/ui';
-import { ChevronDownIcon, LogOutIcon, MenuIcon, SettingsIcon } from '@/shared/lib/icons';
+import { ChevronDownIcon, LogOutIcon, SettingsIcon } from '@/shared/lib/icons';
 import { Campana } from './Campana';
 import styles from './Header.module.css';
 
-export interface HeaderProps {
-  onMobileMenuClick: () => void;
-}
-
 /**
- * Barra superior. El menú "hamburguesa" abre el drawer del riel solo en
- * mobile — el control de fijado en desktop vive dentro del propio riel
- * (ver Rail.tsx).
+ * Barra superior: buscador (Ctrl+K), "+ Nuevo", tema, campana y perfil.
+ * En el celular suma el isotipo (no hay barra lateral) y esconde el cambio
+ * de tema, que sigue en el buscador.
  *
  * El bloque de perfil muestra al usuario autenticado real
  * (`useSession()`, feat/auth-mvp) — nunca "el usuario elegido" (ese
  * concepto, `ActorBar`, ya no existe). Notificaciones: ver `Campana`
  * (2026-11-17).
  */
-export function Header({ onMobileMenuClick }: HeaderProps) {
+export function Header() {
   const router = useRouter();
   const { usuario, logout } = useSession();
 
@@ -43,20 +40,21 @@ export function Header({ onMobileMenuClick }: HeaderProps) {
 
   return (
     <header className={styles.topbar}>
-      <IconButton
-        label="Abrir menú"
-        className={styles.mobileOnly}
-        onClick={onMobileMenuClick}
-      >
-        <MenuIcon />
-      </IconButton>
+      <Link href="/" className={styles.marcaMovil} title="Ir al Inicio">
+        {/* eslint-disable-next-line @next/next/no-img-element -- SVG de marca servido tal cual */}
+        <img src="/brand/logo-mark-gold.svg" alt="Bancora Propiedades — Inicio" width={30} height={30} />
+      </Link>
 
       <CommandPaletteTrigger />
+
+      <NuevoMenu />
 
       <div className={styles.spacer} />
 
       <div className={styles.actions}>
-        <ThemeToggle />
+        <span className={styles.soloEscritorio}>
+          <ThemeToggle />
+        </span>
 
         <Campana />
 

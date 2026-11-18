@@ -1,104 +1,151 @@
 import {
-  BarChartIcon,
   BuildingIcon,
   CalendarIcon,
+  CheckCircleIcon,
   DollarSignIcon,
   HomeIcon,
   SettingsIcon,
   UserCheckIcon,
+  UsersIcon,
 } from '@/shared/lib/icons';
 import type { ComponentType, SVGProps } from 'react';
 
+type Icono = ComponentType<SVGProps<SVGSVGElement>>;
+
 /**
- * Los cinco dominios principales del sistema (docs/01_SYSTEM_ARCHITECTURE.md
- * §5) son también la organización de navegación de primer nivel del
- * Navigation Shell. Cada uno apunta a una ruta placeholder — los
- * Workspaces y pantallas funcionales todavía no existen (ver README de
- * cada dominio en apps/api/src/domains).
+ * Navegación de dos niveles (revisión del 2026-11-17, pedido del usuario:
+ * "las barras laterales se van a hacer infinitas"):
+ * - Primer nivel: pocas áreas fijas en la barra lateral (`NAV_AREAS`).
+ * - Segundo nivel: pestañas arriba de la página (`tabs`), iguales en todas
+ *   las áreas. Un módulo nuevo se suma como pestaña de su área, NO como
+ *   ítem nuevo de la barra.
+ * Las rutas de cada pestaña son las páginas reales; la barra, las pestañas,
+ * el menú del celular y el buscador (Ctrl+K) salen todos de acá.
  */
-export interface DomainNavChild {
+export interface NavTab {
   slug: string;
   label: string;
   route: string;
-  /** Solo se muestra a estos roles de acceso (sin definir = a todos). La API controla el acceso igual. */
+  /** Otras rutas que también marcan esta pestaña (ej. una conversación, dentro de Contactos). */
+  tambienEn?: string[];
+  /** Solo para estos roles (sin definir = todos). La API controla el acceso igual. */
   roles?: string[];
 }
 
-export interface DomainNavItem {
+export interface NavArea {
   slug: string;
   label: string;
   route: string;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
-  /**
-   * Vistas propias del dominio que no tienen todavía su propio ítem de
-   * primer nivel (docs — decisión: el riel queda fijo en 5 dominios +
-   * Reportes, así que una vista nueva dentro de un dominio se suma acá
-   * como desplegable en vez de sobrecargar el riel). Agregar una entrada
-   * cuando se agregue una vista nueva y funcional a un dominio existente.
-   */
-  children?: DomainNavChild[];
+  icon: Icono;
+  /** Rutas que pertenecen al área (para marcarla activa). */
+  prefijos: string[];
+  tabs: NavTab[];
+  roles?: string[];
 }
 
-export const DOMAIN_NAV_ITEMS: DomainNavItem[] = [
+export const NAV_AREAS: NavArea[] = [
+  { slug: 'inicio', label: 'Inicio', route: '/', icon: HomeIcon, prefijos: [], tabs: [] },
   {
     slug: 'comercial',
     label: 'Comercial',
     route: '/comercial',
     icon: UserCheckIcon,
-    children: [
-      { slug: 'contactos', label: 'Contactos', route: '/comercial/contactos' },
+    prefijos: ['/comercial'],
+    tabs: [
+      { slug: 'panel', label: 'Panel', route: '/comercial' },
+      { slug: 'contactos', label: 'Contactos', route: '/comercial/contactos', tambienEn: ['/comercial/conversaciones'] },
       { slug: 'leads', label: 'Leads', route: '/comercial/leads' },
     ],
   },
   {
-    slug: 'operacion-inmobiliaria',
-    label: 'Operación Inmobiliaria',
-    route: '/operacion-inmobiliaria',
+    slug: 'propiedades',
+    label: 'Propiedades',
+    route: '/propiedades',
     icon: BuildingIcon,
+    prefijos: ['/propiedades'],
+    tabs: [
+      { slug: 'listado', label: 'Propiedades', route: '/propiedades' },
+      { slug: 'ofertas', label: 'Ofertas', route: '/propiedades/ofertas' },
+      { slug: 'resumen', label: 'Resumen', route: '/propiedades/resumen' },
+    ],
   },
-  { slug: 'financiero', label: 'Financiero', route: '/financiero', icon: DollarSignIcon },
   {
-    slug: 'productividad',
-    label: 'Productividad',
-    route: '/productividad',
+    slug: 'tesoreria',
+    label: 'Tesorería',
+    route: '/financiero',
+    icon: DollarSignIcon,
+    prefijos: ['/financiero'],
+    tabs: [
+      { slug: 'carteras', label: 'Carteras', route: '/financiero' },
+      { slug: 'movimientos', label: 'Movimientos', route: '/financiero/movimientos' },
+      { slug: 'cobranzas', label: 'Cobranzas', route: '/financiero/cobranzas' },
+      { slug: 'gastos', label: 'Gastos', route: '/financiero/gastos' },
+      { slug: 'liquidaciones', label: 'Liquidaciones', route: '/financiero/liquidaciones' },
+    ],
+  },
+  {
+    slug: 'agenda-tareas',
+    label: 'Agenda y tareas',
+    route: '/productividad/tareas',
     icon: CalendarIcon,
-    children: [
+    prefijos: ['/productividad'],
+    tabs: [
       { slug: 'tareas', label: 'Tareas', route: '/productividad/tareas' },
-      { slug: 'resumen-tareas', label: 'Resumen de tareas', route: '/productividad/tareas/resumen' },
       { slug: 'agenda', label: 'Agenda', route: '/productividad/agenda' },
       { slug: 'notas', label: 'Mis notas', route: '/productividad/notas' },
       { slug: 'presentaciones', label: 'Presentaciones', route: '/productividad/presentaciones' },
-      { slug: 'plantillas-presentacion', label: 'Plantillas de presentación', route: '/productividad/presentaciones/plantillas' },
     ],
   },
   {
-    slug: 'plataforma',
-    label: 'Plataforma',
-    route: '/plataforma',
+    slug: 'administracion',
+    label: 'Administración',
+    route: '/plataforma/usuarios',
     icon: SettingsIcon,
-    children: [
-      { slug: 'mi-cuenta', label: 'Mi cuenta', route: '/plataforma/mi-cuenta' },
-      { slug: 'usuarios', label: 'Usuarios', route: '/plataforma/usuarios', roles: ['administrador'] },
-    ],
+    prefijos: ['/plataforma/usuarios'],
+    roles: ['administrador'],
+    tabs: [{ slug: 'usuarios', label: 'Usuarios', route: '/plataforma/usuarios' }],
   },
 ];
 
-/**
- * Pantalla de Inicio ("Hoy en Bancora", `app/page.tsx`) — primer ítem del
- * riel (2026-09-24: antes solo se llegaba entrando a la raíz del sitio, no
- * había forma de volver desde la navegación). No es un dominio: vive
- * aparte de `DOMAIN_NAV_ITEMS` y se marca activo solo en la ruta exacta.
- */
-export const HOME_NAV_ITEM: DomainNavItem = {
-  slug: 'inicio',
-  label: 'Inicio',
-  route: '/',
-  icon: HomeIcon,
-};
+/** Pantallas que no están en la barra ni en las pestañas, pero se encuentran con el buscador. */
+export const PANTALLAS_EXTRA: { slug: string; label: string; detalle: string; route: string; icon: Icono }[] = [
+  { slug: 'mi-cuenta', label: 'Mi cuenta', detalle: 'Perfil, contraseña y Google', route: '/plataforma/mi-cuenta', icon: UsersIcon },
+  { slug: 'resumen-tareas', label: 'Resumen de tareas', detalle: 'Agenda y tareas', route: '/productividad/tareas/resumen', icon: CheckCircleIcon },
+  {
+    slug: 'plantillas-presentacion',
+    label: 'Plantillas de presentación',
+    detalle: 'Agenda y tareas',
+    route: '/productividad/presentaciones/plantillas',
+    icon: CalendarIcon,
+  },
+];
 
-export const REPORTS_NAV_ITEM: DomainNavItem = {
-  slug: 'reportes',
-  label: 'Reportes',
-  route: '/reportes',
-  icon: BarChartIcon,
-};
+/** Accesos de la barra inferior del celular (el quinto botón, "Más", abre el menú completo). */
+export const ACCESOS_MOVIL: { slug: string; label: string; route: string; icon: Icono; prefijos: string[] }[] = [
+  { slug: 'inicio', label: 'Inicio', route: '/', icon: HomeIcon, prefijos: [] },
+  { slug: 'tareas', label: 'Tareas', route: '/productividad/tareas', icon: CheckCircleIcon, prefijos: ['/productividad/tareas'] },
+  { slug: 'contactos', label: 'Contactos', route: '/comercial/contactos', icon: UsersIcon, prefijos: ['/comercial/contactos', '/comercial/conversaciones'] },
+  { slug: 'propiedades', label: 'Propiedades', route: '/propiedades', icon: BuildingIcon, prefijos: ['/propiedades'] },
+];
+
+/** `ruta` es `prefijo` o está adentro (`/propiedades/x` sí, `/propiedadesx` no). */
+export const estaEn = (ruta: string, prefijo: string) => ruta === prefijo || ruta.startsWith(`${prefijo}/`);
+
+export const puedeVer = (roles: string[] | undefined, delUsuario: string[]) => !roles || roles.some((r) => delUsuario.includes(r));
+
+/** El área de la ruta actual (Inicio solo en `/`). */
+export function areaDeRuta(ruta: string): NavArea | undefined {
+  if (ruta === '/') return NAV_AREAS[0];
+  return NAV_AREAS.find((a) => a.prefijos.some((p) => estaEn(ruta, p)));
+}
+
+/** La pestaña activa: la de ruta más larga que contiene a la actual (así `/financiero/123` es Carteras y `/financiero/gastos` es Gastos). */
+export function pestanaDeRuta(area: NavArea, ruta: string): NavTab | undefined {
+  let mejor: { tab: NavTab; largo: number } | undefined;
+  for (const tab of area.tabs) {
+    for (const r of [tab.route, ...(tab.tambienEn ?? [])]) {
+      if (estaEn(ruta, r) && (!mejor || r.length > mejor.largo)) mejor = { tab, largo: r.length };
+    }
+  }
+  return mejor?.tab;
+}

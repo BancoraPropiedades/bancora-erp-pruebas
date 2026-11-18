@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useAperturaRemota, type TipoNuevo } from '@/features/nuevo/nuevo';
 import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Propiedad } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -136,7 +137,9 @@ function PropiedadFormDialog({
   inicial,
   onGuardar,
   textoGuardar,
+  aperturaRemota,
 }: {
+  aperturaRemota?: TipoNuevo;
   titulo: string;
   trigger: React.ReactNode;
   inicial: Campos;
@@ -144,6 +147,7 @@ function PropiedadFormDialog({
   textoGuardar: string;
 }) {
   const [abierto, setAbierto] = useState(false);
+  useAperturaRemota(aperturaRemota, () => setAbierto(true));
   const [c, setC] = useState<Campos>(inicial);
   const [tipos, setTipos] = useState<CatalogoValor[] | null>(null);
   const [monedas, setMonedas] = useState<CatalogoValor[]>([]);
@@ -342,11 +346,12 @@ export function NuevaPropiedadButton() {
     <PropiedadFormDialog
       titulo="Nueva propiedad"
       textoGuardar="Crear propiedad"
+      aperturaRemota="propiedad"
       inicial={VACIO}
       trigger={<Button variant="primary">Nueva propiedad</Button>}
       onGuardar={async (cuerpo) => {
         const creada = await apiPost<Propiedad>('/propiedades', cuerpo);
-        router.push(`/operacion-inmobiliaria/propiedades/${creada.id}`);
+        router.push(`/propiedades/${creada.id}`);
       }}
     />
   );

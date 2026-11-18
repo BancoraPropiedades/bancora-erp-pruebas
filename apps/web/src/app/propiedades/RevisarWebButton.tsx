@@ -25,7 +25,7 @@ interface Revision {
 
 type Accion = 'importar' | 'actualizar_precio' | 'cambiar_estado' | 'archivar' | 'ignorar';
 
-const ficha = (id: string) => `/operacion-inmobiliaria/propiedades/${id}`;
+const ficha = (id: string) => `/propiedades/${id}`;
 
 const ESTADOS_SI_NO_SE_PUBLICA: { valor: EstadoPropiedad; etiqueta: string }[] = [
   { valor: 'VENDIDA', etiqueta: 'Vendida' },
@@ -56,7 +56,7 @@ export function RevisarWebButton() {
   const [estados, setEstados] = useState<Record<string, EstadoPropiedad>>({});
   const huboCambios = useRef(false);
 
-  // Desde la campana: /operacion-inmobiliaria/propiedades?revisarWeb=1
+  // Desde la campana: /propiedades?revisarWeb=1
   useEffect(() => {
     if (pedidoDesdeCampana) setAbierto(true);
   }, [pedidoDesdeCampana]);

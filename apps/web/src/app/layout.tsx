@@ -62,6 +62,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // La barra inferior del celular respeta el borde redondeado y la barra de gestos (env(safe-area-inset-bottom)).
+  viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#eae9e5' },
     { media: '(prefers-color-scheme: dark)', color: '#171613' },

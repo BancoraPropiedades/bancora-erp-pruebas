@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useAperturaRemota } from '@/features/nuevo/nuevo';
 import { ContactoForm } from '@/features/contacto-selector/ContactoForm';
 import { Button, Dialog, DialogContent, DialogTrigger } from '@/shared/ui';
 
@@ -9,6 +10,7 @@ import { Button, Dialog, DialogContent, DialogTrigger } from '@/shared/ui';
 export function NuevoContactoButton() {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
+  useAperturaRemota('contacto', () => setAbierto(true));
 
   return (
     <Dialog open={abierto} onOpenChange={setAbierto}>
