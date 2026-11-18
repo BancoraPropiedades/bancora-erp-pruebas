@@ -14,6 +14,8 @@ export function useBorrador<T>(
   valor: T,
   restaurar: (guardado: T) => void,
   activo: boolean,
+  /** Nada escrito todavía: no se guarda (y si había borrador, se borra). */
+  vacio: boolean,
 ) {
   const [recuperado, setRecuperado] = useState(false);
   const restaurarRef = useRef(restaurar);
@@ -42,13 +44,14 @@ export function useBorrador<T>(
     if (!activo || !clave || !listo.current) return;
     const t = setTimeout(() => {
       try {
-        window.localStorage.setItem(clave, JSON.stringify(valor));
+        if (vacio) window.localStorage.removeItem(clave);
+        else window.localStorage.setItem(clave, JSON.stringify(valor));
       } catch {
         // Ídem.
       }
     }, 300);
     return () => clearTimeout(t);
-  }, [clave, valor, activo]);
+  }, [clave, valor, activo, vacio]);
 
   const descartar = useCallback(() => {
     setRecuperado(false);

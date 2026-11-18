@@ -13,6 +13,7 @@ import {
   consultaParaApi,
   consultaVacia,
   crearTareaResponder,
+  esConsultaVacia,
   type BorradorConsulta,
 } from '@/features/consulta-rapida/CamposConsulta';
 import { useCoincidencias } from '@/features/consulta-rapida/useCoincidencias';
@@ -121,6 +122,7 @@ export function ContactoForm({
       setElegido(b.elegido ?? null);
     },
     permitirConsulta,
+    !c.nombreCompleto.trim() && !c.telefono.trim() && !elegido && esConsultaVacia(consulta),
   );
 
   const coincidencias = useCoincidencias(

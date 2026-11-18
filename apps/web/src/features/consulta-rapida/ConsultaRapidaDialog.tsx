@@ -20,6 +20,7 @@ import {
   consultaParaApi,
   consultaVacia,
   crearTareaResponder,
+  esConsultaVacia,
   type BorradorConsulta,
 } from './CamposConsulta';
 import { useCoincidencias } from './useCoincidencias';
@@ -91,6 +92,7 @@ export function ConsultaRapidaDialog({
       setConsulta({ ...consultaVacia(usuario?.id ?? ''), ...b.consulta });
     },
     abierto,
+    !persona.telefono.trim() && !persona.nombre.trim() && !elegido && esConsultaVacia(consulta),
   );
 
   const contacto = contactoFijo ?? elegido;

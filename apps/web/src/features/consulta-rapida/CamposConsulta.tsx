@@ -37,6 +37,15 @@ export const consultaVacia = (agenteId = ''): BorradorConsulta => ({
   crearTarea: false,
 });
 
+/** Todavía no se cargó nada de la consulta (el agente y la moneda no cuentan). */
+export const esConsultaVacia = (b: BorradorConsulta) =>
+  !b.operacion &&
+  !b.ofertaId &&
+  !b.presupuesto &&
+  !b.zona.trim() &&
+  !b.origenCodigo &&
+  !b.detalle.trim();
+
 /** Cuerpo para `POST /consultas` (o `/consultas/rapida`), sin el contacto. */
 export function consultaParaApi(b: BorradorConsulta) {
   return {
