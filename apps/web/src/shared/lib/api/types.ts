@@ -199,6 +199,10 @@ export interface Contacto {
   direccionBarrio: string | null;
   direccionZona: string | null;
   notas: string | null;
+  /** Cumpleaños (2026-11-18): el año es opcional. */
+  nacimientoDia: number | null;
+  nacimientoMes: number | null;
+  nacimientoAnio: number | null;
   resumenIa: string | null;
   resumenIaGeneradoEn: string | null;
   createdAt: string;

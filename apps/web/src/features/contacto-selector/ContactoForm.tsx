@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
+import {
+  CampoCumpleanos,
+  cumpleanosParaApi,
+  cumpleanosVacio,
+} from '@/features/cumpleanos/CampoCumpleanos';
 import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
 import { Button, DialogBody, DialogFooter } from '@/shared/ui';
 import styles from './ContactoForm.module.css';
@@ -26,7 +31,9 @@ export function ContactoForm({
   const [tiposDocumento, setTiposDocumento] = useState<CatalogoValor[]>([]);
   const [tipoPersona, setTipoPersona] = useState<'FISICA' | 'JURIDICA'>('FISICA');
   const [tipoDocumentoCodigo, setTipoDocumentoCodigo] = useState('');
-  const [numeroDocumento, setNumeroDocumento] = useState(esNumero ? textoInicial.replace(/\D/g, '') : '');
+  const [numeroDocumento, setNumeroDocumento] = useState(
+    esNumero ? textoInicial.replace(/\D/g, '') : '',
+  );
   const [nombreCompleto, setNombreCompleto] = useState(esNumero ? '' : textoInicial);
   const [email, setEmail] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -34,6 +41,7 @@ export function ContactoForm({
   const [direccionAltura, setDireccionAltura] = useState('');
   const [direccionBarrio, setDireccionBarrio] = useState('');
   const [notas, setNotas] = useState('');
+  const [cumpleanos, setCumpleanos] = useState(cumpleanosVacio);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +51,8 @@ export function ContactoForm({
       .catch(() => setTiposDocumento([]));
   }, []);
 
-  const valido = tipoDocumentoCodigo !== '' && numeroDocumento.trim() !== '' && nombreCompleto.trim() !== '';
+  const valido =
+    tipoDocumentoCodigo !== '' && numeroDocumento.trim() !== '' && nombreCompleto.trim() !== '';
 
   async function crear() {
     if (!valido) return;
@@ -61,6 +70,7 @@ export function ContactoForm({
         direccionAltura: direccionAltura || undefined,
         direccionBarrio: direccionBarrio || undefined,
         notas: notas || undefined,
+        ...(cumpleanos.dia || cumpleanos.mes ? cumpleanosParaApi(cumpleanos) : {}),
       });
       onCreado(contacto);
     } catch (err) {
@@ -77,14 +87,20 @@ export function ContactoForm({
           <div className={styles.formGrid}>
             <label>
               Tipo
-              <select value={tipoPersona} onChange={(e) => setTipoPersona(e.target.value as 'FISICA' | 'JURIDICA')}>
+              <select
+                value={tipoPersona}
+                onChange={(e) => setTipoPersona(e.target.value as 'FISICA' | 'JURIDICA')}
+              >
                 <option value="FISICA">Persona física</option>
                 <option value="JURIDICA">Persona jurídica</option>
               </select>
             </label>
             <label>
               Tipo de documento
-              <select value={tipoDocumentoCodigo} onChange={(e) => setTipoDocumentoCodigo(e.target.value)}>
+              <select
+                value={tipoDocumentoCodigo}
+                onChange={(e) => setTipoDocumentoCodigo(e.target.value)}
+              >
                 <option value="">Elegir…</option>
                 {tiposDocumento.map((t) => (
                   <option key={t.id} value={t.codigo}>
@@ -130,6 +146,7 @@ export function ContactoForm({
             Barrio (opcional)
             <input value={direccionBarrio} onChange={(e) => setDireccionBarrio(e.target.value)} />
           </label>
+          <CampoCumpleanos value={cumpleanos} onChange={setCumpleanos} />
           <label>
             Notas (opcional)
             <textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />

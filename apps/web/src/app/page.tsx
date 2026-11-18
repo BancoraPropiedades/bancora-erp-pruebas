@@ -19,6 +19,7 @@ import { AlertCircleIcon, CheckIcon } from '@/shared/lib/icons';
 import { NuevoContactoButton } from './comercial/contactos/NuevoContactoButton';
 import { AvisoGoogleCalendar } from './AvisoGoogleCalendar';
 import { MisPendientes } from './MisPendientes';
+import { CumpleanosProximos, type CumpleanosItem } from '@/features/cumpleanos/CumpleanosProximos';
 import styles from './page.module.css';
 
 const ESTADOS_CONSULTA_SIN_ATENDER = new Set(['nueva']);
@@ -62,16 +63,17 @@ interface ActividadItem {
  * simplemente no participa; no se inventa para rellenar la pantalla.
  */
 export default async function InicioPage() {
-  const [consultas, ofertas, contactos, propiedades, { total: totalContactos }] = await Promise.all(
-    [
+  const [consultas, ofertas, contactos, propiedades, { total: totalContactos }, cumpleanos] =
+    await Promise.all([
       apiGetServidor<Consulta[]>('/consultas'),
       apiGetServidor<Oferta[]>('/ofertas'),
       // Solo los últimos dados de alta: alimentan la actividad reciente; el total viene aparte.
       apiGetServidor<Contacto[]>('/contactos?orden=recientes&porPagina=20'),
       apiGetServidor<Propiedad[]>('/propiedades'),
       apiGetServidor<{ total: number }>('/contactos/total'),
-    ],
-  );
+      // Cumpleaños de hoy y de la semana (2026-11-18), con el saludo de quien entra.
+      apiGetServidor<CumpleanosItem[]>('/cumpleanos?dias=7').catch(() => [] as CumpleanosItem[]),
+    ]);
 
   const hoyISO = hoyISOArgentina();
   const fechaLarga = formatFechaLarga(new Date());
@@ -250,6 +252,12 @@ export default async function InicioPage() {
         <Card title="Mis pendientes">
           <MisPendientes consultas={consultas} />
         </Card>
+
+        {cumpleanos.length > 0 && (
+          <Card title="Cumpleaños de la semana">
+            <CumpleanosProximos items={cumpleanos} />
+          </Card>
+        )}
 
         <Card title="Acciones rápidas">
           <div className={styles.accionesRapidas}>

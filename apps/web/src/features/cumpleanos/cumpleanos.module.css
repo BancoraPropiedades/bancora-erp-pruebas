@@ -1,0 +1,82 @@
+.campo {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.campo legend {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  padding: 0;
+  margin-bottom: 0.3rem;
+}
+/* Mobile first: día y mes lado a lado, el año abajo; en pantallas anchas, los tres en fila. */
+.fila {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  gap: 0.4rem;
+}
+.fila input {
+  grid-column: 1 / -1;
+}
+.fila select,
+.fila input {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.45rem 0.55rem;
+  color: var(--text);
+  min-width: 0;
+}
+@media (min-width: 560px) {
+  .fila {
+    grid-template-columns: 5rem 1fr 9rem;
+  }
+  .fila input {
+    grid-column: auto;
+  }
+}
+
+.saludar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.sinMedio {
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+
+.lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.item:last-child {
+  border-bottom: none;
+}
+.itemTexto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.itemNombre {
+  font-weight: 600;
+  color: var(--text);
+}
+.itemMeta {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}

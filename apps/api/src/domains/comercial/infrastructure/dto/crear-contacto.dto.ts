@@ -1,5 +1,5 @@
 import { TipoPersona } from '@prisma/client';
-import { IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsEnum, IsInt, IsOptional, IsString, ValidateIf } from 'class-validator';
 
 /** Alta de Contacto (docs/02_DATABASE_DESIGN.md §5) — la identidad única de personas/empresas. `tipoDocumentoCodigo` se resuelve contra el catálogo `tipo_documento`, igual criterio que el resto de los DTO de alta (ej. CrearOfertaDto). */
 export class CrearContactoDto {
@@ -42,4 +42,20 @@ export class CrearContactoDto {
   @IsOptional()
   @IsString()
   notas?: string;
+
+  /** Cumpleaños (2026-11-18): día y mes; el año es opcional. `null` lo borra. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  nacimientoDia?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  nacimientoMes?: number | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  nacimientoAnio?: number | null;
 }

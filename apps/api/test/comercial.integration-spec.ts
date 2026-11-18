@@ -306,6 +306,55 @@ describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
     });
   });
 
+  describe('Cumpleaños', () => {
+    // "Hoy" en Argentina, como lo calcula la API.
+    const hoy = new Date(Date.now() - 3 * 3600_000);
+    const dia = hoy.getUTCDate();
+    const mes = hoy.getUTCMonth() + 1;
+
+    it('se carga en el contacto (el año es opcional) y valida la fecha', async () => {
+      const ok = await agente
+        .patch(`/api/contactos/${contactoId}`)
+        .send({ nacimientoDia: dia, nacimientoMes: mes, nacimientoAnio: 1990 });
+      expect(ok.status).toBe(200);
+      expect(ok.body).toMatchObject({
+        nacimientoDia: dia,
+        nacimientoMes: mes,
+        nacimientoAnio: 1990,
+      });
+      expect(
+        (
+          await agente
+            .patch(`/api/contactos/${contactoId}`)
+            .send({ nacimientoDia: 31, nacimientoMes: 4 })
+        ).status,
+      ).toBe(400);
+      expect(
+        (await agente.patch(`/api/contactos/${contactoId}`).send({ nacimientoDia: 10 })).status,
+      ).toBe(400);
+    });
+
+    it('aparece en los cumpleaños de hoy con el saludo propio del usuario', async () => {
+      await agente.patch('/api/cumpleanos/saludo').send({ texto: 'Feliz día, {nombre}!' });
+      const res = await agente.get('/api/cumpleanos').query({ dias: 0 });
+      expect(res.status).toBe(200);
+      const fila = res.body.find((c: { contactoId: string }) => c.contactoId === contactoId);
+      expect(fila).toMatchObject({ enDias: 0, cumple: hoy.getUTCFullYear() - 1990 });
+      expect(fila.saludo).toMatch(/^Feliz día, \S+!$/);
+      // Vacío vuelve al saludo de Bancora.
+      const reset = await agente.patch('/api/cumpleanos/saludo').send({ texto: '' });
+      expect(reset.body.texto).toBeNull();
+      expect(reset.body.porDefecto).toMatch(/\{nombre\}/);
+    });
+
+    it('null borra el cumpleaños', async () => {
+      const res = await agente
+        .patch(`/api/contactos/${contactoId}`)
+        .send({ nacimientoDia: null, nacimientoMes: null, nacimientoAnio: null });
+      expect(res.body.nacimientoDia).toBeNull();
+    });
+  });
+
   describe('Roles de Contacto y listado paginado', () => {
     const prefijo = `${RUN}-R`;
     const ids: string[] = [];
