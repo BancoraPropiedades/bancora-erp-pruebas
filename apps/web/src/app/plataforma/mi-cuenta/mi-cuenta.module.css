@@ -90,3 +90,13 @@
   font-size: 0.85rem;
   margin: 0 0 0.75rem;
 }
+.form textarea {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  padding: 0.5rem 0.6rem;
+  font-weight: 400;
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}

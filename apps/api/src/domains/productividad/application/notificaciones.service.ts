@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EstadoEventoAgenda, EstadoTarea } from '@prisma/client';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
+import { proximoCumpleanos } from '@domains/comercial/domain/cumpleanos';
 import {
   inicioDelDiaArgentina,
   marcarNuevas,
@@ -244,6 +245,36 @@ export class NotificacionesService {
           href: `/comercial/consultas/${r.entidadId}`,
         });
       }
+    }
+
+    // Cumpleaños de hoy (2026-11-18): para todos; el saludo se manda desde la ficha o desde Inicio.
+    const cumpleaneros = await this.prisma.contacto.findMany({
+      // El 29/2 se festeja el 28 en los años no bisiestos: por eso se trae febrero entero.
+      where: {
+        deletedAt: null,
+        nacimientoMes: hoyFecha.getUTCMonth() + 1,
+        nacimientoDia: { not: null },
+      },
+      select: {
+        id: true,
+        nombreCompleto: true,
+        nacimientoDia: true,
+        nacimientoMes: true,
+        nacimientoAnio: true,
+      },
+    });
+    for (const c of cumpleaneros) {
+      const p = proximoCumpleanos(
+        { dia: c.nacimientoDia!, mes: c.nacimientoMes!, anio: c.nacimientoAnio },
+        hoyFecha,
+      );
+      if (p.enDias !== 0) continue;
+      agregar('CUMPLEANOS', c.id, {
+        titulo: `Hoy cumple años ${c.nombreCompleto}`,
+        detalle: p.cumple ? `Cumple ${p.cumple}. Mandale un saludo.` : 'Mandale un saludo.',
+        fecha: hoy,
+        href: `/comercial/contactos/${c.id}`,
+      });
     }
 
     // Administradores: la última revisión de la web, si fue la nocturna y quedaron diferencias sin resolver.

@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { GeminiService } from '@infrastructure/gemini/gemini.service';
@@ -11,6 +16,7 @@ import {
   type ListarContactosQuery,
 } from '../infrastructure/dto/listar-contactos.query';
 import type { ActualizarContactoDto } from '../infrastructure/dto/actualizar-contacto.dto';
+import { errorFechaNacimiento } from '../domain/cumpleanos';
 
 const INCLUDE_ROLES_VIGENTES = {
   where: { vigenteHasta: null },
@@ -129,6 +135,7 @@ export class ContactosService {
         direccionBarrio: dto.direccionBarrio,
         direccionZona: dto.direccionZona,
         notas: dto.notas,
+        ...this.nacimiento(dto),
       },
       include: { tipoDocumento: true },
     });
@@ -148,11 +155,37 @@ export class ContactosService {
     return contacto;
   }
 
+  /**
+   * Día, mes y año de nacimiento: se mandan juntos (si viene alguno, los que
+   * faltan quedan vacíos). Sin ninguno, no se tocan.
+   */
+  private nacimiento(dto: {
+    nacimientoDia?: number | null;
+    nacimientoMes?: number | null;
+    nacimientoAnio?: number | null;
+  }) {
+    if (
+      dto.nacimientoDia === undefined &&
+      dto.nacimientoMes === undefined &&
+      dto.nacimientoAnio === undefined
+    )
+      return {};
+    const f = {
+      dia: dto.nacimientoDia ?? null,
+      mes: dto.nacimientoMes ?? null,
+      anio: dto.nacimientoAnio ?? null,
+    };
+    const error = errorFechaNacimiento(f, new Date().getUTCFullYear());
+    if (error) throw new BadRequestException(error);
+    return { nacimientoDia: f.dia, nacimientoMes: f.mes, nacimientoAnio: f.anio };
+  }
+
   async actualizar(id: string, dto: ActualizarContactoDto, actorId: string) {
     const actual = await this.obtener(id);
     const contacto = await this.prisma.contacto.update({
       where: { id },
       data: {
+        ...this.nacimiento(dto),
         nombreCompleto: dto.nombreCompleto,
         email: dto.email,
         telefono: dto.telefono,

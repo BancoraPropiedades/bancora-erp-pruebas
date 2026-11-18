@@ -3,8 +3,20 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { apiPatch } from '@/shared/lib/api/client';
+import {
+  CampoCumpleanos,
+  cumpleanosDesde,
+  cumpleanosParaApi,
+} from '@/features/cumpleanos/CampoCumpleanos';
 import type { Contacto } from '@/shared/lib/api/types';
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogTrigger,
+} from '@/shared/ui';
 import styles from '../contacto-detail.module.css';
 
 /** Edición básica de Contacto — deliberadamente no toca tipo/documento (identidad, docs/01_5_DOMAIN_MODEL.md invariante 1). */
@@ -18,6 +30,7 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
   const [direccionAltura, setDireccionAltura] = useState(contacto.direccionAltura ?? '');
   const [direccionBarrio, setDireccionBarrio] = useState(contacto.direccionBarrio ?? '');
   const [notas, setNotas] = useState(contacto.notas ?? '');
+  const [cumpleanos, setCumpleanos] = useState(() => cumpleanosDesde(contacto));
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +47,7 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
         direccionAltura: direccionAltura || undefined,
         direccionBarrio: direccionBarrio || undefined,
         notas: notas || undefined,
+        ...cumpleanosParaApi(cumpleanos),
       });
       setAbierto(false);
       router.refresh();
@@ -73,13 +87,17 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
               </label>
               <label>
                 Altura
-                <input value={direccionAltura} onChange={(e) => setDireccionAltura(e.target.value)} />
+                <input
+                  value={direccionAltura}
+                  onChange={(e) => setDireccionAltura(e.target.value)}
+                />
               </label>
             </div>
             <label>
               Barrio
               <input value={direccionBarrio} onChange={(e) => setDireccionBarrio(e.target.value)} />
             </label>
+            <CampoCumpleanos value={cumpleanos} onChange={setCumpleanos} />
             <label>
               Notas
               <textarea rows={2} value={notas} onChange={(e) => setNotas(e.target.value)} />

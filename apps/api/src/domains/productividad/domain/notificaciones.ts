@@ -11,6 +11,8 @@ export type TipoNotificacion =
   | 'EVENTO_HOY'
   | 'TAREA_ASIGNADA'
   | 'CONSULTA_ASIGNADA'
+  /** Un contacto cumple años hoy (2026-11-18): para saludarlo. */
+  | 'CUMPLEANOS'
   /** Solo administradores (2026-11-17): la revisión nocturna encontró diferencias con la web. */
   | 'WEB_DIFERENCIAS';
 
@@ -34,7 +36,8 @@ const PRIORIDAD: Record<TipoNotificacion, number> = {
   TAREA_HOY: 3,
   TAREA_ASIGNADA: 4,
   CONSULTA_ASIGNADA: 5,
-  WEB_DIFERENCIAS: 6,
+  CUMPLEANOS: 6,
+  WEB_DIFERENCIAS: 7,
 };
 
 export function ordenarNotificaciones(lista: Notificacion[]): Notificacion[] {

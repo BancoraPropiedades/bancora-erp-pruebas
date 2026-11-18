@@ -320,3 +320,196 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ---------------------------------------------------------------------
+   Ficha del contacto (rediseño 2026-11-18). Mobile first.
+   --------------------------------------------------------------------- */
+.ficha {
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin-bottom: 1rem;
+}
+.fichaIdentidad {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+.fichaAvatar {
+  width: 52px !important;
+  height: 52px !important;
+  font-size: 1.05rem !important;
+}
+.fichaTexto {
+  min-width: 0;
+}
+.fichaNombre {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.fichaChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+.fichaEditar {
+  align-self: start;
+}
+.fichaAcciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.fichaAccionPrincipal {
+  margin-left: auto;
+}
+.fichaDatos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem 1rem;
+  margin: 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--hairline);
+}
+.fichaDatos dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+.fichaDatos dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.fichaFalta {
+  color: var(--text-faint);
+}
+.fichaNumeros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+.fichaNumeros b {
+  color: var(--text);
+}
+.fichaCumple {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--warning, #d97706) 12%, var(--bg-surface));
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.fichaTabs {
+  display: flex;
+  gap: 0.15rem;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.fichaTabs::-webkit-scrollbar {
+  display: none;
+}
+.fichaTab {
+  flex-shrink: 0;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+.fichaTab:hover {
+  color: var(--text);
+}
+.fichaTabActiva {
+  color: var(--accent-text, var(--text));
+  border-bottom-color: var(--accent-strong, var(--text));
+}
+
+.resumenGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+.resumenPrincipal,
+.resumenLateral {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.bloque {
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1rem;
+  min-width: 0;
+}
+.bloque h2 {
+  font-size: 0.98rem;
+  margin: 0 0 0.5rem;
+}
+.bloque .sectionHeader {
+  margin-bottom: 0.5rem;
+}
+.bloque .sectionHeader h2 {
+  margin: 0;
+}
+.bloqueSeparado {
+  margin-top: 1.25rem;
+}
+.verMas {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.vacioAccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+.vacioAccion p {
+  margin: 0;
+}
+
+@media (min-width: 781px) {
+  .ficha {
+    padding: 1.25rem 1.4rem;
+  }
+  .fichaAvatar {
+    width: 60px !important;
+    height: 60px !important;
+  }
+  .fichaNombre {
+    font-size: 1.6rem;
+  }
+}
+@media (min-width: 1000px) {
+  .resumenGrid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}

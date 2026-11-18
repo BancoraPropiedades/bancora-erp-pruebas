@@ -23,6 +23,7 @@ type TipoNotificacion =
   | 'EVENTO_HOY'
   | 'TAREA_ASIGNADA'
   | 'CONSULTA_ASIGNADA'
+  | 'CUMPLEANOS'
   | 'WEB_DIFERENCIAS';
 
 interface Notificacion {
@@ -41,6 +42,7 @@ const ICONO: Record<TipoNotificacion, string> = {
   TAREA_HOY: '✔️',
   TAREA_ASIGNADA: '📥',
   CONSULTA_ASIGNADA: '👤',
+  CUMPLEANOS: '🎂',
   WEB_DIFERENCIAS: '🌐',
 };
 

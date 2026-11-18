@@ -6,12 +6,14 @@ import { AsignacionesRolService } from './application/asignaciones-rol.service';
 import { ContactosService } from './application/contactos.service';
 import { ConsultasService } from './application/consultas.service';
 import { ConversacionesService } from './application/conversaciones.service';
+import { CumpleanosService } from './application/cumpleanos.service';
 import { ImportacionContactosService } from './application/importacion-contactos.service';
 import { InteraccionesService } from './application/interacciones.service';
 import { AsignacionesRolController } from './infrastructure/asignaciones-rol.controller';
 import { ContactosController } from './infrastructure/contactos.controller';
 import { ConsultasController } from './infrastructure/consultas.controller';
 import { ConversacionesController } from './infrastructure/conversaciones.controller';
+import { CumpleanosController } from './infrastructure/cumpleanos.controller';
 import { ImportacionContactosController } from './infrastructure/importacion-contactos.controller';
 import { InteraccionesController } from './infrastructure/interacciones.controller';
 
@@ -47,6 +49,7 @@ import { InteraccionesController } from './infrastructure/interacciones.controll
     AsignacionesRolService,
     InteraccionesService,
     ImportacionContactosService,
+    CumpleanosService,
   ],
   controllers: [
     ImportacionContactosController,
@@ -55,6 +58,7 @@ import { InteraccionesController } from './infrastructure/interacciones.controll
     ConversacionesController,
     AsignacionesRolController,
     InteraccionesController,
+    CumpleanosController,
   ],
   exports: [ContactosService, ConsultasService, ConversacionesService, AsignacionesRolService],
 })

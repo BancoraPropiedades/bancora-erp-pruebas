@@ -7,6 +7,7 @@ import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { EstadoGoogleCalendar } from '@/shared/lib/api/types';
 import { Badge, Button, Card } from '@/shared/ui';
 import { CambiarPasswordCard } from './CambiarPasswordCard';
+import { SaludoCumpleanosCard } from './SaludoCumpleanosCard';
 import styles from './mi-cuenta.module.css';
 
 /**
@@ -69,30 +70,39 @@ function MiCuentaContenido() {
       <div className={styles.header}>
         <div>
           <h1>Mi cuenta</h1>
-          <p className={styles.subtitle}>Preferencias personales — nada de esto lo ve el resto del equipo.</p>
+          <p className={styles.subtitle}>
+            Preferencias personales — nada de esto lo ve el resto del equipo.
+          </p>
         </div>
       </div>
 
-      {resultado === 'conectado' && <p className={styles.avisoOk}>Tu cuenta de Google quedó conectada (Calendar y Tasks).</p>}
+      {resultado === 'conectado' && (
+        <p className={styles.avisoOk}>Tu cuenta de Google quedó conectada (Calendar y Tasks).</p>
+      )}
       {resultado === 'error' && (
-        <p className={styles.avisoError}>No se pudo completar la conexión con Google — probá de nuevo.</p>
+        <p className={styles.avisoError}>
+          No se pudo completar la conexión con Google — probá de nuevo.
+        </p>
       )}
 
       <Card title="Google Calendar y Google Tasks">
         <p className={styles.descripcion}>
-          Conectá tu cuenta de Google para que tus Tareas con vencimiento y tus Eventos de Agenda (visitas, firmas,
-          llamados, reuniones) aparezcan también en tu calendario de Google. Funciona en los dos sentidos: lo que
-          cargues o cambies en Google también aparece en la Agenda de Bancora (se actualiza cada pocos minutos).
+          Conectá tu cuenta de Google para que tus Tareas con vencimiento y tus Eventos de Agenda
+          (visitas, firmas, llamados, reuniones) aparezcan también en tu calendario de Google.
+          Funciona en los dos sentidos: lo que cargues o cambies en Google también aparece en la
+          Agenda de Bancora (se actualiza cada pocos minutos).
         </p>
         <p className={styles.descripcion}>
-          <strong>Avisos en el celular:</strong> instalá la app Google Calendar con esta misma cuenta y dejá activadas
-          sus notificaciones. Los eventos te avisan 30 minutos antes y las tareas, el día anterior a las 18:00. Al
-          conectar, lo que ya tenías pendiente se copia a tu calendario en unos minutos.
+          <strong>Avisos en el celular:</strong> instalá la app Google Calendar con esta misma
+          cuenta y dejá activadas sus notificaciones. Los eventos te avisan 30 minutos antes y las
+          tareas, el día anterior a las 18:00. Al conectar, lo que ya tenías pendiente se copia a tu
+          calendario en unos minutos.
         </p>
         <p className={styles.descripcion}>
-          <strong>Google Tasks:</strong> tus tareas abiertas aparecen en la lista «Bancora» de Google Tasks (en el
-          celular, en Gmail y en Calendar). Lo que tildes, cambies o agregues en esa lista vuelve a Bancora en unos
-          minutos. Google Tasks no guarda la hora: los recordatorios figuran en su día, con la hora en la nota.
+          <strong>Google Tasks:</strong> tus tareas abiertas aparecen en la lista «Bancora» de
+          Google Tasks (en el celular, en Gmail y en Calendar). Lo que tildes, cambies o agregues en
+          esa lista vuelve a Bancora en unos minutos. Google Tasks no guarda la hora: los
+          recordatorios figuran en su día, con la hora en la nota.
         </p>
 
         {estado.conectado ? (
@@ -130,6 +140,8 @@ function MiCuentaContenido() {
           </div>
         )}
       </Card>
+
+      <SaludoCumpleanosCard />
 
       <CambiarPasswordCard />
     </div>

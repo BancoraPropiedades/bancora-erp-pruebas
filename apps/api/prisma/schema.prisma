@@ -91,6 +91,8 @@ model Usuario {
   debeCambiarPassword    Boolean   @default(false) @map("debe_cambiar_password")
   /// Última vez que abrió la campana de notificaciones (2026-11-17): lo posterior cuenta como nuevo.
   notificacionesVistasAt DateTime? @map("notificaciones_vistas_at") @db.Timestamptz(6)
+  /// Saludo de cumpleaños propio (2026-11-18). {nombre} se reemplaza por el nombre del contacto; sin definir, el de Bancora.
+  saludoCumpleanos       String?   @map("saludo_cumpleanos")
   deletedAt              DateTime? @map("deleted_at") @db.Timestamptz(6)
   createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -205,6 +207,10 @@ model Contacto {
   direccionBarrio     String?       @map("direccion_barrio")
   direccionZona       String?       @map("direccion_zona")
   notas               String?
+  /// Cumpleaños (2026-11-18): día y mes para saludarlo; el año es opcional (solo para mostrar la edad).
+  nacimientoDia       Int?          @map("nacimiento_dia") @db.SmallInt
+  nacimientoMes       Int?          @map("nacimiento_mes") @db.SmallInt
+  nacimientoAnio      Int?          @map("nacimiento_anio") @db.SmallInt
   resumenIa           String?       @map("resumen_ia")
   resumenIaGeneradoEn DateTime?     @map("resumen_ia_generado_en") @db.Timestamptz(6)
   deletedAt           DateTime?     @map("deleted_at") @db.Timestamptz(6)
