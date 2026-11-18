@@ -7,7 +7,7 @@ import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
 import { Badge, Card, Tabs } from '@/shared/ui';
-import { NuevaOfertaButton } from '../../ofertas/OfertaFormButton';
+import { NuevaOfertaButton } from '../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
 import { BitacoraPropiedad } from './BitacoraPropiedad';
@@ -125,7 +125,7 @@ export function PropiedadDetail({
             <ul className={styles.list}>
               {ofertas.map((oferta) => (
                 <li key={oferta.id} className={styles.row}>
-                  <Link href={`/operacion-inmobiliaria/ofertas/${oferta.id}`} className={styles.rowTitle}>
+                  <Link href={`/propiedades/ofertas/${oferta.id}`} className={styles.rowTitle}>
                     {oferta.operacion.etiqueta} — {formatMonto(oferta.precio, oferta.moneda.codigo)}
                   </Link>
                   <Badge variant={oferta.vigenteHasta ? 'neutral' : varianteEstado(oferta.estadoPublicacion.codigo)}>

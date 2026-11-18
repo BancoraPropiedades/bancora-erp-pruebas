@@ -44,3 +44,10 @@
   padding: 0.1rem 0.35rem;
   flex-shrink: 0;
 }
+
+/* En el celular no hay teclado: sin el atajo. */
+@media (max-width: 780px) {
+  .kbd {
+    display: none;
+  }
+}

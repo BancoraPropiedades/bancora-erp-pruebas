@@ -1,3 +1,4 @@
+import { AnotarReciente } from '@/features/recientes/AnotarReciente';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiError } from '@/shared/lib/api/client';
@@ -52,6 +53,7 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
 
   return (
     <div>
+      <AnotarReciente href={`/comercial/contactos/${id}`} titulo={contacto.nombreCompleto} tipo="contacto" />
       <p className={styles.breadcrumb}>
         <Link href="/comercial/contactos">← Contactos</Link>
       </p>
@@ -167,7 +169,7 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
           <div className={styles.propiedadesGrid}>
             {propiedades.map((p) => {
               const estado = estadoPropiedad(p.estado);
-              const href = `/operacion-inmobiliaria/propiedades/${p.id}`;
+              const href = `/propiedades/${p.id}`;
               return (
                 <div key={p.id} className={styles.propiedadCard}>
                   {p.portadaId ? (
@@ -245,7 +247,7 @@ export default async function ContactoDetailPage({ params }: { params: Promise<{
             <ul className={styles.list}>
               {ofertasRelacionadas.map((oferta) => (
                 <li key={oferta.id} className={styles.row}>
-                  <Link href={`/operacion-inmobiliaria/ofertas/${oferta.id}`} className={styles.rowTitle}>
+                  <Link href={`/propiedades/ofertas/${oferta.id}`} className={styles.rowTitle}>
                     {oferta.codigoReferencia ?? `Oferta ${oferta.id.slice(0, 8)}`}
                   </Link>
                   <span className={styles.rowMeta}>

@@ -1,38 +1,34 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useSession } from '@/shared/lib/api/session';
 import { Header } from './Header/Header';
+import { MobileNav } from './MobileNav/MobileNav';
 import { Rail } from './Rail/Rail';
+import { SectionTabs } from './SectionTabs/SectionTabs';
 import styles from './NavigationShell.module.css';
 
 const RUTA_LOGIN = '/login';
 const RUTA_MI_CUENTA = '/plataforma/mi-cuenta';
 
 /**
- * Navigation Shell. Compone el riel de navegación y el header; el
- * contenido de cada dominio es, por ahora, una página placeholder (ver
- * `src/app/(domains)/*`).
+ * Navigation Shell: barra lateral de áreas (escritorio), barra inferior
+ * (celular), encabezado y, arriba de cada página, las pestañas de su área
+ * (revisión de navegación del 2026-11-17 — ver `shared/config/domains.ts`).
  *
  * Guardia de sesión (feat/auth-mvp — docs/00_PROJECT_VISION.md §5.1): sin
  * usuario autenticado, redirige a `/login` y no llega a montar el chrome
- * de la aplicación (Rail/Header) ni el contenido de la página — evita el
- * parpadeo de mostrar datos de negocio antes de expulsar al usuario.
- * `/login` es la única ruta que se renderiza sin este chrome ni esta
- * guardia, para no crear un loop de redirección.
+ * de la aplicación ni el contenido de la página — evita el parpadeo de
+ * mostrar datos de negocio antes de expulsar al usuario. `/login` es la
+ * única ruta que se renderiza sin este chrome ni esta guardia, para no
+ * crear un loop de redirección.
  */
 export function NavigationShell({ children }: { children: ReactNode }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const { status, usuario } = useSession();
   const enLogin = pathname === RUTA_LOGIN;
-
-  // Cerrar el drawer mobile al navegar.
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
 
   useEffect(() => {
     if (!enLogin && status === 'unauthenticated') {
@@ -60,11 +56,15 @@ export function NavigationShell({ children }: { children: ReactNode }) {
 
   return (
     <div className={styles.shell}>
-      <Rail mobileOpen={mobileOpen} />
+      <Rail />
       <div className={styles.mainCol}>
-        <Header onMobileMenuClick={() => setMobileOpen((prev) => !prev)} />
-        <main className={styles.pageContent}>{children}</main>
+        <Header />
+        <main className={styles.pageContent}>
+          <SectionTabs />
+          {children}
+        </main>
       </div>
+      <MobileNav />
     </div>
   );
 }

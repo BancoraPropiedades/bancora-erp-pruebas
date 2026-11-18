@@ -6,7 +6,7 @@ import { varianteEstado } from '@/shared/lib/estado-variant';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { DollarSignIcon } from '@/shared/lib/icons';
 import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
-import styles from '../operacion-inmobiliaria.module.css';
+import styles from '../propiedades.module.css';
 
 /**
  * Listado de Ofertas — la ficha de detalle (`ofertas/[id]`) ya existía, sin
@@ -29,10 +29,10 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
       </div>
 
       <div className={styles.filterRow}>
-        <Link href="/operacion-inmobiliaria/ofertas" className={clsx(soloVigentes && styles.filterActive)}>
+        <Link href="/propiedades/ofertas" className={clsx(soloVigentes && styles.filterActive)}>
           Vigentes
         </Link>
-        <Link href="/operacion-inmobiliaria/ofertas?vigencia=todas" className={clsx(!soloVigentes && styles.filterActive)}>
+        <Link href="/propiedades/ofertas?vigencia=todas" className={clsx(!soloVigentes && styles.filterActive)}>
           Todas
         </Link>
       </div>
@@ -65,7 +65,7 @@ export default async function OfertasPage({ searchParams }: { searchParams: Prom
             {ofertas.map((oferta) => (
               <tr key={oferta.id}>
                 <td>
-                  <Link href={`/operacion-inmobiliaria/ofertas/${oferta.id}`}>
+                  <Link href={`/propiedades/ofertas/${oferta.id}`}>
                     {oferta.propiedad ? `${oferta.propiedad.direccionCalle} ${oferta.propiedad.direccionAltura}` : oferta.propiedadId.slice(0, 8)}
                   </Link>
                 </td>

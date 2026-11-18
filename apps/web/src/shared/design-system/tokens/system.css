@@ -60,8 +60,8 @@
   --radius-pill: 999px;
 
   /* ---- Layout del shell de navegación ---- */
-  --rail-w: 76px;
-  --rail-w-expanded: 234px;
+  --rail-w: 88px;
+  --mobile-nav-h: 62px;
   --header-h: 60px;
 
   /* ---- Movimiento ---- */

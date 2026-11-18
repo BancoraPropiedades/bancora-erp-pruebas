@@ -173,7 +173,7 @@ export class NotificacionesService {
           titulo: `La web tiene ${revision.diferencias} ${revision.diferencias === 1 ? 'diferencia' : 'diferencias'} con Bancora`,
           detalle: 'Revisión automática de la noche: precios, propiedades nuevas o que ya no se publican',
           fecha: revision.revisadaEn,
-          href: '/operacion-inmobiliaria/propiedades?revisarWeb=1',
+          href: '/propiedades?revisarWeb=1',
         });
       }
     }

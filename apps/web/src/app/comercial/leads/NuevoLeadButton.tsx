@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useAperturaRemota } from '@/features/nuevo/nuevo';
 import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
@@ -23,6 +24,8 @@ interface NuevoLeadButtonProps {
 export function NuevoLeadButton({ contactoId: contactoIdFijo, contactoNombre, triggerVariant = 'primary' }: NuevoLeadButtonProps = {}) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
+  // Desde "+ Nuevo": solo el alta suelta, no la de la ficha de un contacto.
+  useAperturaRemota(contactoIdFijo ? undefined : 'lead', () => setAbierto(true));
   const [origenes, setOrigenes] = useState<CatalogoValor[]>([]);
   const [prioridades, setPrioridades] = useState<CatalogoValor[]>([]);
   const [contactoId, setContactoId] = useState(contactoIdFijo ?? '');

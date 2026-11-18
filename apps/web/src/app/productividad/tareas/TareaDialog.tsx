@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiPatch, apiPost } from '@/shared/lib/api/client';
+import { useAperturaRemota, type TipoNuevo } from '@/features/nuevo/nuevo';
 import { useSession } from '@/shared/lib/api/session';
 import { useUsuarios } from '@/shared/lib/api/useUsuarios';
 import type { EtiquetaTarea, PrioridadTarea, Tarea } from '@/shared/lib/api/types';
@@ -40,7 +41,10 @@ export function TareaDialog({
   etiquetas,
   onGuardada,
   modo = 'tarea',
+  aperturaRemota,
 }: {
+  /** Se abre solo desde "+ Nuevo". */
+  aperturaRemota?: TipoNuevo;
   tarea?: Tarea;
   etiquetas: EtiquetaTarea[];
   onGuardada?: () => void;
@@ -52,6 +56,7 @@ export function TareaDialog({
   const editando = Boolean(tarea);
   const esRecordatorio = modo === 'recordatorio' && !editando;
   const [abierto, setAbierto] = useState(false);
+  useAperturaRemota(aperturaRemota, () => setAbierto(true));
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [prioridad, setPrioridad] = useState<PrioridadTarea>('MEDIA');

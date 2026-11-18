@@ -46,6 +46,23 @@ const nextConfig = {
   eslint: {
     dirs: ['src'],
   },
+  /**
+   * Revisión de navegación (2026-11-17): "Operación Inmobiliaria" pasó a ser
+   * "Propiedades" (`/propiedades`). Las direcciones viejas (favoritos, links
+   * guardados, avisos) siguen andando. Las portadas vacías de Agenda y
+   * tareas y de Plataforma llevan a su primera pantalla. Temporales (307)
+   * para que el navegador no las memorice si cambian.
+   */
+  async redirects() {
+    return [
+      { source: '/operacion-inmobiliaria', destination: '/propiedades', permanent: false },
+      { source: '/operacion-inmobiliaria/propiedades/:path*', destination: '/propiedades/:path*', permanent: false },
+      { source: '/operacion-inmobiliaria/ofertas/:path*', destination: '/propiedades/ofertas/:path*', permanent: false },
+      { source: '/operacion-inmobiliaria/:path*', destination: '/propiedades', permanent: false },
+      { source: '/productividad', destination: '/productividad/tareas', permanent: false },
+      { source: '/plataforma', destination: '/plataforma/mi-cuenta', permanent: false },
+    ];
+  },
   async rewrites() {
     if (!API_INTERNAL_URL) return [];
     return [{ source: '/api/:path*', destination: `${API_INTERNAL_URL}/:path*` }];

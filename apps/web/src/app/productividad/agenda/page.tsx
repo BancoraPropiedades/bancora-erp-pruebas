@@ -160,7 +160,7 @@ export default function AgendaPage() {
         </div>
         <div className={prodStyles.headerActions}>
           <TareaDialog etiquetas={[]} onGuardada={recargar} modo="recordatorio" />
-          <NuevoEventoButton onCreado={recargar} />
+          <NuevoEventoButton onCreado={recargar} aperturaRemota="evento" />
         </div>
       </div>
 

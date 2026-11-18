@@ -1,244 +1,100 @@
+/* Solo escritorio: en el celular la navegación es la barra inferior (MobileNav). */
 .rail {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: var(--rail-w);
-  height: 100vh;
-  background: var(--bg-rail);
-  color: var(--text-inverse);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  z-index: 40;
-  transition:
-    width var(--dur-slow) var(--ease),
-    box-shadow var(--dur-slow) var(--ease);
+  display: none;
 }
-.rail:hover,
-.rail.pinned {
-  width: var(--rail-w-expanded);
-  box-shadow: var(--shadow-rail);
+
+@media (min-width: 781px) {
+  .rail {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--rail-w);
+    height: 100vh;
+    background: var(--bg-rail);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    z-index: 40;
+  }
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  padding: 1.15rem 1.2rem;
+  justify-content: center;
   min-height: var(--header-h);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   flex-shrink: 0;
 }
-/* Marca real de Bancora Propiedades (revisión estética 2026-09-22) — el
-   isotipo "B" es un recorte exacto de la letra inicial del logo completo
-   (mismo trazo, sin inventar un ícono nuevo), en dorado sobre el riel
-   ink. Reemplaza el badge cuadrado con gradiente + iniciales "BP" que se
-   veía genérico. */
-.brandLink {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  min-width: 0;
-  flex: 1;
-  border-radius: 6px;
-}
-.brandLink:focus-visible {
-  outline: 2px solid var(--bancora-gold);
-  outline-offset: 3px;
-}
-.mark {
+.brand img {
   width: 34px;
   height: 34px;
-  flex-shrink: 0;
 }
-.wordmark {
-  height: 20px;
-  width: auto;
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity var(--dur-fast) linear;
-}
-.rail:hover .wordmark,
-.rail.pinned .wordmark {
-  opacity: 1;
-  transition-delay: 90ms;
-}
-
-.pinBtn {
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-xs);
-  color: rgba(255, 255, 255, 0.45);
-  margin-left: auto;
-  opacity: 0;
-  transition:
-    opacity var(--dur-fast) linear,
-    background var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
-}
-.pinBtn svg {
-  width: 14px;
-  height: 14px;
-}
-.pinBtn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-inverse);
-}
-.rail:hover .pinBtn,
-.rail.pinned .pinBtn {
-  opacity: 1;
-  transition-delay: 90ms;
-}
-.rail.pinned .pinBtn {
-  color: var(--accent-strong);
+.brand:focus-visible {
+  outline: 2px solid var(--bancora-gold, var(--accent-strong));
+  outline-offset: -4px;
+  border-radius: var(--radius-sm);
 }
 
 .nav {
-  padding: 0.9rem 0.62rem 1.2rem;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.7rem 0.4rem 1rem;
   overflow-y: auto;
-  overflow-x: hidden;
+  scrollbar-width: none;
 }
 
-.navItem {
-  display: flex;
-  align-items: stretch;
-  border-radius: var(--radius-sm);
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.87rem;
-  font-weight: 600;
-  margin-bottom: 0.15rem;
-  white-space: nowrap;
+.item {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.6rem 0.2rem 0.5rem;
+  border-radius: var(--radius-sm);
+  color: rgba(255, 255, 255, 0.66);
+  text-align: center;
+  transition:
+    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
-.navItem svg {
-  width: 18px;
-  height: 18px;
+.item svg {
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
 }
-.navItem:hover {
-  background: rgba(255, 255, 255, 0.055);
-  color: var(--text-inverse);
+.item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
 }
-.navItem.active {
+.item:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+.activa,
+.activa:hover {
   background: var(--bg-rail-active);
   color: var(--accent-strong);
 }
-.navItem.active::before {
+.activa::before {
   content: '';
   position: absolute;
-  left: -0.62rem;
+  left: -0.4rem;
   top: 50%;
   transform: translateY(-50%);
   width: 3px;
-  height: 16px;
+  height: 22px;
   border-radius: 0 3px 3px 0;
   background: var(--accent-strong);
 }
-.navItemLink {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 0.6rem 0.68rem;
-  flex: 1;
-  min-width: 0;
-  color: inherit;
-}
-.expandBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  flex-shrink: 0;
-  color: inherit;
-  opacity: 0.6;
-}
-.expandBtn:hover {
-  opacity: 1;
-}
-.expandBtn svg {
-  width: 14px;
-  height: 14px;
-  transition: transform var(--dur-fast) var(--ease);
-}
-.expandBtnOpen svg {
-  transform: rotate(180deg);
-}
-/* El botón de expandir solo tiene sentido con el riel abierto — icon-only lo esconde para no sumar un segundo blanco de click minúsculo. El drawer mobile cuenta como "abierto" aunque no tenga :hover/.pinned. */
-.rail:not(:hover):not(.pinned):not(.mobileOpen) .expandBtn {
-  display: none;
-}
 
-.subNav {
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 0.2rem;
-  padding-left: 1.85rem;
-}
-/* Igual que el resto del contenido expandido (wordmark/navLabel/foot): sin sentido en el riel icon-only, donde no hay lugar para mostrarlo. */
-.rail:not(:hover):not(.pinned):not(.mobileOpen) .subNav {
-  display: none;
-}
-.subNavItem {
-  padding: 0.42rem 0.68rem;
-  border-radius: var(--radius-sm);
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 0.82rem;
-  font-weight: 500;
-  white-space: nowrap;
-  position: relative;
-}
-.subNavItem:hover {
-  background: rgba(255, 255, 255, 0.055);
-  color: var(--text-inverse);
-}
-.subNavItem.active {
-  color: var(--accent-strong);
-  font-weight: 700;
-}
-.navLabel {
-  opacity: 0;
-  transition: opacity var(--dur-fast) linear;
-}
-.rail:hover .navLabel,
-.rail.pinned .navLabel {
-  opacity: 1;
-  transition-delay: 90ms;
-}
-
-.foot {
-  padding: 0.85rem 1.15rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.36);
-  white-space: nowrap;
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity var(--dur-fast) linear;
-}
-.rail:hover .foot,
-.rail.pinned .foot {
-  opacity: 1;
-  transition-delay: 90ms;
-}
-
-@media (max-width: 780px) {
-  .rail {
-    transform: translateX(-100%);
-    width: var(--rail-w-expanded);
-    transition: transform var(--dur-slow) var(--ease);
-  }
-  .rail.mobileOpen {
-    transform: translateX(0);
-    box-shadow: var(--shadow-lg);
-  }
-  .rail.mobileOpen .wordmark,
-  .rail.mobileOpen .navLabel,
-  .rail.mobileOpen .foot {
-    opacity: 1;
-  }
+.label {
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }

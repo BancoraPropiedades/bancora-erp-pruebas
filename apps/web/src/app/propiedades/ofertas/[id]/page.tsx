@@ -1,3 +1,4 @@
+import { AnotarReciente } from '@/features/recientes/AnotarReciente';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiError } from '@/shared/lib/api/client';
@@ -23,8 +24,13 @@ export default async function OfertaDetailPage({ params }: { params: Promise<{ i
 
   return (
     <div>
+      <AnotarReciente
+        href={`/propiedades/ofertas/${id}`}
+        titulo={`${oferta.operacion.etiqueta} · ${[oferta.propiedad?.direccionCalle, oferta.propiedad?.direccionAltura].filter(Boolean).join(' ') || 'Oferta'}`}
+        tipo="oferta"
+      />
       <p className={styles.breadcrumb}>
-        <Link href="/operacion-inmobiliaria">← Propiedades y Ofertas</Link>
+        <Link href="/propiedades/ofertas">← Ofertas</Link>
       </p>
       <div className={styles.header}>
         <div>

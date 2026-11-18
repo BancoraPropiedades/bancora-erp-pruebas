@@ -1,3 +1,4 @@
+import { AnotarReciente } from '@/features/recientes/AnotarReciente';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiError } from '@/shared/lib/api/client';
@@ -30,6 +31,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <div>
+      <AnotarReciente href={`/comercial/leads/${id}`} titulo={`Lead · ${lead.contacto?.nombreCompleto ?? 'sin contacto'}`} tipo="lead" />
       <p className={styles.breadcrumb}>
         <Link href="/comercial/leads">← Leads</Link>
       </p>

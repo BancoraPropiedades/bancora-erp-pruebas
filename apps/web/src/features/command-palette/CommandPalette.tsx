@@ -1,7 +1,9 @@
 'use client';
 
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { DOMAIN_NAV_ITEMS, HOME_NAV_ITEM, REPORTS_NAV_ITEM } from '@/shared/config/domains';
+import { ACCIONES_NUEVO, useCrearNuevo } from '@/features/nuevo/nuevo';
+import { leerRecientes, type Reciente, type TipoReciente } from '@/features/recientes/recientes';
+import { NAV_AREAS, PANTALLAS_EXTRA, puedeVer } from '@/shared/config/domains';
 import { apiGet } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
 import {
@@ -13,6 +15,7 @@ import {
   PencilIcon,
   SearchIcon,
   SunIcon,
+  TagIcon,
   UserCheckIcon,
   UsersIcon,
 } from '@/shared/lib/icons';
@@ -52,6 +55,13 @@ const GRUPOS: Record<GrupoBusqueda, { etiqueta: string; icono: Icono }> = {
   notas: { etiqueta: 'Mis notas', icono: PencilIcon },
 };
 const ORDEN_GRUPOS = Object.keys(GRUPOS) as GrupoBusqueda[];
+
+const RECIENTE: Record<TipoReciente, { etiqueta: string; icono: Icono }> = {
+  contacto: { etiqueta: 'Contacto', icono: UsersIcon },
+  lead: { etiqueta: 'Lead', icono: UserCheckIcon },
+  propiedad: { etiqueta: 'Propiedad', icono: BuildingIcon },
+  oferta: { etiqueta: 'Oferta', icono: TagIcon },
+};
 const MIN_CARACTERES = 2;
 
 /** Sin mayúsculas ni acentos, como compara la API. */
@@ -71,11 +81,15 @@ export interface CommandPaletteProps {
  * Desde 2026-11-17 (pedido del usuario) busca en todo el sistema: contactos,
  * propiedades, Leads, tareas, eventos, interacciones y las notas propias
  * (`GET /busqueda`), además de las pantallas del menú y el cambio de tema.
+ * Desde la revisión de navegación (2026-11-17): sin texto muestra las fichas
+ * vistas recientemente, y ofrece las altas de "+ Nuevo" ("nueva tarea"…).
  * Flechas para moverse, Enter para abrir.
  */
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const router = useRouter();
-  const { roles } = useSession();
+  const { roles, usuario } = useSession();
+  const crearNuevo = useCrearNuevo();
+  const [recientes, setRecientes] = useState<Reciente[]>([]);
   const { resolvedTheme, setTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -87,19 +101,23 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   // Pantallas: las secciones y sus subpantallas (las que el rol puede ver).
   const pantallas: Command[] = useMemo(() => {
     const lista: Command[] = [];
-    for (const item of [HOME_NAV_ITEM, ...DOMAIN_NAV_ITEMS, REPORTS_NAV_ITEM]) {
-      lista.push({ id: `nav-${item.slug}`, label: item.label, type: 'Ir a', icon: item.icon, run: () => router.push(item.route) });
-      for (const hijo of item.children ?? []) {
-        if (hijo.roles && !hijo.roles.some((r) => roles.includes(r))) continue;
+    for (const area of NAV_AREAS) {
+      if (!puedeVer(area.roles, roles)) continue;
+      lista.push({ id: `nav-${area.slug}`, label: area.label, type: 'Ir a', icon: area.icon, run: () => router.push(area.route) });
+      for (const tab of area.tabs) {
+        if (!puedeVer(tab.roles, roles) || tab.route === area.route) continue;
         lista.push({
-          id: `nav-${item.slug}-${hijo.slug}`,
-          label: hijo.label,
-          detalle: item.label,
+          id: `nav-${area.slug}-${tab.slug}`,
+          label: tab.label,
+          detalle: area.label,
           type: 'Ir a',
-          icon: item.icon,
-          run: () => router.push(hijo.route),
+          icon: area.icon,
+          run: () => router.push(tab.route),
         });
       }
+    }
+    for (const p of PANTALLAS_EXTRA) {
+      lista.push({ id: `nav-${p.slug}`, label: p.label, detalle: p.detalle, type: 'Ir a', icon: p.icon, run: () => router.push(p.route) });
     }
     return lista;
   }, [router, roles]);
@@ -113,6 +131,19 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       run: () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark'),
     }),
     [resolvedTheme, setTheme],
+  );
+
+  const altas: Command[] = useMemo(
+    () =>
+      ACCIONES_NUEVO.map((a) => ({
+        id: `nuevo-${a.tipo}`,
+        label: `Nuevo: ${a.label}`,
+        detalle: 'Crear',
+        type: 'Crear',
+        icon: a.icon,
+        run: () => crearNuevo(a.tipo),
+      })),
+    [crearNuevo],
   );
 
   const q = query.trim();
@@ -142,10 +173,25 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   // Secciones a mostrar, en orden: pantallas que coinciden y después cada grupo del sistema.
   const secciones = useMemo(() => {
     const filtro = normalizar(q);
-    const comandos = [...pantallas, tema].filter(
-      (c) => !filtro || normalizar(`${c.label} ${c.detalle ?? ''}`).includes(filtro),
-    );
+    const coincide = (c: Command) => !filtro || normalizar(`${c.label} ${c.detalle ?? ''}`).includes(filtro);
+    const comandos = [...pantallas, tema].filter(coincide);
     const lista: { titulo: string; comandos: Command[] }[] = [];
+    // Sin texto: primero lo último que se abrió.
+    if (!filtro && recientes.length) {
+      lista.push({
+        titulo: 'Vistos recientemente',
+        comandos: recientes.map((r) => ({
+          id: `reciente-${r.href}`,
+          label: r.titulo,
+          type: RECIENTE[r.tipo]?.etiqueta ?? 'Ficha',
+          icon: RECIENTE[r.tipo]?.icono ?? FileTextIcon,
+          run: () => router.push(r.href),
+        })),
+      });
+    }
+    // "nueva tarea", "nuevo contacto"…: también por la palabra "nuevo"/"nueva" o "crear".
+    const altasVisibles = filtro ? altas.filter((c) => coincide(c) || normalizar(`nueva ${c.label.slice(7)}`).includes(filtro)) : [];
+    if (altasVisibles.length) lista.push({ titulo: 'Crear', comandos: altasVisibles });
     // Sin texto: solo las secciones principales, para no mostrar una lista larguísima.
     const visibles = filtro ? comandos : comandos.filter((c) => !c.detalle);
     if (visibles.length) lista.push({ titulo: 'Pantallas', comandos: visibles.slice(0, filtro ? 6 : undefined) });
@@ -165,7 +211,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       });
     }
     return lista;
-  }, [q, pantallas, tema, resultados, router]);
+  }, [q, pantallas, tema, resultados, router, recientes, altas]);
 
   const planos = useMemo(() => secciones.flatMap((s) => s.comandos), [secciones]);
 
@@ -176,9 +222,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   useEffect(() => {
     if (open) {
       setQuery('');
+      setRecientes(leerRecientes(usuario?.id));
       requestAnimationFrame(() => inputRef.current?.focus());
     }
-  }, [open]);
+  }, [open, usuario?.id]);
 
   // La opción activa siempre a la vista al moverse con las flechas.
   useEffect(() => {

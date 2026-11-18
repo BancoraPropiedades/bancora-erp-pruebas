@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useAperturaRemota, type TipoNuevo } from '@/features/nuevo/nuevo';
 import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
@@ -31,10 +32,12 @@ interface NuevoEventoButtonProps {
   onOpenChange?: (abierto: boolean) => void;
   /** `YYYY-MM-DDTHH:mm` con el que arranca el campo Fecha y hora al abrirse. */
   fechaHoraInicial?: string;
+  /** Se abre solo desde "+ Nuevo" (solo el botón principal de la Agenda). */
+  aperturaRemota?: TipoNuevo;
 }
 
 /** Alta de Evento de Agenda (visita/firma/llamado/vencimiento/reunión) — docs/01_5_DOMAIN_MODEL.md §3. */
-export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInicial }: NuevoEventoButtonProps) {
+export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInicial, aperturaRemota }: NuevoEventoButtonProps) {
   const { usuarios } = useUsuarios();
   const { usuario } = useSession();
   const [abiertoPropio, setAbiertoPropio] = useState(false);
@@ -43,6 +46,7 @@ export function NuevoEventoButton({ onCreado, open, onOpenChange, fechaHoraInici
     setAbiertoPropio(valor);
     onOpenChange?.(valor);
   };
+  useAperturaRemota(aperturaRemota, () => setAbierto(true));
   const [duracionMinutos, setDuracionMinutos] = useState(60);
   const [estado, setEstado] = useState<'CONFIRMADO' | 'TENTATIVO'>('CONFIRMADO');
   const [tiposEvento, setTiposEvento] = useState<CatalogoValor[]>([]);

@@ -128,7 +128,7 @@ export default async function InicioPage() {
         id: o.id,
         titulo: `${o.propiedad?.direccionCalle ?? 'Propiedad'} ${o.propiedad?.direccionAltura ?? ''}`.trim(),
         meta: `Cargada el ${formatFecha(o.createdAt)}`,
-        href: `/operacion-inmobiliaria/ofertas/${o.id}`,
+        href: `/propiedades/ofertas/${o.id}`,
       })),
     },
   ].filter((bucket) => bucket.items.length > 0);
@@ -158,7 +158,7 @@ export default async function InicioPage() {
       ts: o.createdAt,
       titulo: 'Nueva oferta',
       subtitulo: `${o.propiedad?.direccionCalle ?? 'Propiedad'} ${o.propiedad?.direccionAltura ?? ''} — ${o.operacion.etiqueta}`.trim(),
-      href: `/operacion-inmobiliaria/ofertas/${o.id}`,
+      href: `/propiedades/ofertas/${o.id}`,
     })),
     ...contactos.map((c) => ({
       id: `contacto-${c.id}`,
@@ -172,7 +172,7 @@ export default async function InicioPage() {
       ts: p.createdAt,
       titulo: 'Nueva propiedad',
       subtitulo: `${p.direccionCalle} ${p.direccionAltura}`,
-      href: `/operacion-inmobiliaria/propiedades/${p.id}`,
+      href: `/propiedades/${p.id}`,
     })),
   ]
     .sort((a, b) => b.ts.localeCompare(a.ts))
@@ -278,10 +278,10 @@ export default async function InicioPage() {
         <Link href="/comercial/contactos" className={styles.statLink}>
           <Stat value={totalContactos} label="Contactos" />
         </Link>
-        <Link href="/operacion-inmobiliaria" className={styles.statLink}>
+        <Link href="/propiedades" className={styles.statLink}>
           <Stat value={propiedades.length} label="Propiedades cargadas" />
         </Link>
-        <Link href="/operacion-inmobiliaria" className={styles.statLink}>
+        <Link href="/propiedades/ofertas" className={styles.statLink}>
           <Stat value={ofertasPublicadas.length} label="Ofertas publicadas" />
         </Link>
       </StatStrip>

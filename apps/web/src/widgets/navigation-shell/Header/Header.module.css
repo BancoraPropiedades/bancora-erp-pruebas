@@ -5,18 +5,34 @@
   border-bottom: 1px solid var(--hairline);
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  padding: 0 1.4rem;
+  gap: 0.5rem;
+  padding: 0 0.75rem;
   position: sticky;
   top: 0;
   z-index: 15;
 }
 
-.mobileOnly {
+/* Mobile first: isotipo a la izquierda (no hay barra lateral); el tema, solo en escritorio. */
+.marcaMovil {
+  display: flex;
+  flex-shrink: 0;
+}
+.marcaMovil img {
+  width: 30px;
+  height: 30px;
+}
+.soloEscritorio {
   display: none;
 }
-@media (max-width: 780px) {
-  .mobileOnly {
+@media (min-width: 781px) {
+  .topbar {
+    gap: 0.9rem;
+    padding: 0 1.4rem;
+  }
+  .marcaMovil {
+    display: none;
+  }
+  .soloEscritorio {
     display: flex;
   }
 }
