@@ -2,18 +2,22 @@ import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from 
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { ConsultasService } from '../application/consultas.service';
 import { ActualizarConsultaDto } from './dto/actualizar-consulta.dto';
+import { AsignarAgenteConsultaDto } from './dto/asignar-agente-consulta.dto';
+import { CambiarEstadoConsultaDto } from './dto/cambiar-estado-consulta.dto';
 import { ConfirmarCampoConsultaDto } from './dto/confirmar-campo-consulta.dto';
 import { CrearConsultaDto } from './dto/crear-consulta.dto';
 import { ExtraerDetalleConsultaDto } from './dto/extraer-detalle-consulta.dto';
-import { VincularLeadConsultaDto } from './dto/vincular-lead-consulta.dto';
+import { RegistroRapidoDto } from './dto/registro-rapido.dto';
 import { VincularOfertaConsultaDto } from './dto/vincular-oferta-consulta.dto';
 
 /**
- * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
- * antes las lecturas eran `@Public()` y exponían datos de clientes sin
- * login; las pantallas que leen desde el servidor ahora reenvían la
- * cookie de sesión) — sin `@Roles(...)` todavía: no hay una política de
- * negocio definida más allá de "estar autenticado".
+ * Consultas: qué busca cada contacto y su seguimiento comercial (desde
+ * 2026-11-18 reemplaza también a `/leads`). Requiere sesión real en todos
+ * los métodos, lecturas incluidas — sin `@Roles(...)`: no hay una política
+ * de negocio más allá de "estar autenticado".
+ *
+ * `agenteAsignadoId` es un dato de negocio (quién sigue la consulta),
+ * independiente de `actorId` (quién ejecuta la acción).
  */
 @Controller('consultas')
 export class ConsultasController {
@@ -24,6 +28,12 @@ export class ConsultasController {
     return this.consultas.crear(dto, actorId);
   }
 
+  /** Registro en caliente: la persona (existente o nueva) y su consulta en un paso. */
+  @Post('rapida')
+  registroRapido(@Body() dto: RegistroRapidoDto, @CurrentUserId() actorId: string) {
+    return this.consultas.registroRapido(dto, actorId);
+  }
+
   @Post('extraer')
   extraer(@Body() dto: ExtraerDetalleConsultaDto) {
     return this.consultas.extraerDesdeTexto(dto.detalle);
@@ -32,11 +42,22 @@ export class ConsultasController {
   @Get()
   listar(
     @Query('contactoId') contactoId?: string,
-    @Query('leadId') leadId?: string,
     @Query('estadoCodigo') estadoCodigo?: string,
     @Query('ofertaId') ofertaId?: string,
+    @Query('agenteAsignadoId') agenteAsignadoId?: string,
+    /** `sinAgente=true`: las que quedaron sin nadie que las siga. */
+    @Query('sinAgente') sinAgente?: string,
+    /** `abiertas=true`: ni concretadas ni perdidas. */
+    @Query('abiertas') abiertas?: string,
   ) {
-    return this.consultas.listar({ contactoId, leadId, estadoCodigo, ofertaId });
+    return this.consultas.listar({
+      contactoId,
+      estadoCodigo,
+      ofertaId,
+      agenteAsignadoId,
+      sinAgente: sinAgente === 'true',
+      abiertas: abiertas === 'true',
+    });
   }
 
   @Get(':id')
@@ -53,6 +74,24 @@ export class ConsultasController {
     return this.consultas.actualizar(id, dto, actorId);
   }
 
+  @Patch(':id/estado')
+  cambiarEstado(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CambiarEstadoConsultaDto,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.consultas.cambiarEstado(id, dto, actorId);
+  }
+
+  @Patch(':id/agente')
+  asignarAgente(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AsignarAgenteConsultaDto,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.consultas.asignarAgente(id, dto.agenteAsignadoId, actorId);
+  }
+
   @Patch(':id/proveniencia')
   confirmarCampo(
     @Param('id', ParseUUIDPipe) id: string,
@@ -60,15 +99,6 @@ export class ConsultasController {
     @CurrentUserId() actorId: string,
   ) {
     return this.consultas.confirmarCampo(id, dto.campo, actorId);
-  }
-
-  @Patch(':id/lead')
-  vincularLead(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: VincularLeadConsultaDto,
-    @CurrentUserId() actorId: string,
-  ) {
-    return this.consultas.vincularLead(id, dto.leadId, actorId);
   }
 
   @Patch(':id/oferta')

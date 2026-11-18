@@ -6,23 +6,15 @@ import type { BadgeVariant } from '@/shared/ui';
  * cae en "neutral", nunca rompe la pantalla.
  */
 const VARIANTES: Record<string, BadgeVariant> = {
-  // estado_lead
-  nuevo: 'info',
-  contactado: 'info',
-  calificando: 'warning',
-  activo: 'success',
+  // estado_consulta (embudo, 2026-11-18)
+  nueva: 'info',
+  contactada: 'info',
+  activa: 'success',
   propuesta: 'warning',
   negociacion: 'warning',
-  convertido: 'success',
-  perdido: 'danger',
-  pausado: 'neutral',
-  // estado_consulta
-  nueva: 'info',
-  en_analisis: 'warning',
-  activa: 'success',
-  satisfecha: 'success',
-  cancelada: 'danger',
-  archivada: 'neutral',
+  ganada: 'success',
+  perdida: 'danger',
+  pausada: 'neutral',
   // estado_publicacion_oferta
   borrador: 'neutral',
   publicada: 'success',

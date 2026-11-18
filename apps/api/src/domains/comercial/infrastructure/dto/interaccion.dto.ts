@@ -1,5 +1,13 @@
 import { TipoInteraccion } from '@prisma/client';
-import { IsEnum, IsISO8601, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEnum,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 /** Registro de una interacción (2026-11-12). `fecha` por defecto, ahora. */
 export class CrearInteraccionDto {
@@ -20,7 +28,7 @@ export class CrearInteraccionDto {
 
   @IsOptional()
   @IsUUID()
-  leadId?: string;
+  consultaId?: string;
 
   @IsOptional()
   @IsUUID()

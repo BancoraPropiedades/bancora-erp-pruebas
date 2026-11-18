@@ -1,22 +1,27 @@
 import Link from 'next/link';
 import { apiGetServidor } from '@/shared/lib/api/server';
-import type { Consulta, Contacto, Lead, Oferta, Propiedad } from '@/shared/lib/api/types';
-import { formatDia, formatFecha, formatFechaHora, formatFechaLarga, hoyISOArgentina } from '@/shared/lib/format';
-import { Card, EmptyState, Stat, StatStrip } from '@/shared/ui';
+import type { Consulta, Contacto, Oferta, Propiedad } from '@/shared/lib/api/types';
+import {
+  formatDia,
+  formatFecha,
+  formatFechaHora,
+  formatFechaLarga,
+  hoyISOArgentina,
+} from '@/shared/lib/format';
+import { Button, Card, EmptyState, Stat, StatStrip } from '@/shared/ui';
+import { ConsultaRapidaDialog } from '@/features/consulta-rapida/ConsultaRapidaDialog';
+import { ESTADOS_CONSULTA_CERRADOS } from '@/shared/lib/consultas';
 import { AlertCircleIcon, CheckIcon } from '@/shared/lib/icons';
 // Botones de alta ya existentes de otros dominios — no hay una carpeta
 // compartida para "acciones rápidas" todavía, así que se importan directo
 // desde donde viven (mismo patrón que cualquier otro consumo cross-módulo
 // de un Client Component en este repo).
 import { NuevoContactoButton } from './comercial/contactos/NuevoContactoButton';
-import { NuevoLeadButton } from './comercial/leads/NuevoLeadButton';
 import { AvisoGoogleCalendar } from './AvisoGoogleCalendar';
 import { MisPendientes } from './MisPendientes';
 import styles from './page.module.css';
 
-const ESTADOS_LEAD_CERRADOS = new Set(['convertido', 'perdido', 'pausado']);
-const ESTADOS_CONSULTA_CERRADOS = new Set(['satisfecha', 'cancelada', 'archivada']);
-const ESTADOS_CONSULTA_SIN_ATENDER = new Set(['nueva', 'en_analisis']);
+const ESTADOS_CONSULTA_SIN_ATENDER = new Set(['nueva']);
 
 interface AtencionItem {
   id: string;
@@ -43,12 +48,12 @@ interface ActividadItem {
 /**
  * "Hoy en Bancora" — organizador operativo diario, no un dashboard
  * ejecutivo de KPIs. Server Component: todo lo que muestra sale de
- * lecturas `@Public()` (Leads/Consultas/Ofertas/Contactos/Propiedades —
+ * lecturas `@Public()` (Consultas/Ofertas/Contactos/Propiedades —
  * ver informe de feat/auth-mvp), así que no necesita la cookie de sesión
  * del navegador para traer los datos. La única pieza que sí depende de
  * quién está logueado — "Mis pendientes" — es el único Client Component
  * de esta página (`MisPendientes`, usa `useSession()`), y reutiliza la
- * misma lista de Leads que ya bajó acá — no dispara un segundo fetch.
+ * misma lista de Consultas que ya bajó acá — no dispara un segundo fetch.
  *
  * Principio de docs/00_6_DATA_PHILOSOPHY.md aplicado en cada sección: si
  * el dominio no tiene el dato (ej. Financiero requiere sesión con rol y
@@ -57,15 +62,16 @@ interface ActividadItem {
  * simplemente no participa; no se inventa para rellenar la pantalla.
  */
 export default async function InicioPage() {
-  const [leads, consultas, ofertas, contactos, propiedades, { total: totalContactos }] = await Promise.all([
-    apiGetServidor<Lead[]>('/leads'),
-    apiGetServidor<Consulta[]>('/consultas'),
-    apiGetServidor<Oferta[]>('/ofertas'),
-    // Solo los últimos dados de alta: alimentan la actividad reciente; el total viene aparte.
-    apiGetServidor<Contacto[]>('/contactos?orden=recientes&porPagina=20'),
-    apiGetServidor<Propiedad[]>('/propiedades'),
-    apiGetServidor<{ total: number }>('/contactos/total'),
-  ]);
+  const [consultas, ofertas, contactos, propiedades, { total: totalContactos }] = await Promise.all(
+    [
+      apiGetServidor<Consulta[]>('/consultas'),
+      apiGetServidor<Oferta[]>('/ofertas'),
+      // Solo los últimos dados de alta: alimentan la actividad reciente; el total viene aparte.
+      apiGetServidor<Contacto[]>('/contactos?orden=recientes&porPagina=20'),
+      apiGetServidor<Propiedad[]>('/propiedades'),
+      apiGetServidor<{ total: number }>('/contactos/total'),
+    ],
+  );
 
   const hoyISO = hoyISOArgentina();
   const fechaLarga = formatFechaLarga(new Date());
@@ -78,11 +84,16 @@ export default async function InicioPage() {
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 
   const seguimientosVencidos = consultas
-    .filter((c) => c.proximaAccionFecha && c.proximaAccionFecha.slice(0, 10) < hoyISO && !ESTADOS_CONSULTA_CERRADOS.has(c.estado.codigo))
+    .filter(
+      (c) =>
+        c.proximaAccionFecha &&
+        c.proximaAccionFecha.slice(0, 10) < hoyISO &&
+        !ESTADOS_CONSULTA_CERRADOS.has(c.estado.codigo),
+    )
     .sort((a, b) => (a.proximaAccionFecha ?? '').localeCompare(b.proximaAccionFecha ?? ''));
 
-  const leadsSinAgente = leads
-    .filter((l) => !l.agenteAsignadoId && !ESTADOS_LEAD_CERRADOS.has(l.estado.codigo))
+  const consultasSinAgente = consultas
+    .filter((c) => !c.agenteAsignadoId && !ESTADOS_CONSULTA_CERRADOS.has(c.estado.codigo))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
   const ofertasSinPublicar = ofertas
@@ -97,8 +108,9 @@ export default async function InicioPage() {
         id: c.id,
         titulo: c.contacto?.nombreCompleto ?? 'Contacto',
         meta: `${c.estado.etiqueta} · ${formatDia(c.fecha)}`,
-        href: `/comercial/contactos/${c.contactoId}`,
+        href: `/comercial/consultas/${c.id}`,
       })),
+      verTodosHref: '/comercial/consultas',
     },
     {
       id: 'seguimientos-vencidos',
@@ -107,26 +119,27 @@ export default async function InicioPage() {
         id: c.id,
         titulo: c.contacto?.nombreCompleto ?? 'Contacto',
         meta: `Vencía el ${formatDia(c.proximaAccionFecha)}`,
-        href: `/comercial/contactos/${c.contactoId}`,
+        href: `/comercial/consultas/${c.id}`,
       })),
     },
     {
-      id: 'leads-sin-agente',
-      etiqueta: 'Leads sin agente asignado',
-      items: leadsSinAgente.map((l) => ({
-        id: l.id,
-        titulo: l.contacto?.nombreCompleto ?? 'Contacto',
-        meta: `${l.estado.etiqueta} · desde ${formatFecha(l.createdAt)}`,
-        href: `/comercial/leads/${l.id}`,
+      id: 'consultas-sin-agente',
+      etiqueta: 'Consultas sin nadie que las siga',
+      items: consultasSinAgente.map((c) => ({
+        id: c.id,
+        titulo: c.contacto?.nombreCompleto ?? 'Contacto',
+        meta: `${c.estado.etiqueta} · desde ${formatFecha(c.createdAt)}`,
+        href: `/comercial/consultas/${c.id}`,
       })),
-      verTodosHref: '/comercial/leads',
+      verTodosHref: '/comercial/consultas?vista=sin-agente',
     },
     {
       id: 'ofertas-sin-publicar',
       etiqueta: 'Ofertas sin publicar',
       items: ofertasSinPublicar.map((o) => ({
         id: o.id,
-        titulo: `${o.propiedad?.direccionCalle ?? 'Propiedad'} ${o.propiedad?.direccionAltura ?? ''}`.trim(),
+        titulo:
+          `${o.propiedad?.direccionCalle ?? 'Propiedad'} ${o.propiedad?.direccionAltura ?? ''}`.trim(),
         meta: `Cargada el ${formatFecha(o.createdAt)}`,
         href: `/propiedades/ofertas/${o.id}`,
       })),
@@ -139,25 +152,21 @@ export default async function InicioPage() {
   // Actividad reciente
   // ---------------------------------------------------------------------
   const actividad: ActividadItem[] = [
-    ...leads.map((l) => ({
-      id: `lead-${l.id}`,
-      ts: l.createdAt,
-      titulo: 'Nuevo Lead',
-      subtitulo: `${l.contacto?.nombreCompleto ?? 'Contacto'} · ${l.origen.etiqueta}`,
-      href: `/comercial/leads/${l.id}`,
-    })),
     ...consultas.map((c) => ({
       id: `consulta-${c.id}`,
       ts: c.createdAt,
       titulo: 'Nueva consulta',
-      subtitulo: c.ubicacionBuscada ? `${c.contacto?.nombreCompleto ?? 'Contacto'} — ${c.ubicacionBuscada}` : (c.contacto?.nombreCompleto ?? 'Contacto'),
-      href: `/comercial/contactos/${c.contactoId}`,
+      subtitulo: c.ubicacionBuscada
+        ? `${c.contacto?.nombreCompleto ?? 'Contacto'} — ${c.ubicacionBuscada}`
+        : (c.contacto?.nombreCompleto ?? 'Contacto'),
+      href: `/comercial/consultas/${c.id}`,
     })),
     ...ofertas.map((o) => ({
       id: `oferta-${o.id}`,
       ts: o.createdAt,
       titulo: 'Nueva oferta',
-      subtitulo: `${o.propiedad?.direccionCalle ?? 'Propiedad'} ${o.propiedad?.direccionAltura ?? ''} — ${o.operacion.etiqueta}`.trim(),
+      subtitulo:
+        `${o.propiedad?.direccionCalle ?? 'Propiedad'} ${o.propiedad?.direccionAltura ?? ''} — ${o.operacion.etiqueta}`.trim(),
       href: `/propiedades/ofertas/${o.id}`,
     })),
     ...contactos.map((c) => ({
@@ -181,8 +190,9 @@ export default async function InicioPage() {
   // ---------------------------------------------------------------------
   // Resumen operativo
   // ---------------------------------------------------------------------
-  const leadsActivos = leads.filter((l) => !ESTADOS_LEAD_CERRADOS.has(l.estado.codigo));
-  const consultasAbiertas = consultas.filter((c) => !ESTADOS_CONSULTA_CERRADOS.has(c.estado.codigo));
+  const consultasAbiertas = consultas.filter(
+    (c) => !ESTADOS_CONSULTA_CERRADOS.has(c.estado.codigo),
+  );
   const ofertasPublicadas = ofertas.filter((o) => o.estadoPublicacion.codigo === 'publicada');
 
   return (
@@ -197,7 +207,11 @@ export default async function InicioPage() {
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Requiere atención</h2>
         {totalAtencion === 0 ? (
-          <EmptyState icon={CheckIcon} title="Todo al día" description="No hay Consultas, Leads ni Ofertas esperando acción en este momento." />
+          <EmptyState
+            icon={CheckIcon}
+            title="Todo al día"
+            description="No hay consultas ni ofertas esperando acción en este momento."
+          />
         ) : (
           <div className={styles.atencionGrid}>
             {buckets.map((bucket) => (
@@ -234,13 +248,13 @@ export default async function InicioPage() {
 
       <div className={styles.columns}>
         <Card title="Mis pendientes">
-          <MisPendientes leads={leads} />
+          <MisPendientes consultas={consultas} />
         </Card>
 
         <Card title="Acciones rápidas">
           <div className={styles.accionesRapidas}>
+            <ConsultaRapidaDialog trigger={<Button variant="primary">Nueva consulta</Button>} />
             <NuevoContactoButton />
-            <NuevoLeadButton />
           </div>
         </Card>
       </div>
@@ -269,10 +283,7 @@ export default async function InicioPage() {
       </section>
 
       <StatStrip>
-        <Link href="/comercial/leads" className={styles.statLink}>
-          <Stat value={leadsActivos.length} label="Leads activos" />
-        </Link>
-        <Link href="/comercial" className={styles.statLink}>
+        <Link href="/comercial/consultas" className={styles.statLink}>
           <Stat value={consultasAbiertas.length} label="Consultas abiertas" />
         </Link>
         <Link href="/comercial/contactos" className={styles.statLink}>

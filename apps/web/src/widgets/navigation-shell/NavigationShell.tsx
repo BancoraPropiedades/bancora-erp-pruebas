@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
+import { ConsultaRapidaDialog } from '@/features/consulta-rapida/ConsultaRapidaDialog';
 import { useSession } from '@/shared/lib/api/session';
 import { Header } from './Header/Header';
 import { MobileNav } from './MobileNav/MobileNav';
@@ -65,6 +66,8 @@ export function NavigationShell({ children }: { children: ReactNode }) {
         </main>
       </div>
       <MobileNav />
+      {/* "+ Nuevo" → Consulta: se abre encima de cualquier pantalla. */}
+      <ConsultaRapidaDialog global />
     </div>
   );
 }

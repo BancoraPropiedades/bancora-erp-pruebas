@@ -1,8 +1,16 @@
-import { IsBoolean, IsInt, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 
 /**
- * Edición humana de los campos de necesidad de una Consulta (no toca
- * `leadId`/`ofertaId`/`estado` — cada uno tiene su propio endpoint). Todo
+ * Edición de una Consulta: qué busca, prioridad, origen y próxima acción
+ * (estado, agente y oferta tienen su propio endpoint). Todo
  * campo con proveniencia que llegue acá se marca HUMAN_CONFIRMED por el
  * service: es la persona editando, no una automatización.
  */
@@ -43,13 +51,20 @@ export class ActualizarConsultaDto {
   @IsBoolean()
   cochera?: boolean;
 
+  /** `null` o vacío las borra; el texto anterior queda en el historial. */
   @IsOptional()
+  @ValidateIf((_, valor) => valor !== null)
   @IsString()
-  observaciones?: string;
+  @MaxLength(5000)
+  observaciones?: string | null;
 
   @IsOptional()
   @IsString()
-  estadoCodigo?: string;
+  prioridadCodigo?: string;
+
+  @IsOptional()
+  @IsString()
+  origenCodigo?: string;
 
   @IsOptional()
   @IsString()

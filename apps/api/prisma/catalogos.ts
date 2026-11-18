@@ -36,18 +36,6 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     { codigo: 'visita_espontanea', etiqueta: 'Visita espontánea' },
     { codigo: 'redes_sociales', etiqueta: 'Redes sociales' },
   ],
-  // Códigos alineados 1:1 con ESTADO_LEAD (src/domains/plataforma/domain/catalogo-tipos.const.ts).
-  estado_lead: [
-    { codigo: 'nuevo', etiqueta: 'Nuevo' },
-    { codigo: 'contactado', etiqueta: 'Contactado' },
-    { codigo: 'calificando', etiqueta: 'Calificando' },
-    { codigo: 'activo', etiqueta: 'Activo' },
-    { codigo: 'propuesta', etiqueta: 'Propuesta' },
-    { codigo: 'negociacion', etiqueta: 'Negociación' },
-    { codigo: 'convertido', etiqueta: 'Convertido' },
-    { codigo: 'perdido', etiqueta: 'Perdido' },
-    { codigo: 'pausado', etiqueta: 'Pausado' },
-  ],
   prioridad_lead: [
     { codigo: 'baja', etiqueta: 'Baja' },
     { codigo: 'media', etiqueta: 'Media' },
@@ -60,14 +48,19 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     { codigo: 'no_calificaba', etiqueta: 'No calificaba' },
     { codigo: 'se_arrepintio', etiqueta: 'Se arrepintió' },
   ],
-  // Códigos alineados 1:1 con ESTADO_CONSULTA.
+  // Embudo de la Consulta (2026-11-18: absorbió al Lead). Códigos alineados
+  // 1:1 con ESTADO_CONSULTA (src/domains/plataforma/domain/catalogo-tipos.const.ts).
+  // Los viejos (estado_lead y en_analisis/satisfecha/cancelada/archivada) quedan
+  // inactivos — los desactivó la migración consulta_unificada.
   estado_consulta: [
     { codigo: 'nueva', etiqueta: 'Nueva' },
-    { codigo: 'en_analisis', etiqueta: 'En análisis' },
-    { codigo: 'activa', etiqueta: 'Activa' },
-    { codigo: 'satisfecha', etiqueta: 'Satisfecha' },
-    { codigo: 'cancelada', etiqueta: 'Cancelada' },
-    { codigo: 'archivada', etiqueta: 'Archivada' },
+    { codigo: 'contactada', etiqueta: 'Contactada' },
+    { codigo: 'activa', etiqueta: 'Buscando opciones' },
+    { codigo: 'propuesta', etiqueta: 'Propuesta' },
+    { codigo: 'negociacion', etiqueta: 'Negociación' },
+    { codigo: 'ganada', etiqueta: 'Concretada' },
+    { codigo: 'perdida', etiqueta: 'Perdida' },
+    { codigo: 'pausada', etiqueta: 'Pausada' },
   ],
   operacion_buscada: [
     { codigo: 'venta', etiqueta: 'Venta' },
@@ -196,7 +189,9 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
   ],
 };
 
-export async function sembrarCatalogos(prisma: PrismaClient): Promise<Map<string, Map<string, string>>> {
+export async function sembrarCatalogos(
+  prisma: PrismaClient,
+): Promise<Map<string, Map<string, string>>> {
   const idsPorTipo = new Map<string, Map<string, string>>();
   for (const [tipoCodigo, valores] of Object.entries(CATALOGOS)) {
     const tipo = await prisma.catalogoTipo.upsert({

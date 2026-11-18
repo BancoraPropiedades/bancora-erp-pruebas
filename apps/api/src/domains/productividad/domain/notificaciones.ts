@@ -10,7 +10,7 @@ export type TipoNotificacion =
   | 'RECORDATORIO'
   | 'EVENTO_HOY'
   | 'TAREA_ASIGNADA'
-  | 'LEAD_ASIGNADO'
+  | 'CONSULTA_ASIGNADA'
   /** Solo administradores (2026-11-17): la revisión nocturna encontró diferencias con la web. */
   | 'WEB_DIFERENCIAS';
 
@@ -33,18 +33,24 @@ const PRIORIDAD: Record<TipoNotificacion, number> = {
   TAREA_VENCIDA: 2,
   TAREA_HOY: 3,
   TAREA_ASIGNADA: 4,
-  LEAD_ASIGNADO: 5,
+  CONSULTA_ASIGNADA: 5,
   WEB_DIFERENCIAS: 6,
 };
 
 export function ordenarNotificaciones(lista: Notificacion[]): Notificacion[] {
   return [...lista].sort(
-    (a, b) => Number(b.nueva) - Number(a.nueva) || PRIORIDAD[a.tipo] - PRIORIDAD[b.tipo] || b.fecha.getTime() - a.fecha.getTime(),
+    (a, b) =>
+      Number(b.nueva) - Number(a.nueva) ||
+      PRIORIDAD[a.tipo] - PRIORIDAD[b.tipo] ||
+      b.fecha.getTime() - a.fecha.getTime(),
   );
 }
 
 /** Marca como nuevas las posteriores a la última vez que se abrió la campana (nunca abierta: todas). */
-export function marcarNuevas<T extends { fecha: Date }>(lista: T[], vistasAt: Date | null): (T & { nueva: boolean })[] {
+export function marcarNuevas<T extends { fecha: Date }>(
+  lista: T[],
+  vistasAt: Date | null,
+): (T & { nueva: boolean })[] {
   return lista.map((n) => ({ ...n, nueva: !vistasAt || n.fecha > vistasAt }));
 }
 

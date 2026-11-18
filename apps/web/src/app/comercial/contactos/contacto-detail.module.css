@@ -296,3 +296,27 @@
   gap: 0.35rem;
   margin-top: auto;
 }
+
+/* Título de la consulta en la ficha del contacto: lleva a la ficha de la consulta (2026-11-18). */
+.consultaTitulo {
+  font-weight: 700;
+  color: var(--text);
+}
+.consultaTitulo:hover {
+  color: var(--accent-text, var(--text));
+}
+
+/* Editar consulta (2026-11-18): grilla de dos columnas que en el celular pasa a una. */
+.formGrilla {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.8rem;
+}
+@media (min-width: 560px) {
+  .formGrilla {
+    grid-template-columns: 1fr 1fr;
+  }
+  .formAncho {
+    grid-column: 1 / -1;
+  }
+}

@@ -50,3 +50,12 @@
   font-size: 0.82rem;
   font-weight: 600;
 }
+
+/* Encabezado con el botón "Nueva consulta" (2026-11-18). */
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}

@@ -3,22 +3,23 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { apiPatch } from '@/shared/lib/api/client';
-import type { Lead } from '@/shared/lib/api/types';
+import type { Consulta } from '@/shared/lib/api/types';
 import { HistorialVersiones } from '@/features/historial/HistorialVersiones';
 import { Button, Card } from '@/shared/ui';
-import formStyles from '../leads.module.css';
-import styles from './lead-detail.module.css';
+import formStyles from '../consultas.module.css';
+import styles from './consulta-detail.module.css';
 
-export const MAX_DESCRIPCION_LEAD = 5000;
+export const MAX_OBSERVACIONES = 5000;
 
 /**
- * Qué pidió el contacto (2026-10-28). Sin esto el Lead era solo un
- * registro de llamadas; acá se lee y se corrige en el lugar.
+ * Lo que contó el contacto, en sus palabras (era la "descripción" del Lead
+ * hasta 2026-11-18). Se edita en el lugar y la versión anterior queda en
+ * el historial.
  */
-export function DescripcionLead({ lead }: { lead: Lead }) {
+export function ObservacionesConsulta({ consulta }: { consulta: Consulta }) {
   const router = useRouter();
   const [editando, setEditando] = useState(false);
-  const [texto, setTexto] = useState(lead.descripcion ?? '');
+  const [texto, setTexto] = useState(consulta.observaciones ?? '');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,32 +27,32 @@ export function DescripcionLead({ lead }: { lead: Lead }) {
     setEnviando(true);
     setError(null);
     try {
-      await apiPatch(`/leads/${lead.id}`, { descripcion: texto });
+      await apiPatch(`/consultas/${consulta.id}`, { observaciones: texto });
       setEditando(false);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo guardar la descripción.');
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
     } finally {
       setEnviando(false);
     }
   }
 
   function cancelar() {
-    setTexto(lead.descripcion ?? '');
+    setTexto(consulta.observaciones ?? '');
     setError(null);
     setEditando(false);
   }
 
   return (
-    <Card title="Qué busca" className={styles.descripcion}>
+    <Card title="Qué contó" className={styles.descripcion}>
       {editando ? (
         <div className={formStyles.form}>
           <textarea
             rows={6}
-            maxLength={MAX_DESCRIPCION_LEAD}
+            maxLength={MAX_OBSERVACIONES}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Qué pidió, para qué operación, zona, presupuesto, plazos, cómo prefiere que lo contacten…"
+            placeholder="Qué pidió, plazos, cómo prefiere que lo contacten…"
             autoFocus
           />
           {error && <p className={formStyles.error}>{error}</p>}
@@ -59,22 +60,31 @@ export function DescripcionLead({ lead }: { lead: Lead }) {
             <Button variant="ghost" size="sm" onClick={cancelar} disabled={enviando}>
               Cancelar
             </Button>
-            <Button variant="primary" size="sm" onClick={guardar} disabled={enviando || texto === (lead.descripcion ?? '')}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={guardar}
+              disabled={enviando || texto === (consulta.observaciones ?? '')}
+            >
               {enviando ? 'Guardando…' : 'Guardar'}
             </Button>
           </div>
         </div>
       ) : (
         <>
-          {lead.descripcion ? (
-            <p className={styles.descripcionTexto}>{lead.descripcion}</p>
+          {consulta.observaciones ? (
+            <p className={styles.descripcionTexto}>{consulta.observaciones}</p>
           ) : (
-            <p className={styles.empty}>Todavía no se cargó qué busca este contacto.</p>
+            <p className={styles.empty}>Todavía no se anotó qué contó.</p>
           )}
           <div className={styles.descripcionAcciones}>
-            {lead.descripcion && <HistorialVersiones entidadTipo="LEAD" entidadId={lead.id} textoBoton="Ver versiones anteriores" />}
+            <HistorialVersiones
+              entidadTipo="CONSULTA"
+              entidadId={consulta.id}
+              textoBoton="Ver versiones anteriores"
+            />
             <Button variant="secondary" size="sm" onClick={() => setEditando(true)}>
-              {lead.descripcion ? 'Editar' : 'Agregar descripción'}
+              {consulta.observaciones ? 'Editar' : 'Agregar'}
             </Button>
           </div>
         </>

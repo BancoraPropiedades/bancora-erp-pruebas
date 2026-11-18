@@ -16,13 +16,19 @@ const ABIERTAS = [EstadoTarea.PENDIENTE, EstadoTarea.EN_PROGRESO];
 
 type Borrador = Omit<Notificacion, 'nueva'>;
 
-const hora = (d: Date) => d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
-const diaCorto = (d: Date) => d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const hora = (d: Date) =>
+  d.toLocaleTimeString('es-AR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Argentina/Buenos_Aires',
+  });
+const diaCorto = (d: Date) =>
+  d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /**
  * Caso de uso: la campana del encabezado (2026-11-17, punto 2.4 del plan de
  * mejoras). Para el usuario de la sesión: tareas vencidas y que vencen hoy,
- * recordatorios y eventos de hoy, y tareas o Leads que otra persona le
+ * recordatorios y eventos de hoy, y tareas o consultas que otra persona le
  * asignó en la última semana. Se calcula en cada pedido.
  */
 @Injectable()
@@ -34,75 +40,117 @@ export class NotificacionesService {
     const hoy = inicioDelDiaArgentina(ahora);
     const manana = new Date(hoy.getTime() + 24 * 3600_000);
     // `fechaVencimiento` es @db.Date (medianoche UTC): "hoy" es la fecha argentina en UTC.
-    const hoyFecha = new Date(`${new Date(hoy.getTime() + 3 * 3600_000).toISOString().slice(0, 10)}T00:00:00Z`);
+    const hoyFecha = new Date(
+      `${new Date(hoy.getTime() + 3 * 3600_000).toISOString().slice(0, 10)}T00:00:00Z`,
+    );
     const desdeAsignaciones = new Date(ahora.getTime() - DIAS_ASIGNACIONES * 24 * 3600_000);
 
-    const [usuario, tareasConFecha, recordatorios, eventos, tareasAsignadas, reasignacionesTarea, leadsNuevos, reasignacionesLead] =
-      await Promise.all([
-        this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { notificacionesVistasAt: true, rolAcceso: true } }),
-        this.prisma.tarea.findMany({
-          where: { asignadoAId: usuarioId, estado: { in: ABIERTAS }, archivadaAt: null, fechaVencimiento: { lte: hoyFecha } },
-          select: { id: true, titulo: true, fechaVencimiento: true },
-        }),
-        this.prisma.tarea.findMany({
-          where: { asignadoAId: usuarioId, estado: { in: ABIERTAS }, archivadaAt: null, recordatorioAt: { gte: hoy, lt: manana } },
-          select: { id: true, titulo: true, recordatorioAt: true },
-        }),
-        this.prisma.eventoAgenda.findMany({
-          where: {
-            agenteAsignadoId: usuarioId,
-            estado: { in: [EstadoEventoAgenda.CONFIRMADO, EstadoEventoAgenda.TENTATIVO] },
-            fechaHora: { gte: hoy, lt: manana },
-          },
-          select: { id: true, titulo: true, fechaHora: true, tipoEvento: { select: { etiqueta: true } } },
-          orderBy: { fechaHora: 'asc' },
-        }),
-        // Tareas que otro le creó (las propias no son una novedad).
-        this.prisma.tarea.findMany({
-          where: {
-            asignadoAId: usuarioId,
-            estado: { in: ABIERTAS },
-            archivadaAt: null,
-            createdAt: { gte: desdeAsignaciones },
-            NOT: { createdBy: usuarioId },
-          },
-          select: { id: true, titulo: true, createdAt: true, createdBy: true },
-        }),
-        // ...o que otro le pasó después (reasignación, queda en la auditoría).
-        this.prisma.auditoria.findMany({
-          where: {
-            entidadTipo: 'Tarea',
-            ocurridoEn: { gte: desdeAsignaciones },
-            NOT: { usuarioId },
-            valorNuevo: { path: ['asignadoAId'], equals: usuarioId },
-          },
-          select: { entidadId: true, ocurridoEn: true, usuarioId: true },
-        }),
-        this.prisma.lead.findMany({
-          where: { agenteAsignadoId: usuarioId, createdAt: { gte: desdeAsignaciones }, NOT: { createdBy: usuarioId } },
-          select: { id: true, createdAt: true, createdBy: true, contacto: { select: { nombreCompleto: true } } },
-        }),
-        this.prisma.auditoria.findMany({
-          where: {
-            entidadTipo: 'Lead',
-            ocurridoEn: { gte: desdeAsignaciones },
-            NOT: { usuarioId },
-            valorNuevo: { path: ['agenteAsignadoId'], equals: usuarioId },
-          },
-          select: { entidadId: true, ocurridoEn: true, usuarioId: true },
-        }),
-      ]);
+    const [
+      usuario,
+      tareasConFecha,
+      recordatorios,
+      eventos,
+      tareasAsignadas,
+      reasignacionesTarea,
+      consultasNuevas,
+      reasignacionesConsulta,
+    ] = await Promise.all([
+      this.prisma.usuario.findUnique({
+        where: { id: usuarioId },
+        select: { notificacionesVistasAt: true, rolAcceso: true },
+      }),
+      this.prisma.tarea.findMany({
+        where: {
+          asignadoAId: usuarioId,
+          estado: { in: ABIERTAS },
+          archivadaAt: null,
+          fechaVencimiento: { lte: hoyFecha },
+        },
+        select: { id: true, titulo: true, fechaVencimiento: true },
+      }),
+      this.prisma.tarea.findMany({
+        where: {
+          asignadoAId: usuarioId,
+          estado: { in: ABIERTAS },
+          archivadaAt: null,
+          recordatorioAt: { gte: hoy, lt: manana },
+        },
+        select: { id: true, titulo: true, recordatorioAt: true },
+      }),
+      this.prisma.eventoAgenda.findMany({
+        where: {
+          agenteAsignadoId: usuarioId,
+          estado: { in: [EstadoEventoAgenda.CONFIRMADO, EstadoEventoAgenda.TENTATIVO] },
+          fechaHora: { gte: hoy, lt: manana },
+        },
+        select: {
+          id: true,
+          titulo: true,
+          fechaHora: true,
+          tipoEvento: { select: { etiqueta: true } },
+        },
+        orderBy: { fechaHora: 'asc' },
+      }),
+      // Tareas que otro le creó (las propias no son una novedad).
+      this.prisma.tarea.findMany({
+        where: {
+          asignadoAId: usuarioId,
+          estado: { in: ABIERTAS },
+          archivadaAt: null,
+          createdAt: { gte: desdeAsignaciones },
+          NOT: { createdBy: usuarioId },
+        },
+        select: { id: true, titulo: true, createdAt: true, createdBy: true },
+      }),
+      // ...o que otro le pasó después (reasignación, queda en la auditoría).
+      this.prisma.auditoria.findMany({
+        where: {
+          entidadTipo: 'Tarea',
+          ocurridoEn: { gte: desdeAsignaciones },
+          NOT: { usuarioId },
+          valorNuevo: { path: ['asignadoAId'], equals: usuarioId },
+        },
+        select: { entidadId: true, ocurridoEn: true, usuarioId: true },
+      }),
+      this.prisma.consulta.findMany({
+        where: {
+          agenteAsignadoId: usuarioId,
+          createdAt: { gte: desdeAsignaciones },
+          NOT: { createdBy: usuarioId },
+        },
+        select: {
+          id: true,
+          createdAt: true,
+          createdBy: true,
+          contacto: { select: { nombreCompleto: true } },
+        },
+      }),
+      this.prisma.auditoria.findMany({
+        where: {
+          entidadTipo: 'Consulta',
+          ocurridoEn: { gte: desdeAsignaciones },
+          NOT: { usuarioId },
+          valorNuevo: { path: ['agenteAsignadoId'], equals: usuarioId },
+        },
+        select: { entidadId: true, ocurridoEn: true, usuarioId: true },
+      }),
+    ]);
 
     const nombres = await this.nombresDeUsuarios([
       ...tareasAsignadas.map((t) => t.createdBy),
       ...reasignacionesTarea.map((r) => r.usuarioId),
-      ...leadsNuevos.map((l) => l.createdBy),
-      ...reasignacionesLead.map((r) => r.usuarioId),
+      ...consultasNuevas.map((l) => l.createdBy),
+      ...reasignacionesConsulta.map((r) => r.usuarioId),
     ]);
-    const quien = (id: string | null) => (id ? (nombres.get(id) ?? 'Otra persona') : 'Otra persona');
+    const quien = (id: string | null) =>
+      id ? (nombres.get(id) ?? 'Otra persona') : 'Otra persona';
 
     const items: Borrador[] = [];
-    const agregar = (tipo: TipoNotificacion, entidadId: string, resto: Omit<Borrador, 'id' | 'tipo'>) => {
+    const agregar = (
+      tipo: TipoNotificacion,
+      entidadId: string,
+      resto: Omit<Borrador, 'id' | 'tipo'>,
+    ) => {
       // Una misma tarea puede aparecer por dos motivos (p. ej. asignada y vencida): cada tipo una vez.
       const id = `${tipo}:${entidadId}`;
       if (!items.some((i) => i.id === id)) items.push({ id, tipo, ...resto });
@@ -137,61 +185,107 @@ export class NotificacionesService {
     const tituloTarea = new Map(tareasAsignadas.map((t) => [t.id, t.titulo]));
     const reasignadasAbiertas = reasignacionesTarea.length
       ? await this.prisma.tarea.findMany({
-          where: { id: { in: reasignacionesTarea.map((r) => r.entidadId) }, asignadoAId: usuarioId, estado: { in: ABIERTAS }, archivadaAt: null },
+          where: {
+            id: { in: reasignacionesTarea.map((r) => r.entidadId) },
+            asignadoAId: usuarioId,
+            estado: { in: ABIERTAS },
+            archivadaAt: null,
+          },
           select: { id: true, titulo: true },
         })
       : [];
     for (const t of reasignadasAbiertas) tituloTarea.set(t.id, t.titulo);
     for (const t of tareasAsignadas) {
-      agregar('TAREA_ASIGNADA', t.id, { titulo: t.titulo, detalle: `${quien(t.createdBy)} te asignó esta tarea`, fecha: t.createdAt, href: '/productividad/tareas' });
+      agregar('TAREA_ASIGNADA', t.id, {
+        titulo: t.titulo,
+        detalle: `${quien(t.createdBy)} te asignó esta tarea`,
+        fecha: t.createdAt,
+        href: '/productividad/tareas',
+      });
     }
     for (const r of reasignacionesTarea) {
       const titulo = tituloTarea.get(r.entidadId);
-      if (titulo) agregar('TAREA_ASIGNADA', r.entidadId, { titulo, detalle: `${quien(r.usuarioId)} te pasó esta tarea`, fecha: r.ocurridoEn, href: '/productividad/tareas' });
+      if (titulo)
+        agregar('TAREA_ASIGNADA', r.entidadId, {
+          titulo,
+          detalle: `${quien(r.usuarioId)} te pasó esta tarea`,
+          fecha: r.ocurridoEn,
+          href: '/productividad/tareas',
+        });
     }
-    const contactoDeLead = new Map(leadsNuevos.map((l) => [l.id, l.contacto.nombreCompleto]));
-    const reasignados = reasignacionesLead.length
-      ? await this.prisma.lead.findMany({
-          where: { id: { in: reasignacionesLead.map((r) => r.entidadId) }, agenteAsignadoId: usuarioId },
+    const contactoDeConsulta = new Map(
+      consultasNuevas.map((l) => [l.id, l.contacto.nombreCompleto]),
+    );
+    const reasignados = reasignacionesConsulta.length
+      ? await this.prisma.consulta.findMany({
+          where: {
+            id: { in: reasignacionesConsulta.map((r) => r.entidadId) },
+            agenteAsignadoId: usuarioId,
+          },
           select: { id: true, contacto: { select: { nombreCompleto: true } } },
         })
       : [];
-    for (const l of reasignados) contactoDeLead.set(l.id, l.contacto.nombreCompleto);
-    for (const l of leadsNuevos) {
-      agregar('LEAD_ASIGNADO', l.id, { titulo: `Lead: ${l.contacto.nombreCompleto}`, detalle: `${quien(l.createdBy)} te asignó este Lead`, fecha: l.createdAt, href: `/comercial/leads/${l.id}` });
+    for (const l of reasignados) contactoDeConsulta.set(l.id, l.contacto.nombreCompleto);
+    for (const l of consultasNuevas) {
+      agregar('CONSULTA_ASIGNADA', l.id, {
+        titulo: `Consulta: ${l.contacto.nombreCompleto}`,
+        detalle: `${quien(l.createdBy)} te asignó esta consulta`,
+        fecha: l.createdAt,
+        href: `/comercial/consultas/${l.id}`,
+      });
     }
-    for (const r of reasignacionesLead) {
-      const contacto = contactoDeLead.get(r.entidadId);
-      if (contacto) agregar('LEAD_ASIGNADO', r.entidadId, { titulo: `Lead: ${contacto}`, detalle: `${quien(r.usuarioId)} te pasó este Lead`, fecha: r.ocurridoEn, href: `/comercial/leads/${r.entidadId}` });
+    for (const r of reasignacionesConsulta) {
+      const contacto = contactoDeConsulta.get(r.entidadId);
+      if (contacto) {
+        agregar('CONSULTA_ASIGNADA', r.entidadId, {
+          titulo: `Consulta: ${contacto}`,
+          detalle: `${quien(r.usuarioId)} te pasó esta consulta`,
+          fecha: r.ocurridoEn,
+          href: `/comercial/consultas/${r.entidadId}`,
+        });
+      }
     }
 
     // Administradores: la última revisión de la web, si fue la nocturna y quedaron diferencias sin resolver.
     if (usuario?.rolAcceso === 'administrador') {
       const revision = await this.prisma.revisionWeb.findFirst({ orderBy: { revisadaEn: 'desc' } });
-      if (revision?.automatica && revision.diferencias > 0 && revision.revisadaEn > new Date(ahora.getTime() - DIAS_AVISO_WEB * 24 * 3600_000)) {
+      if (
+        revision?.automatica &&
+        revision.diferencias > 0 &&
+        revision.revisadaEn > new Date(ahora.getTime() - DIAS_AVISO_WEB * 24 * 3600_000)
+      ) {
         agregar('WEB_DIFERENCIAS', revision.id, {
           titulo: `La web tiene ${revision.diferencias} ${revision.diferencias === 1 ? 'diferencia' : 'diferencias'} con Bancora`,
-          detalle: 'Revisión automática de la noche: precios, propiedades nuevas o que ya no se publican',
+          detalle:
+            'Revisión automática de la noche: precios, propiedades nuevas o que ya no se publican',
           fecha: revision.revisadaEn,
           href: '/propiedades?revisarWeb=1',
         });
       }
     }
 
-    const lista = ordenarNotificaciones(marcarNuevas(items, usuario?.notificacionesVistasAt ?? null));
+    const lista = ordenarNotificaciones(
+      marcarNuevas(items, usuario?.notificacionesVistasAt ?? null),
+    );
     return { noVistas: lista.filter((n) => n.nueva).length, items: lista };
   }
 
   /** Al abrir la campana: lo que hay hasta ahora deja de contar como nuevo. */
   async marcarVistas(usuarioId: string) {
-    await this.prisma.usuario.update({ where: { id: usuarioId }, data: { notificacionesVistasAt: new Date() } });
+    await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: { notificacionesVistasAt: new Date() },
+    });
     return { noVistas: 0 };
   }
 
   private async nombresDeUsuarios(ids: (string | null)[]) {
     const unicos = [...new Set(ids.filter((id): id is string => Boolean(id)))];
     if (unicos.length === 0) return new Map<string, string>();
-    const usuarios = await this.prisma.usuario.findMany({ where: { id: { in: unicos } }, select: { id: true, nombreCompleto: true } });
+    const usuarios = await this.prisma.usuario.findMany({
+      where: { id: { in: unicos } },
+      select: { id: true, nombreCompleto: true },
+    });
     return new Map(usuarios.map((u) => [u.id, u.nombreCompleto]));
   }
 }

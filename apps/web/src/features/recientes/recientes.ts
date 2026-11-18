@@ -8,7 +8,7 @@ import { useEffect } from 'react';
  * sin buscarlas. Se guardan en el navegador (no son datos de negocio:
  * título y dirección), por usuario.
  */
-export type TipoReciente = 'contacto' | 'lead' | 'propiedad' | 'oferta';
+export type TipoReciente = 'contacto' | 'consulta' | 'propiedad' | 'oferta';
 
 export interface Reciente {
   href: string;
@@ -25,7 +25,11 @@ export function leerRecientes(usuarioId: string | undefined): Reciente[] {
   if (!usuarioId) return [];
   try {
     const crudo = JSON.parse(window.localStorage.getItem(clave(usuarioId)) ?? '[]') as unknown;
-    return Array.isArray(crudo) ? (crudo as Reciente[]).filter((r) => r && typeof r.href === 'string' && typeof r.titulo === 'string') : [];
+    return Array.isArray(crudo)
+      ? (crudo as Reciente[]).filter(
+          (r) => r && typeof r.href === 'string' && typeof r.titulo === 'string',
+        )
+      : [];
   } catch {
     return [];
   }
@@ -33,7 +37,10 @@ export function leerRecientes(usuarioId: string | undefined): Reciente[] {
 
 function anotar(usuarioId: string, nuevo: Reciente): void {
   try {
-    const lista = [nuevo, ...leerRecientes(usuarioId).filter((r) => r.href !== nuevo.href)].slice(0, MAXIMO);
+    const lista = [nuevo, ...leerRecientes(usuarioId).filter((r) => r.href !== nuevo.href)].slice(
+      0,
+      MAXIMO,
+    );
     window.localStorage.setItem(clave(usuarioId), JSON.stringify(lista));
   } catch {
     // Sin almacenamiento (modo privado, bloqueado): no hay recientes y listo.

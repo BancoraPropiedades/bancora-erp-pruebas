@@ -53,8 +53,13 @@ export const NAV_AREAS: NavArea[] = [
     prefijos: ['/comercial'],
     tabs: [
       { slug: 'panel', label: 'Panel', route: '/comercial' },
-      { slug: 'contactos', label: 'Contactos', route: '/comercial/contactos', tambienEn: ['/comercial/conversaciones'] },
-      { slug: 'leads', label: 'Leads', route: '/comercial/leads' },
+      {
+        slug: 'contactos',
+        label: 'Contactos',
+        route: '/comercial/contactos',
+        tambienEn: ['/comercial/conversaciones'],
+      },
+      { slug: 'consultas', label: 'Consultas', route: '/comercial/consultas' },
     ],
   },
   {
@@ -108,9 +113,27 @@ export const NAV_AREAS: NavArea[] = [
 ];
 
 /** Pantallas que no están en la barra ni en las pestañas, pero se encuentran con el buscador. */
-export const PANTALLAS_EXTRA: { slug: string; label: string; detalle: string; route: string; icon: Icono }[] = [
-  { slug: 'mi-cuenta', label: 'Mi cuenta', detalle: 'Perfil, contraseña y Google', route: '/plataforma/mi-cuenta', icon: UsersIcon },
-  { slug: 'resumen-tareas', label: 'Resumen de tareas', detalle: 'Agenda y tareas', route: '/productividad/tareas/resumen', icon: CheckCircleIcon },
+export const PANTALLAS_EXTRA: {
+  slug: string;
+  label: string;
+  detalle: string;
+  route: string;
+  icon: Icono;
+}[] = [
+  {
+    slug: 'mi-cuenta',
+    label: 'Mi cuenta',
+    detalle: 'Perfil, contraseña y Google',
+    route: '/plataforma/mi-cuenta',
+    icon: UsersIcon,
+  },
+  {
+    slug: 'resumen-tareas',
+    label: 'Resumen de tareas',
+    detalle: 'Agenda y tareas',
+    route: '/productividad/tareas/resumen',
+    icon: CheckCircleIcon,
+  },
   {
     slug: 'plantillas-presentacion',
     label: 'Plantillas de presentación',
@@ -121,17 +144,43 @@ export const PANTALLAS_EXTRA: { slug: string; label: string; detalle: string; ro
 ];
 
 /** Accesos de la barra inferior del celular (el quinto botón, "Más", abre el menú completo). */
-export const ACCESOS_MOVIL: { slug: string; label: string; route: string; icon: Icono; prefijos: string[] }[] = [
+export const ACCESOS_MOVIL: {
+  slug: string;
+  label: string;
+  route: string;
+  icon: Icono;
+  prefijos: string[];
+}[] = [
   { slug: 'inicio', label: 'Inicio', route: '/', icon: HomeIcon, prefijos: [] },
-  { slug: 'tareas', label: 'Tareas', route: '/productividad/tareas', icon: CheckCircleIcon, prefijos: ['/productividad/tareas'] },
-  { slug: 'contactos', label: 'Contactos', route: '/comercial/contactos', icon: UsersIcon, prefijos: ['/comercial/contactos', '/comercial/conversaciones'] },
-  { slug: 'propiedades', label: 'Propiedades', route: '/propiedades', icon: BuildingIcon, prefijos: ['/propiedades'] },
+  {
+    slug: 'tareas',
+    label: 'Tareas',
+    route: '/productividad/tareas',
+    icon: CheckCircleIcon,
+    prefijos: ['/productividad/tareas'],
+  },
+  {
+    slug: 'contactos',
+    label: 'Contactos',
+    route: '/comercial/contactos',
+    icon: UsersIcon,
+    prefijos: ['/comercial/contactos', '/comercial/conversaciones'],
+  },
+  {
+    slug: 'propiedades',
+    label: 'Propiedades',
+    route: '/propiedades',
+    icon: BuildingIcon,
+    prefijos: ['/propiedades'],
+  },
 ];
 
 /** `ruta` es `prefijo` o está adentro (`/propiedades/x` sí, `/propiedadesx` no). */
-export const estaEn = (ruta: string, prefijo: string) => ruta === prefijo || ruta.startsWith(`${prefijo}/`);
+export const estaEn = (ruta: string, prefijo: string) =>
+  ruta === prefijo || ruta.startsWith(`${prefijo}/`);
 
-export const puedeVer = (roles: string[] | undefined, delUsuario: string[]) => !roles || roles.some((r) => delUsuario.includes(r));
+export const puedeVer = (roles: string[] | undefined, delUsuario: string[]) =>
+  !roles || roles.some((r) => delUsuario.includes(r));
 
 /** El área de la ruta actual (Inicio solo en `/`). */
 export function areaDeRuta(ruta: string): NavArea | undefined {

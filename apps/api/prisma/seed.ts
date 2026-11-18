@@ -12,9 +12,9 @@
  * resto del prototipo).
  *
  * Catálogos y Usuarios se siembran con `upsert` (se puede correr de
- * nuevo sin duplicar). El resto de los datos de demo (Contactos, Leads,
+ * nuevo sin duplicar). El resto de los datos de demo (Contactos, Consultas,
  * Consultas, Conversaciones, Propiedades, Ofertas) se siembra una sola vez,
- * guardado detrás de un chequeo: si ya existe algún Lead, se asume que el
+ * guardado detrás de un chequeo: si ya existe alguna Consulta, se asume que el
  * seed ya corrió y no se vuelve a insertar.
  */
 import * as argon2 from 'argon2';
@@ -26,7 +26,9 @@ const HOSTS_LOCALES = ['localhost', '127.0.0.1', '::1', 'postgres'];
 /** Corta antes de tocar la base si no es un entorno de desarrollo/CI local. */
 function exigirBaseLocal(): void {
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('[seed] NODE_ENV=production — el seed de desarrollo nunca corre en producción. Usá `db:seed:catalogos`.');
+    throw new Error(
+      '[seed] NODE_ENV=production — el seed de desarrollo nunca corre en producción. Usá `db:seed:catalogos`.',
+    );
   }
   let host = '';
   try {
@@ -35,7 +37,9 @@ function exigirBaseLocal(): void {
     throw new Error('[seed] DATABASE_URL ausente o inválida.');
   }
   if (!HOSTS_LOCALES.includes(host)) {
-    throw new Error(`[seed] La base "${host}" no es local — el seed de desarrollo (usuarios de prueba + datos ficticios) solo corre contra ${HOSTS_LOCALES.join(', ')}.`);
+    throw new Error(
+      `[seed] La base "${host}" no es local — el seed de desarrollo (usuarios de prueba + datos ficticios) solo corre contra ${HOSTS_LOCALES.join(', ')}.`,
+    );
   }
 }
 
@@ -53,9 +57,21 @@ const PASSWORD_DEV = 'bancora-dev-2026';
 
 async function sembrarUsuarios() {
   const datos = [
-    { nombreCompleto: 'Sofía Martínez', email: 'sofia.martinez@bancorapropiedades.com.ar', rolAcceso: 'agente' },
-    { nombreCompleto: 'Diego Fernández', email: 'diego.fernandez@bancorapropiedades.com.ar', rolAcceso: 'agente' },
-    { nombreCompleto: 'Valentina Rossi', email: 'valentina.rossi@bancorapropiedades.com.ar', rolAcceso: 'administrador' },
+    {
+      nombreCompleto: 'Sofía Martínez',
+      email: 'sofia.martinez@bancorapropiedades.com.ar',
+      rolAcceso: 'agente',
+    },
+    {
+      nombreCompleto: 'Diego Fernández',
+      email: 'diego.fernandez@bancorapropiedades.com.ar',
+      rolAcceso: 'agente',
+    },
+    {
+      nombreCompleto: 'Valentina Rossi',
+      email: 'valentina.rossi@bancorapropiedades.com.ar',
+      rolAcceso: 'administrador',
+    },
   ];
   const passwordHash = await argon2.hash(PASSWORD_DEV);
   const usuarios = new Map<string, string>();
@@ -80,9 +96,11 @@ async function main(): Promise<void> {
     return id;
   };
 
-  const yaSembrado = await prisma.lead.findFirst();
+  const yaSembrado = await prisma.consulta.findFirst();
   if (yaSembrado) {
-    console.log('[seed] Ya existen Leads — se omite la siembra de datos de demo del CRM (catálogos/usuarios sí se actualizaron).');
+    console.log(
+      '[seed] Ya existen Consultas — se omite la siembra de datos de demo del CRM (catálogos/usuarios sí se actualizaron).',
+    );
     return;
   }
 
@@ -149,69 +167,6 @@ async function main(): Promise<void> {
   console.log('[seed] Contactos: 5.');
 
   // ---------------------------------------------------------------------
-  // Leads — María Fernanda tiene DOS Leads simultáneos activos (docs/01_5_DOMAIN_MODEL.md
-  // v1.4: un Contacto puede tener varios Leads activos a la vez, sin unicidad).
-  // ---------------------------------------------------------------------
-  const leadMariaFernandaDepto = await prisma.lead.create({
-    data: {
-      contactoId: mariaFernanda.id,
-      origenId: val('origen_lead', 'whatsapp'),
-      estadoId: val('estado_lead', 'activo'),
-      prioridadId: val('prioridad_lead', 'alta'),
-      agenteAsignadoId: sofia,
-      createdBy: sofia,
-      updatedBy: sofia,
-    },
-  });
-  const leadMariaFernandaTerreno = await prisma.lead.create({
-    data: {
-      contactoId: mariaFernanda.id,
-      origenId: val('origen_lead', 'visita_espontanea'),
-      estadoId: val('estado_lead', 'calificando'),
-      prioridadId: val('prioridad_lead', 'media'),
-      agenteAsignadoId: sofia,
-      createdBy: sofia,
-      updatedBy: sofia,
-    },
-  });
-  const leadJorgeAndres = await prisma.lead.create({
-    data: {
-      contactoId: jorgeAndres.id,
-      origenId: val('origen_lead', 'referido'),
-      estadoId: val('estado_lead', 'convertido'),
-      prioridadId: val('prioridad_lead', 'alta'),
-      agenteAsignadoId: diego,
-      cerradoAt: new Date('2026-08-10'),
-      createdBy: diego,
-      updatedBy: diego,
-    },
-  });
-  await prisma.lead.create({
-    data: {
-      contactoId: luciaPaz.id,
-      origenId: val('origen_lead', 'portal_inmobiliario'),
-      estadoId: val('estado_lead', 'perdido'),
-      motivoPerdidaId: val('motivo_perdida_lead', 'dejo_de_responder'),
-      agenteAsignadoId: diego,
-      cerradoAt: new Date('2026-08-15'),
-      createdBy: diego,
-      updatedBy: diego,
-    },
-  });
-  const leadInversora = await prisma.lead.create({
-    data: {
-      contactoId: inversoraDelSur.id,
-      origenId: val('origen_lead', 'redes_sociales'),
-      estadoId: val('estado_lead', 'pausado'),
-      prioridadId: val('prioridad_lead', 'media'),
-      agenteAsignadoId: sofia,
-      createdBy: sofia,
-      updatedBy: sofia,
-    },
-  });
-  console.log('[seed] Leads: 5 (María Fernanda Suárez tiene 2 simultáneos).');
-
-  // ---------------------------------------------------------------------
   // Propiedades + Ofertas — una misma Propiedad con venta y alquiler
   // coexistiendo (docs/02_DATABASE_DESIGN.md §29.6).
   // ---------------------------------------------------------------------
@@ -228,7 +183,8 @@ async function main(): Promise<void> {
       banos: 2,
       ambientes: 5,
       cocheras: 2,
-      descripcion: 'Casa de dos plantas con vista parcial al lago, a 5 cuadras del centro cívico de Melipal.',
+      descripcion:
+        'Casa de dos plantas con vista parcial al lago, a 5 cuadras del centro cívico de Melipal.',
     },
   });
   const deptoCentro = await prisma.propiedad.create({
@@ -271,7 +227,10 @@ async function main(): Promise<void> {
       updatedBy: sofia,
       caracteristicas: {
         create: [
-          { caracteristicaId: val('caracteristica_propiedad', 'cochera_cubierta'), createdBy: sofia },
+          {
+            caracteristicaId: val('caracteristica_propiedad', 'cochera_cubierta'),
+            createdBy: sofia,
+          },
           { caracteristicaId: val('caracteristica_propiedad', 'parrilla'), createdBy: sofia },
           { caracteristicaId: val('caracteristica_propiedad', 'vista_al_lago'), createdBy: sofia },
         ],
@@ -326,16 +285,21 @@ async function main(): Promise<void> {
       updatedBy: sofia,
     },
   });
-  console.log('[seed] Propiedades: 3. Ofertas: 4 (venta+alquiler coexistiendo sobre la misma Propiedad).');
+  console.log(
+    '[seed] Propiedades: 3. Ofertas: 4 (venta+alquiler coexistiendo sobre la misma Propiedad).',
+  );
 
   // ---------------------------------------------------------------------
-  // Consultas — con y sin Lead, proveniencia variada, una con interés
-  // explícito en una Oferta (docs/01_SYSTEM_ARCHITECTURE.md §7.5).
+  // Consultas (desde 2026-11-18 llevan también el seguimiento que era del
+  // Lead): María Fernanda tiene dos a la vez, proveniencia variada, una con
+  // interés explícito en una Oferta (docs/01_SYSTEM_ARCHITECTURE.md §7.5).
   // ---------------------------------------------------------------------
   await prisma.consulta.create({
     data: {
       contactoId: mariaFernanda.id,
-      leadId: leadMariaFernandaDepto.id,
+      origenId: val('origen_lead', 'whatsapp'),
+      prioridadId: val('prioridad_lead', 'alta'),
+      agenteAsignadoId: sofia,
       fecha: new Date('2026-08-05'),
       canalOrigenId: val('canal_comunicacion', 'whatsapp'),
       operacionBuscadaId: val('operacion_buscada', 'venta'),
@@ -357,7 +321,11 @@ async function main(): Promise<void> {
         operacionBuscadaId: { origen: 'AI_EXTRACTED', confirmadoPor: null, confirmadoEn: null },
         ubicacionBuscada: { origen: 'AI_INFERRED', confirmadoPor: null, confirmadoEn: null },
         dormitorios: { origen: 'AI_EXTRACTED', confirmadoPor: null, confirmadoEn: null },
-        presupuestoMonto: { origen: 'HUMAN_CONFIRMED', confirmadoPor: sofia, confirmadoEn: '2026-08-06T14:00:00.000Z' },
+        presupuestoMonto: {
+          origen: 'HUMAN_CONFIRMED',
+          confirmadoPor: sofia,
+          confirmadoEn: '2026-08-06T14:00:00.000Z',
+        },
       },
       createdBy: sofia,
       updatedBy: sofia,
@@ -372,16 +340,26 @@ async function main(): Promise<void> {
   await prisma.consulta.create({
     data: {
       contactoId: mariaFernanda.id,
-      leadId: leadMariaFernandaTerreno.id,
+      origenId: val('origen_lead', 'visita_espontanea'),
+      prioridadId: val('prioridad_lead', 'media'),
+      agenteAsignadoId: sofia,
       fecha: new Date('2026-08-12'),
       canalOrigenId: val('canal_comunicacion', 'presencial'),
       operacionBuscadaId: val('operacion_buscada', 'venta'),
       ubicacionBuscada: 'Zona río Limay',
-      estadoId: val('estado_consulta', 'en_analisis'),
+      estadoId: val('estado_consulta', 'contactada'),
       observaciones: 'Quiere terreno con bosque para construir en 2-3 años, sin apuro.',
       provenienciaCampos: {
-        operacionBuscadaId: { origen: 'HUMAN_CONFIRMED', confirmadoPor: sofia, confirmadoEn: '2026-08-12T11:00:00.000Z' },
-        ubicacionBuscada: { origen: 'HUMAN_CONFIRMED', confirmadoPor: sofia, confirmadoEn: '2026-08-12T11:00:00.000Z' },
+        operacionBuscadaId: {
+          origen: 'HUMAN_CONFIRMED',
+          confirmadoPor: sofia,
+          confirmadoEn: '2026-08-12T11:00:00.000Z',
+        },
+        ubicacionBuscada: {
+          origen: 'HUMAN_CONFIRMED',
+          confirmadoPor: sofia,
+          confirmadoEn: '2026-08-12T11:00:00.000Z',
+        },
       },
       createdBy: sofia,
       updatedBy: sofia,
@@ -390,13 +368,16 @@ async function main(): Promise<void> {
   await prisma.consulta.create({
     data: {
       contactoId: jorgeAndres.id,
-      leadId: leadJorgeAndres.id,
+      origenId: val('origen_lead', 'referido'),
+      prioridadId: val('prioridad_lead', 'alta'),
+      agenteAsignadoId: diego,
+      cerradoAt: new Date('2026-08-10'),
       fecha: new Date('2026-07-20'),
       canalOrigenId: val('canal_comunicacion', 'telefono'),
       operacionBuscadaId: val('operacion_buscada', 'alquiler'),
       presupuestoMonto: 450000,
       presupuestoMonedaId: val('moneda', 'ARS'),
-      estadoId: val('estado_consulta', 'satisfecha'),
+      estadoId: val('estado_consulta', 'ganada'),
       ofertaId: ofertaAlquilerDeptoCentro.id,
       createdBy: diego,
       updatedBy: diego,
@@ -405,14 +386,16 @@ async function main(): Promise<void> {
   await prisma.consulta.create({
     data: {
       contactoId: inversoraDelSur.id,
-      leadId: leadInversora.id,
+      origenId: val('origen_lead', 'redes_sociales'),
+      prioridadId: val('prioridad_lead', 'media'),
+      agenteAsignadoId: sofia,
       fecha: new Date('2026-08-01'),
       canalOrigenId: val('canal_comunicacion', 'email'),
       operacionBuscadaId: val('operacion_buscada', 'venta'),
       presupuestoMonto: 200000,
       presupuestoMonedaId: val('moneda', 'USD'),
       ubicacionBuscada: 'Terrenos con more de 1000m2',
-      estadoId: val('estado_consulta', 'activa'),
+      estadoId: val('estado_consulta', 'pausada'),
       provenienciaCampos: {
         ubicacionBuscada: { origen: 'IMPORTED', confirmadoPor: null, confirmadoEn: null },
       },
@@ -420,12 +403,25 @@ async function main(): Promise<void> {
       updatedBy: sofia,
     },
   });
-  // Consulta SIN Lead (docs/01_5_DOMAIN_MODEL.md v1.4): una necesidad
-  // suelta, todavía no calificada como oportunidad.
+  // Una perdida (con motivo) y una recién entrada, todavía sin calificar.
+  await prisma.consulta.create({
+    data: {
+      contactoId: luciaPaz.id,
+      fecha: new Date('2026-08-02'),
+      origenId: val('origen_lead', 'portal_inmobiliario'),
+      operacionBuscadaId: val('operacion_buscada', 'alquiler'),
+      estadoId: val('estado_consulta', 'perdida'),
+      motivoPerdidaId: val('motivo_perdida_lead', 'dejo_de_responder'),
+      agenteAsignadoId: diego,
+      cerradoAt: new Date('2026-08-15'),
+      createdBy: diego,
+      updatedBy: diego,
+    },
+  });
   await prisma.consulta.create({
     data: {
       contactoId: anaBelen.id,
-      leadId: null,
+      agenteAsignadoId: sofia,
       fecha: new Date('2026-08-24'),
       canalOrigenId: val('canal_comunicacion', 'whatsapp'),
       operacionBuscadaId: val('operacion_buscada', 'alquiler'),
@@ -439,7 +435,9 @@ async function main(): Promise<void> {
       updatedBy: sofia,
     },
   });
-  console.log('[seed] Consultas: 5 (una sin Lead, una con interés explícito por Oferta, proveniencia variada).');
+  console.log(
+    '[seed] Consultas: 6 (María Fernanda tiene 2 a la vez, una con interés explícito por Oferta, proveniencia variada).',
+  );
 
   // ---------------------------------------------------------------------
   // Conversaciones + Mensajes — un mensaje saliente histórico sin agente
@@ -484,7 +482,12 @@ async function main(): Promise<void> {
   });
 
   const conversacionJorgeAndres = await prisma.conversacion.create({
-    data: { contactoId: jorgeAndres.id, canalId: val('canal_comunicacion', 'telefono'), createdBy: diego, updatedBy: diego },
+    data: {
+      contactoId: jorgeAndres.id,
+      canalId: val('canal_comunicacion', 'telefono'),
+      createdBy: diego,
+      updatedBy: diego,
+    },
   });
   await prisma.mensaje.create({
     data: {

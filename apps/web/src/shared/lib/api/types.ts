@@ -26,7 +26,12 @@ export type EstadoLiquidacion = 'BORRADOR' | 'CERRADA' | 'PAGADA';
 export interface Liquidacion {
   id: string;
   propiedadId: string;
-  propiedad: { id: string; direccionCalle: string; direccionAltura: string; direccionUnidad: string | null };
+  propiedad: {
+    id: string;
+    direccionCalle: string;
+    direccionAltura: string;
+    direccionUnidad: string | null;
+  };
   contactoId: string;
   contacto: { id: string; nombreCompleto: string; email: string | null; telefono: string | null };
   porcentajeTitularidad: string;
@@ -79,7 +84,12 @@ export interface LiquidacionDetalle extends Liquidacion {
   cobranzas: LiquidacionCobranzaLinea[];
   gastos: LiquidacionGastoLinea[];
   /** Egreso de Tesorería con el que se pagó (nulo si no está pagada o si el neto no era positivo). */
-  movimiento: { id: string; fecha: string; importe: string; carteraOrigen: { id: string; nombre: string } | null } | null;
+  movimiento: {
+    id: string;
+    fecha: string;
+    importe: string;
+    carteraOrigen: { id: string; nombre: string } | null;
+  } | null;
 }
 
 export interface ResultadoGeneracionLiquidaciones {
@@ -91,13 +101,7 @@ export interface ResultadoGeneracionLiquidaciones {
 }
 
 export type CategoriaDocumentoPropiedad =
-  | 'ESCRITURA'
-  | 'PLANO'
-  | 'CONTRATO'
-  | 'IMPUESTOS_SERVICIOS'
-  | 'REGLAMENTO'
-  | 'TASACION'
-  | 'OTRO';
+  'ESCRITURA' | 'PLANO' | 'CONTRATO' | 'IMPUESTOS_SERVICIOS' | 'REGLAMENTO' | 'TASACION' | 'OTRO';
 
 /** Documento de una Propiedad (2026-10-10); el archivo se pide a `/propiedades/:id/documentos/:docId/archivo`. */
 export interface DocumentoPropiedad {
@@ -136,8 +140,18 @@ export interface Interaccion {
   createdAt: string;
   editadaAt: string | null;
   autor: { id: string; nombreCompleto: string };
-  lead: { id: string; descripcion: string | null; estado: { etiqueta: string } } | null;
-  propiedad: { id: string; direccionCalle: string; direccionAltura: string; direccionUnidad: string | null } | null;
+  consulta: {
+    id: string;
+    observaciones: string | null;
+    estado: { etiqueta: string };
+    operacionBuscada: { etiqueta: string } | null;
+  } | null;
+  propiedad: {
+    id: string;
+    direccionCalle: string;
+    direccionAltura: string;
+    direccionUnidad: string | null;
+  } | null;
 }
 
 /** Propiedad vinculada a un Contacto (`GET /propiedades/vinculadas`, 2026-11-12). */
@@ -189,10 +203,11 @@ export interface Contacto {
   resumenIaGeneradoEn: string | null;
   createdAt: string;
   asignacionesRol?: AsignacionRol[];
-  _count?: { leads: number; consultas: number; conversaciones: number };
+  _count?: { consultas: number; conversaciones: number };
 }
 
-export type OrigenDato = 'HUMAN_CONFIRMED' | 'IMPORTED' | 'AI_EXTRACTED' | 'AI_INFERRED' | 'PENDING';
+export type OrigenDato =
+  'HUMAN_CONFIRMED' | 'IMPORTED' | 'AI_EXTRACTED' | 'AI_INFERRED' | 'PENDING';
 
 /** Sugerencia de Gemini a partir del texto libre de una Consulta (POST /consultas/extraer) — nunca se persiste tal cual, el agente la revisa antes de crear. */
 export interface ConsultaExtraida {
@@ -217,34 +232,37 @@ export interface ProvenienciaCampo {
 
 export type ProvenienciaCampos = Record<string, ProvenienciaCampo>;
 
-export interface Lead {
-  id: string;
-  contactoId: string;
-  contacto?: Contacto;
-  origen: CatalogoValor;
-  estado: CatalogoValor;
-  prioridad: CatalogoValor | null;
-  agenteAsignadoId: string | null;
-  motivoPerdida: CatalogoValor | null;
-  /** Qué pidió el contacto, en texto libre. */
-  descripcion: string | null;
-  cerradoAt: string | null;
-  createdAt: string;
-  _count?: { consultas: number };
-}
-
 export interface ConsultaCaracteristica {
   caracteristica: CatalogoValor;
 }
 
+/**
+ * Consulta: qué busca un contacto y su seguimiento comercial (desde
+ * 2026-11-18 absorbió al Lead: estado del embudo, agente, prioridad,
+ * origen y motivo de pérdida).
+ */
 export interface Consulta {
   id: string;
   contactoId: string;
   contacto?: Contacto;
-  leadId: string | null;
-  lead?: (Lead & { estado: CatalogoValor }) | null;
   ofertaId: string | null;
-  oferta?: Oferta | null;
+  oferta?:
+    | (Oferta & {
+        propiedad?: {
+          id: string;
+          direccionCalle: string;
+          direccionAltura: string;
+          direccionUnidad: string | null;
+          direccionBarrio: string | null;
+        };
+      })
+    | null;
+  origen: CatalogoValor | null;
+  prioridad: CatalogoValor | null;
+  agenteAsignadoId: string | null;
+  motivoPerdida: CatalogoValor | null;
+  cerradoAt: string | null;
+  _count?: { interacciones: number };
   fecha: string;
   canalOrigen: CatalogoValor | null;
   operacionBuscada: CatalogoValor | null;
@@ -609,7 +627,8 @@ export interface EtiquetaTarea extends EtiquetaTareaResumen {
   _count: { tareas: number };
 }
 
-export type EstadoEventoAgenda = 'CONFIRMADO' | 'TENTATIVO' | 'CANCELADO' | 'REALIZADO' | 'NO_REALIZADO' | 'REPROGRAMADO';
+export type EstadoEventoAgenda =
+  'CONFIRMADO' | 'TENTATIVO' | 'CANCELADO' | 'REALIZADO' | 'NO_REALIZADO' | 'REPROGRAMADO';
 /** Estados a los que se puede pasar con `PATCH /eventos-agenda/:id/estado` (Reprogramado tiene su propio endpoint). */
 export type EstadoEventoAgendaCambiable = Exclude<EstadoEventoAgenda, 'REPROGRAMADO'>;
 
