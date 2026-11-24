@@ -59,6 +59,17 @@ export const ROL_EN_CONTRATO = {
   GARANTE: 'garante',
 } as const;
 
+/** Qué quiere hacer quien consulta (catálogo `operacion_buscada`, 2026-11-24). */
+export const TIPO_OPERACION_CONSULTA = {
+  COMPRA: 'compra',
+  ALQUILER_PERMANENTE: 'alquiler_permanente',
+  ALQUILER_TEMPORARIO: 'alquiler_temporario',
+  VENTA: 'venta',
+  PONER_ALQUILER: 'poner_alquiler',
+} as const;
+
+export const TIPOS_OPERACION_CONSULTA = Object.values(TIPO_OPERACION_CONSULTA);
+
 /** Embudo de la Consulta (2026-11-18: absorbió al Lead — ver `comercial/domain/consulta-transiciones.ts`). */
 export const ESTADO_CONSULTA = {
   NUEVA: 'nueva',

@@ -8,9 +8,10 @@ import { useUsuarios } from '@/shared/lib/api/useUsuarios';
 import type { CatalogoValor, ConsultaExtraida, Oferta } from '@/shared/lib/api/types';
 import { formatMonto, hoyISOArgentina } from '@/shared/lib/format';
 import { Button } from '@/shared/ui';
+import { infoTipoOperacion, TIPOS_OPERACION, type TipoOperacion } from '@/shared/lib/consultas';
 import styles from './ConsultaRapida.module.css';
 
-export type Operacion = 'venta' | 'alquiler';
+export type Operacion = TipoOperacion;
 
 /** Lo que busca, tal como se va cargando (todo texto: se guarda como borrador). */
 export interface BorradorConsulta {
@@ -50,7 +51,7 @@ export const esConsultaVacia = (b: BorradorConsulta) =>
 export function consultaParaApi(b: BorradorConsulta) {
   return {
     operacionBuscadaCodigo: b.operacion ?? undefined,
-    ofertaId: b.ofertaId || undefined,
+    ofertaId: infoTipoOperacion(b.operacion)?.captacion ? undefined : b.ofertaId || undefined,
     presupuestoMonto: b.presupuesto ? Number(b.presupuesto) : undefined,
     presupuestoMonedaCodigo: b.presupuesto ? b.moneda : undefined,
     ubicacionBuscada: b.zona.trim() || undefined,
@@ -116,18 +117,23 @@ export function CamposConsulta({
       .catch(() => setOrigenes([]));
   }, []);
 
-  // Alquiler suele ser en pesos; venta, en dólares.
+  const tipo = infoTipoOperacion(value.operacion);
+  const captacion = tipo?.captacion ?? false;
+
+  // Alquileres suelen ser en pesos; compra y venta, en dólares.
   const elegirOperacion = (op: Operacion) =>
     onChange({
       ...value,
       operacion: op,
-      moneda: op === 'alquiler' ? 'ARS' : 'USD',
-      ofertaId: value.operacion === op ? value.ofertaId : '',
+      moneda: infoTipoOperacion(op)?.moneda ?? value.moneda,
+      ofertaId:
+        infoTipoOperacion(op)?.ofertaOperacion === tipo?.ofertaOperacion ? value.ofertaId : '',
     });
 
   const ofertasDeLaOperacion = useMemo(
-    () => ofertas.filter((o) => !value.operacion || o.operacion.codigo === value.operacion),
-    [ofertas, value.operacion],
+    () =>
+      ofertas.filter((o) => !tipo?.ofertaOperacion || o.operacion.codigo === tipo.ofertaOperacion),
+    [ofertas, tipo?.ofertaOperacion],
   );
 
   async function completarConIA() {
@@ -136,16 +142,11 @@ export function CamposConsulta({
     setError(null);
     try {
       const s = await apiPost<ConsultaExtraida>('/consultas/extraer', { detalle: value.detalle });
-      const operacion =
-        s.operacionBuscadaCodigo === 'venta' || s.operacionBuscadaCodigo === 'alquiler'
-          ? s.operacionBuscadaCodigo
-          : value.operacion;
+      const operacion = infoTipoOperacion(s.operacionBuscadaCodigo)?.codigo ?? value.operacion;
       onChange({
         ...value,
         operacion,
-        moneda:
-          s.presupuestoMonedaCodigo ??
-          (operacion === 'alquiler' ? 'ARS' : operacion === 'venta' ? 'USD' : value.moneda),
+        moneda: s.presupuestoMonedaCodigo ?? infoTipoOperacion(operacion)?.moneda ?? value.moneda,
         zona: s.ubicacionBuscada ?? value.zona,
         presupuesto: s.presupuestoMonto !== null ? String(s.presupuestoMonto) : value.presupuesto,
       });
@@ -159,37 +160,43 @@ export function CamposConsulta({
   return (
     <>
       <fieldset className={styles.grupo}>
-        <legend>¿Qué busca?</legend>
-        <div className={styles.segmentos} role="radiogroup" aria-label="Operación">
-          {(['venta', 'alquiler'] as const).map((op) => (
+        <legend>¿Qué quiere hacer?</legend>
+        <div className={styles.tipos} role="radiogroup" aria-label="Tipo de operación">
+          {TIPOS_OPERACION.map((t) => (
             <button
-              key={op}
+              key={t.codigo}
               type="button"
               role="radio"
-              aria-checked={value.operacion === op}
-              className={clsx(styles.segmento, value.operacion === op && styles.segmentoActivo)}
-              onClick={() => elegirOperacion(op)}
+              aria-checked={value.operacion === t.codigo}
+              className={clsx(
+                styles.segmento,
+                t.captacion && styles.segmentoCaptacion,
+                value.operacion === t.codigo && styles.segmentoActivo,
+              )}
+              onClick={() => elegirOperacion(t.codigo)}
             >
-              {op === 'venta' ? 'Comprar' : 'Alquilar'}
+              {t.boton}
             </button>
           ))}
         </div>
-        <label>
-          Propiedad por la que preguntó (opcional)
-          <select value={value.ofertaId} onChange={(e) => set('ofertaId', e.target.value)}>
-            <option value="">Ninguna en particular</option>
-            {ofertasDeLaOperacion.map((o) => (
-              <option key={o.id} value={o.id}>
-                {direccionDeOferta(o)} · {o.operacion.etiqueta} ·{' '}
-                {formatMonto(o.precio, o.moneda.codigo)}
-                {o.codigoReferencia ? ` · ${o.codigoReferencia}` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!captacion && (
+          <label>
+            Propiedad por la que preguntó (opcional)
+            <select value={value.ofertaId} onChange={(e) => set('ofertaId', e.target.value)}>
+              <option value="">Ninguna en particular</option>
+              {ofertasDeLaOperacion.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {direccionDeOferta(o)} · {o.operacion.etiqueta} ·{' '}
+                  {formatMonto(o.precio, o.moneda.codigo)}
+                  {o.codigoReferencia ? ` · ${o.codigoReferencia}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className={styles.fila}>
           <label>
-            Presupuesto
+            {captacion ? 'Precio que pretende' : 'Presupuesto'}
             <span className={styles.monto}>
               <select
                 value={value.moneda}
@@ -209,11 +216,11 @@ export function CamposConsulta({
             </span>
           </label>
           <label>
-            Zona
+            {captacion ? 'Dirección o zona de su propiedad' : 'Zona'}
             <input
               value={value.zona}
               onChange={(e) => set('zona', e.target.value)}
-              placeholder="Centro, Melipal, Km 8…"
+              placeholder={captacion ? 'Mitre 450, Centro' : 'Centro, Melipal, Km 8…'}
             />
           </label>
         </div>

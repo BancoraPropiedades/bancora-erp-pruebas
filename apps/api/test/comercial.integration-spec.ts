@@ -140,7 +140,7 @@ describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
         canalOrigenCodigo: 'whatsapp',
         origenCodigo: 'whatsapp',
         prioridadCodigo: 'alta',
-        operacionBuscadaCodigo: 'alquiler',
+        operacionBuscadaCodigo: 'alquiler_permanente',
         presupuestoMonto: 850000,
         presupuestoMonedaCodigo: 'ARS',
         ubicacionBuscada: '  Centro, Bariloche ',
@@ -228,6 +228,31 @@ describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
       expect(res.body.message).toMatch(/activa/);
     });
 
+    it('se filtra por tipo de operación y se cuentan las abiertas por tipo', async () => {
+      const porTipo = await agente
+        .get('/api/consultas')
+        .query({ contactoId, operacion: 'alquiler_permanente,venta' });
+      expect(porTipo.body.map((c: { id: string }) => c.id)).toContain(consultaId);
+      const otroTipo = await agente
+        .get('/api/consultas')
+        .query({ contactoId, operacion: 'compra' });
+      expect(otroTipo.body.map((c: { id: string }) => c.id)).not.toContain(consultaId);
+      const conteo = await agente.get('/api/consultas/por-operacion');
+      expect(conteo.status).toBe(200);
+      expect(conteo.body.map((t: { codigo: string }) => t.codigo)).toEqual(
+        expect.arrayContaining([
+          'compra',
+          'alquiler_permanente',
+          'alquiler_temporario',
+          'venta',
+          'poner_alquiler',
+        ]),
+      );
+      expect(
+        conteo.body.find((t: { codigo: string }) => t.codigo === 'alquiler_permanente').abiertas,
+      ).toBeGreaterThanOrEqual(1);
+    });
+
     it('perderla exige motivo y queda cerrada', async () => {
       expect(
         (
@@ -256,14 +281,14 @@ describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
     it('persona nueva: se crea "Sin documentar" con su consulta', async () => {
       const res = await agente.post('/api/consultas/rapida').send({
         contacto: { nombreCompleto: `${RUN} Rápido`, telefono },
-        operacionBuscadaCodigo: 'venta',
+        operacionBuscadaCodigo: 'compra',
         presupuestoMonto: 120000,
         ubicacionBuscada: 'Melipal',
         origenCodigo: 'portal_inmobiliario',
       });
       expect(res.status).toBe(201);
       expect(res.body.contactoNuevo).toBe(true);
-      expect(res.body.consulta.operacionBuscada.codigo).toBe('venta');
+      expect(res.body.consulta.operacionBuscada.codigo).toBe('compra');
       expect(res.body.consulta.presupuestoMoneda.codigo).toBe('USD');
       expect(res.body.consulta.agenteAsignadoId).toBe(agenteId);
       const contacto = await prisma.contacto.findUniqueOrThrow({
@@ -277,7 +302,7 @@ describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
       const otraForma = `+54 9 294 ${telefono.slice(-7)}`;
       const res = await agente.post('/api/consultas/rapida').send({
         contacto: { nombreCompleto: `${RUN} Rápido otra vez`, telefono: otraForma },
-        operacionBuscadaCodigo: 'alquiler',
+        operacionBuscadaCodigo: 'alquiler_permanente',
       });
       expect(res.status).toBe(201);
       expect(res.body.contactoNuevo).toBe(false);
@@ -289,11 +314,11 @@ describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
     it('contacto existente, y datos inválidos con 400', async () => {
       const res = await agente
         .post('/api/consultas/rapida')
-        .send({ contactoId, operacionBuscadaCodigo: 'venta' });
+        .send({ contactoId, operacionBuscadaCodigo: 'compra' });
       expect(res.status).toBe(201);
       expect(res.body.contactoId).toBe(contactoId);
       expect(
-        (await agente.post('/api/consultas/rapida').send({ operacionBuscadaCodigo: 'venta' }))
+        (await agente.post('/api/consultas/rapida').send({ operacionBuscadaCodigo: 'compra' }))
           .status,
       ).toBe(400);
       expect(
