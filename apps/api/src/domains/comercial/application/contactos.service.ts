@@ -17,6 +17,7 @@ import {
 } from '../infrastructure/dto/listar-contactos.query';
 import type { ActualizarContactoDto } from '../infrastructure/dto/actualizar-contacto.dto';
 import { errorFechaNacimiento } from '../domain/cumpleanos';
+import { AsignacionesRolService } from './asignaciones-rol.service';
 
 const INCLUDE_ROLES_VIGENTES = {
   where: { vigenteHasta: null },
@@ -38,6 +39,7 @@ export class ContactosService {
     private readonly catalogos: CatalogosService,
     private readonly audit: AuditService,
     private readonly gemini: GeminiService,
+    private readonly asignaciones: AsignacionesRolService,
   ) {}
 
   /**
@@ -78,7 +80,24 @@ export class ContactosService {
             ],
           }
         : {}),
-      ...(rol ? { asignacionesRol: { some: { vigenteHasta: null, rol: { codigo: rol } } } } : {}),
+      // Una o varias etiquetas (separadas por coma): con cualquiera de ellas.
+      ...(rol
+        ? {
+            asignacionesRol: {
+              some: {
+                vigenteHasta: null,
+                rol: {
+                  codigo: {
+                    in: rol
+                      .split(',')
+                      .map((r) => r.trim())
+                      .filter(Boolean),
+                  },
+                },
+              },
+            },
+          }
+        : {}),
     };
   }
 
@@ -152,6 +171,8 @@ export class ContactosService {
       },
       occurredAt: new Date(),
     });
+    if (dto.etiquetas?.length)
+      await this.asignaciones.sincronizar(contacto.id, dto.etiquetas, actorId);
     return contacto;
   }
 

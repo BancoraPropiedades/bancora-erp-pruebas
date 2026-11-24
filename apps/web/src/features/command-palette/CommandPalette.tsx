@@ -3,6 +3,8 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { ACCIONES_NUEVO, pedirNuevoContacto, useCrearNuevo } from '@/features/nuevo/nuevo';
 import { TIPOS_OPERACION } from '@/shared/lib/consultas';
+import { cargarEtiquetas } from '@/features/etiquetas/EtiquetasSelector';
+import type { CatalogoValor } from '@/shared/lib/api/types';
 import { leerRecientes, type Reciente, type TipoReciente } from '@/features/recientes/recientes';
 import { NAV_AREAS, PANTALLAS_EXTRA, puedeVer } from '@/shared/config/domains';
 import { apiGet } from '@/shared/lib/api/client';
@@ -89,6 +91,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const crearNuevo = useCrearNuevo();
   const [recientes, setRecientes] = useState<Reciente[]>([]);
   const [porTipo, setPorTipo] = useState<{ codigo: string; abiertas: number }[]>([]);
+  const [etiquetas, setEtiquetas] = useState<CatalogoValor[]>([]);
   const { resolvedTheme, setTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -235,6 +238,24 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         });
       }
     }
+    // "inversor", "propietario"…: contactos con esa etiqueta (2026-11-24).
+    if (filtro.length >= 3) {
+      const conEtiqueta = etiquetas
+        .filter((e) => normalizar(e.etiqueta).includes(filtro))
+        .slice(0, 4);
+      if (conEtiqueta.length) {
+        lista.push({
+          titulo: 'Contactos por etiqueta',
+          comandos: conEtiqueta.map((e) => ({
+            id: `etiqueta-${e.codigo}`,
+            label: `Contactos con la etiqueta «${e.etiqueta}»`,
+            type: 'Etiqueta',
+            icon: TagIcon,
+            run: () => router.push(`/comercial/contactos?rol=${e.codigo}`),
+          })),
+        });
+      }
+    }
     // Sin texto: solo las secciones principales, para no mostrar una lista larguísima.
     const visibles = filtro ? comandos : comandos.filter((c) => !c.detalle);
     if (visibles.length)
@@ -279,7 +300,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       });
     }
     return lista;
-  }, [q, pantallas, tema, resultados, router, recientes, altas, porTipo]);
+  }, [q, pantallas, tema, resultados, router, recientes, altas, porTipo, etiquetas]);
 
   const planos = useMemo(() => secciones.flatMap((s) => s.comandos), [secciones]);
 
@@ -294,6 +315,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       apiGet<{ codigo: string; abiertas: number }[]>('/consultas/por-operacion')
         .then(setPorTipo)
         .catch(() => setPorTipo([]));
+      void cargarEtiquetas().then(setEtiquetas);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open, usuario?.id]);

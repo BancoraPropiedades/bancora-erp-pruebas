@@ -1,0 +1,158 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--chip) 14%, var(--bg-surface));
+  color: color-mix(in srgb, var(--chip) 78%, var(--text));
+  border: 1px solid color-mix(in srgb, var(--chip) 30%, transparent);
+}
+/* Ocho colores fijos; cada etiqueta cae siempre en el mismo. */
+.c0 {
+  --chip: #2563eb;
+}
+.c1 {
+  --chip: #059669;
+}
+.c2 {
+  --chip: #d97706;
+}
+.c3 {
+  --chip: #db2777;
+}
+.c4 {
+  --chip: #7c3aed;
+}
+.c5 {
+  --chip: #0891b2;
+}
+.c6 {
+  --chip: #65a30d;
+}
+.c7 {
+  --chip: #dc2626;
+}
+
+.quitar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  margin-right: -0.2rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.9rem;
+  line-height: 1;
+  color: inherit;
+  opacity: 0.7;
+}
+.quitar:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--chip) 20%, transparent);
+}
+
+.selector {
+  position: relative;
+  min-width: 0;
+}
+.caja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 38px;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  cursor: text;
+}
+.caja:focus-within {
+  border-color: var(--accent-strong);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.entrada {
+  flex: 1;
+  min-width: 8rem;
+  border: none !important;
+  outline: none;
+  background: transparent !important;
+  padding: 0.2rem !important;
+  font-size: 16px;
+  color: var(--text);
+  box-shadow: none !important;
+}
+.lista {
+  position: absolute;
+  z-index: 70;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 15rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+.opcion,
+.opcionCrear {
+  display: flex;
+  width: 100%;
+  padding: 0.4rem 0.45rem;
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+.opcion:hover,
+.opcionCrear:hover {
+  background: var(--bg-hover);
+}
+.opcionCrear {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--accent-text, var(--text));
+}
+.error {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  color: var(--danger);
+}
+
+/* En la ficha: chips y "+ Etiqueta" en línea. */
+.enLinea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.agregar {
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-pill);
+  border: 1px dashed var(--border-strong);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.agregar:hover {
+  color: var(--text);
+  border-color: var(--accent-strong);
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 32rem;
+}
+.editorAcciones {
+  display: flex;
+  gap: 0.4rem;
+}

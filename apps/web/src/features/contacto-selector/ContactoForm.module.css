@@ -41,3 +41,13 @@
   font-size: 0.78rem;
   color: var(--text-faint);
 }
+
+/* Etiquetas en el alta de contacto (2026-11-24). */
+.campoEtiquetas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}

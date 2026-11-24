@@ -14,6 +14,7 @@ import { ContactosController } from './infrastructure/contactos.controller';
 import { ConsultasController } from './infrastructure/consultas.controller';
 import { ConversacionesController } from './infrastructure/conversaciones.controller';
 import { CumpleanosController } from './infrastructure/cumpleanos.controller';
+import { EtiquetasContactoController } from './infrastructure/etiquetas-contacto.controller';
 import { ImportacionContactosController } from './infrastructure/importacion-contactos.controller';
 import { InteraccionesController } from './infrastructure/interacciones.controller';
 
@@ -59,6 +60,7 @@ import { InteraccionesController } from './infrastructure/interacciones.controll
     AsignacionesRolController,
     InteraccionesController,
     CumpleanosController,
+    EtiquetasContactoController,
   ],
   exports: [ContactosService, ConsultasService, ConversacionesService, AsignacionesRolService],
 })

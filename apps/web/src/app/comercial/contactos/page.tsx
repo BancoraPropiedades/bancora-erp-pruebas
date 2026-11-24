@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { apiGetServidor } from '@/shared/lib/api/server';
 import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
-import { Badge, DataTable } from '@/shared/ui';
+import { EtiquetaChip } from '@/features/etiquetas/EtiquetaChip';
+import { DataTable } from '@/shared/ui';
 import { ContactosFiltros } from './ContactosFiltros';
 import { ImportarContactosButton } from './ImportarContactosButton';
 import { NuevoContactoButton } from './NuevoContactoButton';
@@ -45,14 +46,21 @@ export default async function ContactosPage({
     const query = params.toString();
     return query ? `/comercial/contactos?${query}` : '/comercial/contactos';
   };
-  const rolEtiqueta = roles.find((r) => r.codigo === rol)?.etiqueta;
+  const rolEtiqueta = rol
+    .split(',')
+    .map((c) => roles.find((r) => r.codigo === c)?.etiqueta)
+    .filter(Boolean)
+    .join(' o ');
 
   return (
     <div>
       <div className={styles.header}>
         <div>
           <h1>Contactos</h1>
-          <p className={styles.subtitle}>Identidad única de personas y empresas — base de Asignación de Rol, Titularidad y Contrato.</p>
+          <p className={styles.subtitle}>
+            Identidad única de personas y empresas — base de Asignación de Rol, Titularidad y
+            Contrato.
+          </p>
         </div>
         <div className={styles.headerAcciones}>
           <ImportarContactosButton />
@@ -76,7 +84,7 @@ export default async function ContactosPage({
             <th>Documento</th>
             <th>Teléfono</th>
             <th>Email</th>
-            <th>Roles vigentes</th>
+            <th>Etiquetas</th>
           </tr>
         </thead>
         <tbody>
@@ -94,9 +102,9 @@ export default async function ContactosPage({
                 <div className={styles.roles}>
                   {(contacto.asignacionesRol ?? []).length === 0 && '—'}
                   {(contacto.asignacionesRol ?? []).map((a) => (
-                    <Badge key={a.id} variant="neutral">
+                    <EtiquetaChip key={a.id} codigo={a.rol.codigo}>
                       {a.rol.etiqueta}
-                    </Badge>
+                    </EtiquetaChip>
                   ))}
                 </div>
               </td>
@@ -106,7 +114,7 @@ export default async function ContactosPage({
             <tr>
               <td colSpan={5} className={styles.empty}>
                 {q || rol
-                  ? `Sin resultados${q ? ` para "${q}"` : ''}${rolEtiqueta ? ` con rol ${rolEtiqueta}` : ''}.`
+                  ? `Sin resultados${q ? ` para "${q}"` : ''}${rolEtiqueta ? ` con la etiqueta ${rolEtiqueta}` : ''}.`
                   : 'Sin Contactos todavía.'}
               </td>
             </tr>
@@ -121,7 +129,11 @@ export default async function ContactosPage({
           </span>
           {ultimaPagina > 1 && (
             <nav aria-label="Paginación">
-              {pagina > 1 ? <Link href={hrefPagina(pagina - 1)}>← Anterior</Link> : <span className={styles.paginacionInactiva}>← Anterior</span>}
+              {pagina > 1 ? (
+                <Link href={hrefPagina(pagina - 1)}>← Anterior</Link>
+              ) : (
+                <span className={styles.paginacionInactiva}>← Anterior</span>
+              )}
               <span>
                 Página {pagina} de {ultimaPagina}
               </span>

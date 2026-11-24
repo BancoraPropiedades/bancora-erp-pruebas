@@ -17,6 +17,7 @@ import {
   type BorradorConsulta,
 } from '@/features/consulta-rapida/CamposConsulta';
 import { useCoincidencias } from '@/features/consulta-rapida/useCoincidencias';
+import { EtiquetasSelector } from '@/features/etiquetas/EtiquetasSelector';
 import consultaStyles from '@/features/consulta-rapida/ConsultaRapida.module.css';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
@@ -39,6 +40,8 @@ interface Campos {
   direccionBarrio: string;
   notas: string;
   cumpleanos: ValorCumpleanos;
+  /** Códigos de etiquetas (2026-11-24). */
+  etiquetas: string[];
 }
 
 interface Borrador {
@@ -71,6 +74,7 @@ const camposIniciales = (
     direccionBarrio: '',
     notas: '',
     cumpleanos: cumpleanosVacio,
+    etiquetas: [],
   };
 };
 
@@ -190,6 +194,7 @@ export function ContactoForm({
         direccionBarrio: c.direccionBarrio || undefined,
         notas: c.notas || undefined,
         ...(c.cumpleanos.dia || c.cumpleanos.mes ? cumpleanosParaApi(c.cumpleanos) : {}),
+        etiquetas: c.etiquetas.length ? c.etiquetas : undefined,
       });
       if (conConsulta) {
         try {
@@ -242,6 +247,10 @@ export function ContactoForm({
             onChange={(e) => set('email', e.target.value)}
           />
         </label>
+      </div>
+      <div className={styles.campoEtiquetas}>
+        <span>Etiquetas (opcional)</span>
+        <EtiquetasSelector value={c.etiquetas ?? []} onChange={(v) => set('etiquetas', v)} />
       </div>
     </>
   );

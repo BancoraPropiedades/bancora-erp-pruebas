@@ -119,3 +119,42 @@
   gap: 0.5rem;
   flex-wrap: wrap;
 }
+
+/* Filtro por etiquetas (2026-11-24): chips que se prenden y apagan, varias a la vez. */
+.filtrosBloque {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.filtrosBloque .searchRow {
+  margin-bottom: 0;
+}
+.etiquetasFiltro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.etiquetaFiltro {
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.etiquetaFiltro:hover {
+  color: var(--text);
+}
+.etiquetaFiltroActiva {
+  background: color-mix(in srgb, var(--chip) 14%, var(--bg-surface));
+  color: color-mix(in srgb, var(--chip) 78%, var(--text));
+  border-color: color-mix(in srgb, var(--chip) 45%, transparent);
+}
+.limpiarEtiquetas {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-decoration: underline;
+}

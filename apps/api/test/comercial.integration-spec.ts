@@ -380,6 +380,58 @@ describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
     });
   });
 
+  describe('Etiquetas', () => {
+    const nombre = `Inversor ${RUN}`;
+    let codigo: string;
+
+    afterAll(async () => {
+      const valor = await prisma.catalogoValor.findFirst({ where: { codigo } });
+      if (valor) {
+        await prisma.asignacionRol.deleteMany({ where: { rolId: valor.id } });
+        await prisma.catalogoValor.delete({ where: { id: valor.id } });
+      }
+    });
+
+    it('cualquiera crea una etiqueta; escrita distinto es la misma', async () => {
+      const creada = await agente.post('/api/etiquetas-contacto').send({ nombre: `  ${nombre} ` });
+      expect(creada.status).toBe(201);
+      expect(creada.body.etiqueta).toBe(nombre);
+      codigo = creada.body.codigo;
+      const otraVez = await agente
+        .post('/api/etiquetas-contacto')
+        .send({ nombre: nombre.toUpperCase() });
+      expect(otraVez.body.id).toBe(creada.body.id);
+    });
+
+    it('se le ponen varias a un contacto y se filtra por ellas', async () => {
+      const res = await agente
+        .put(`/api/etiquetas-contacto/${contactoId}`)
+        .send({ codigos: [codigo, 'cliente'] });
+      expect(res.status).toBe(200);
+      expect(res.body.map((a: { rol: { codigo: string } }) => a.rol.codigo).sort()).toEqual(
+        [codigo, 'cliente'].sort(),
+      );
+      const filtrados = await agente.get('/api/contactos').query({ rol: `${codigo},escribano` });
+      expect(filtrados.body.map((c: { id: string }) => c.id)).toContain(contactoId);
+    });
+
+    it('sacar una la cierra (queda en el historial) y una desconocida da 400', async () => {
+      const res = await agente
+        .put(`/api/etiquetas-contacto/${contactoId}`)
+        .send({ codigos: ['cliente'] });
+      expect(res.body.map((a: { rol: { codigo: string } }) => a.rol.codigo)).toEqual(['cliente']);
+      const historial = await agente.get('/api/asignaciones-rol').query({ contactoId });
+      const cerrada = historial.body.find(
+        (a: { rol: { codigo: string } }) => a.rol.codigo === codigo,
+      );
+      expect(cerrada.vigenteHasta).not.toBeNull();
+      expect(
+        (await agente.put(`/api/etiquetas-contacto/${contactoId}`).send({ codigos: ['no_existe'] }))
+          .status,
+      ).toBe(400);
+    });
+  });
+
   describe('Roles de Contacto y listado paginado', () => {
     const prefijo = `${RUN}-R`;
     const ids: string[] = [];

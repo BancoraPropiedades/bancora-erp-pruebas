@@ -16,10 +16,10 @@ export class ListarContactosQuery {
   @MaxLength(120)
   q?: string;
 
-  /** Código de `rol_contacto` vigente (ej. "propietario", "cliente"). */
+  /** Etiquetas vigentes (códigos de `rol_contacto`), una o varias separadas por coma: con cualquiera de ellas. */
   @IsOptional()
   @IsString()
-  @MaxLength(40)
+  @MaxLength(400)
   rol?: string;
 
   /** "nombre" (alfabético, por defecto) o "recientes" (los últimos dados de alta primero). */
