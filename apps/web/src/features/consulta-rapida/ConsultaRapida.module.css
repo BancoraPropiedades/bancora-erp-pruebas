@@ -179,3 +179,22 @@
   font-size: 0.9rem;
   font-weight: 600;
 }
+
+/* Tipos de operación (2026-11-24): tres "busca" y dos "ofrece su propiedad". */
+.tipos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.tipos .segmento {
+  padding: 0.6rem 0.5rem;
+  font-size: 0.86rem;
+}
+.segmentoCaptacion {
+  border-style: dashed;
+}
+@media (min-width: 560px) {
+  .tipos {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

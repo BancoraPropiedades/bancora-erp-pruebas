@@ -80,3 +80,47 @@
   color: var(--danger);
   font-weight: 600;
 }
+
+/* Filtro por tipo de operación (2026-11-24): chips con la cantidad de abiertas; en el celular se deslizan. */
+.tiposFiltro {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 0.1rem;
+}
+.tiposFiltro::-webkit-scrollbar {
+  display: none;
+}
+.tipoChip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.tipoChip:hover {
+  color: var(--text);
+}
+.tipoChipActivo {
+  border-color: var(--accent-strong);
+  background: var(--bg-rail-active);
+  color: var(--accent-text, var(--text));
+}
+.tipoCuenta {
+  min-width: 1.4rem;
+  padding: 0 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  font-size: 0.74rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

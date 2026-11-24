@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { apiGet, apiPatch } from '@/shared/lib/api/client';
 import type { CatalogoValor, Consulta } from '@/shared/lib/api/types';
+import { TIPOS_OPERACION } from '@/shared/lib/consultas';
 import {
   Button,
   Dialog,
@@ -103,8 +104,11 @@ export function EditarConsultaButton({ consulta }: { consulta: Consulta }) {
               Operación
               <select value={operacion} onChange={(e) => setOperacion(e.target.value)}>
                 <option value="">Sin definir</option>
-                <option value="venta">Comprar</option>
-                <option value="alquiler">Alquilar</option>
+                {TIPOS_OPERACION.map((t) => (
+                  <option key={t.codigo} value={t.codigo}>
+                    {t.boton}
+                  </option>
+                ))}
               </select>
             </label>
             <label>

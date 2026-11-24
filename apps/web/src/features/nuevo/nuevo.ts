@@ -44,6 +44,31 @@ export const ACCIONES_NUEVO: {
 ];
 
 const EVENTO = 'bancora:nuevo';
+const EVENTO_CONTACTO = 'bancora:crear-contacto';
+
+export interface PedidoNuevoContacto {
+  /** Lo que se escribió en el buscador: nombre, o teléfono si son números. */
+  texto: string;
+  conConsulta: boolean;
+}
+
+/** Abre el alta de contacto encima de cualquier pantalla (desde el buscador, 2026-11-24). */
+export function pedirNuevoContacto(texto: string, conConsulta: boolean) {
+  window.dispatchEvent(
+    new CustomEvent<PedidoNuevoContacto>(EVENTO_CONTACTO, { detail: { texto, conConsulta } }),
+  );
+}
+
+/** Para el diálogo global de alta de contacto. */
+export function useNuevoContactoPedido(abrir: (pedido: PedidoNuevoContacto) => void) {
+  const abrirRef = useRef(abrir);
+  abrirRef.current = abrir;
+  useEffect(() => {
+    const alPedir = (e: Event) => abrirRef.current((e as CustomEvent<PedidoNuevoContacto>).detail);
+    window.addEventListener(EVENTO_CONTACTO, alPedir);
+    return () => window.removeEventListener(EVENTO_CONTACTO, alPedir);
+  }, []);
+}
 const PARAMETRO = 'nuevo';
 
 /** Abre el alta de ese tipo: en la misma pantalla con un evento, en otra navegando. */

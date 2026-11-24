@@ -87,6 +87,8 @@ export interface FiltrosConsultas {
   sinAgente?: boolean;
   /** Solo las que siguen vivas (ni concretadas ni perdidas). */
   abiertas?: boolean;
+  /** Tipos de operación (compra, alquiler_permanente…), uno o varios. */
+  operaciones?: string[];
 }
 
 /**
@@ -299,6 +301,9 @@ export class ConsultasService {
         contactoId: filtros.contactoId,
         ofertaId: filtros.ofertaId,
         agenteAsignadoId: filtros.sinAgente ? null : filtros.agenteAsignadoId,
+        operacionBuscada: filtros.operaciones?.length
+          ? { codigo: { in: filtros.operaciones } }
+          : undefined,
         estado: filtros.estadoCodigo
           ? { codigo: filtros.estadoCodigo }
           : filtros.abiertas
@@ -308,6 +313,24 @@ export class ConsultasService {
       include: INCLUDE_CONSULTA,
       orderBy: [{ fecha: 'desc' }, { createdAt: 'desc' }],
     });
+  }
+
+  /** Cuántas consultas abiertas hay de cada tipo de operación (accesos del buscador y filtros del panel). */
+  async abiertasPorOperacion() {
+    const [tipos, grupos] = await Promise.all([
+      this.catalogos.listarPorTipo(CATALOGO_TIPOS.OPERACION_BUSCADA),
+      this.prisma.consulta.groupBy({
+        by: ['operacionBuscadaId'],
+        where: { estado: { codigo: { in: ESTADOS_ABIERTOS } } },
+        _count: { _all: true },
+      }),
+    ]);
+    const porId = new Map(grupos.map((g) => [g.operacionBuscadaId, g._count._all]));
+    return tipos.map((t) => ({
+      codigo: t.codigo,
+      etiqueta: t.etiqueta,
+      abiertas: porId.get(t.id) ?? 0,
+    }));
   }
 
   async obtener(id: string) {

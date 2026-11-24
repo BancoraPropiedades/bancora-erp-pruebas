@@ -48,15 +48,24 @@ interface Borrador {
   elegido: { id: string; nombreCompleto: string } | null;
 }
 
-const camposIniciales = (textoInicial: string, tipoDocumentoCodigo: string): Campos => {
-  const esNumero = /^[\d.\s-]+$/.test(textoInicial);
+/**
+ * Lo escrito antes de abrir el alta: si son números, es el documento (desde
+ * un selector) o el teléfono (alta con consulta, que se carga hablando);
+ * si no, el nombre.
+ */
+const camposIniciales = (
+  textoInicial: string,
+  tipoDocumentoCodigo: string,
+  numeroEsTelefono = false,
+): Campos => {
+  const esNumero = /^[\d.\s()+-]+$/.test(textoInicial) && soloDigitos(textoInicial).length > 0;
   return {
     tipoPersona: 'FISICA',
     tipoDocumentoCodigo,
-    numeroDocumento: esNumero ? soloDigitos(textoInicial) : '',
+    numeroDocumento: esNumero && !numeroEsTelefono ? soloDigitos(textoInicial) : '',
     nombreCompleto: esNumero ? '' : textoInicial,
     email: '',
-    telefono: '',
+    telefono: esNumero && numeroEsTelefono ? textoInicial.trim() : '',
     direccionCalle: '',
     direccionAltura: '',
     direccionBarrio: '',
@@ -82,19 +91,22 @@ export function ContactoForm({
   onCreado,
   onCancelar,
   conConsulta: permitirConsulta = false,
+  conConsultaInicial = true,
 }: {
   /** Lo que el usuario venía escribiendo en el buscador: si son solo dígitos es el documento; si no, el nombre. */
   textoInicial?: string;
   onCreado: (contacto: Contacto) => void;
   onCancelar: () => void;
   conConsulta?: boolean;
+  /** Con `conConsulta`: si la consulta arranca desplegada (se puede cambiar en el formulario). */
+  conConsultaInicial?: boolean;
 }) {
   const { usuario } = useSession();
   const [tiposDocumento, setTiposDocumento] = useState<CatalogoValor[]>([]);
   const [c, setC] = useState<Campos>(() =>
-    camposIniciales(textoInicial, permitirConsulta ? SIN_DOC : ''),
+    camposIniciales(textoInicial, permitirConsulta ? SIN_DOC : '', permitirConsulta),
   );
-  const [conConsulta, setConConsulta] = useState(permitirConsulta);
+  const [conConsulta, setConConsulta] = useState(permitirConsulta && conConsultaInicial);
   const [consulta, setConsulta] = useState<BorradorConsulta>(consultaVacia(usuario?.id ?? ''));
   const [elegido, setElegido] = useState<Borrador['elegido']>(null);
   const [enviando, setEnviando] = useState(false);
@@ -112,10 +124,12 @@ export function ContactoForm({
     () => ({ campos: c, conConsulta, consulta, elegido }),
     [c, conConsulta, consulta, elegido],
   );
+  // Si se abrió con algo escrito (desde el buscador), arranca de eso y no del borrador anterior.
   const { recuperado, descartar } = useBorrador<Borrador>(
     permitirConsulta && usuario ? `bancora-borrador-contacto:${usuario.id}` : null,
     borrador,
     (b) => {
+      if (textoInicial.trim()) return false;
       setC({ ...camposIniciales('', SIN_DOC), ...b.campos });
       setConConsulta(b.conConsulta ?? true);
       setConsulta({ ...consultaVacia(usuario?.id ?? ''), ...b.consulta });

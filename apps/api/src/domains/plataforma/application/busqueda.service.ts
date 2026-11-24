@@ -216,8 +216,8 @@ export class BusquedaService {
         grupo: 'consultas' as const,
         titulo: `Consulta: ${q.nombre_completo}`,
         detalle: [
-          q.estado,
           q.operacion,
+          q.estado,
           q.ubicacion,
           q.observaciones ? recortar(q.observaciones, 50) : null,
         ]

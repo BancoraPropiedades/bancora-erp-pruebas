@@ -1,7 +1,8 @@
 'use client';
 
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { ACCIONES_NUEVO, useCrearNuevo } from '@/features/nuevo/nuevo';
+import { ACCIONES_NUEVO, pedirNuevoContacto, useCrearNuevo } from '@/features/nuevo/nuevo';
+import { TIPOS_OPERACION } from '@/shared/lib/consultas';
 import { leerRecientes, type Reciente, type TipoReciente } from '@/features/recientes/recientes';
 import { NAV_AREAS, PANTALLAS_EXTRA, puedeVer } from '@/shared/config/domains';
 import { apiGet } from '@/shared/lib/api/client';
@@ -87,6 +88,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { roles, usuario } = useSession();
   const crearNuevo = useCrearNuevo();
   const [recientes, setRecientes] = useState<Reciente[]>([]);
+  const [porTipo, setPorTipo] = useState<{ codigo: string; abiertas: number }[]>([]);
   const { resolvedTheme, setTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -205,6 +207,34 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       ? altas.filter((c) => coincide(c) || normalizar(`nueva ${c.label.slice(7)}`).includes(filtro))
       : [];
     if (altasVisibles.length) lista.push({ titulo: 'Crear', comandos: altasVisibles });
+    // "compra", "alquiler", "vender"…: acceso a las consultas abiertas de ese tipo (2026-11-24).
+    if (filtro.length >= 3) {
+      const tipos = TIPOS_OPERACION.filter((t) =>
+        t.palabras.some(
+          (p) =>
+            p.startsWith(filtro) || filtro.startsWith(p) || normalizar(t.plural).includes(filtro),
+        ),
+      );
+      if (tipos.length) {
+        lista.push({
+          titulo: 'Consultas por tipo',
+          comandos: tipos.map((t) => {
+            const n = porTipo.find((x) => x.codigo === t.codigo)?.abiertas;
+            return {
+              id: `tipo-${t.codigo}`,
+              label: t.plural,
+              detalle:
+                n === undefined
+                  ? 'Consultas abiertas'
+                  : `${n} ${n === 1 ? 'consulta abierta' : 'consultas abiertas'}`,
+              type: 'Consultas',
+              icon: UserCheckIcon,
+              run: () => router.push(`/comercial/consultas?tipo=${t.codigo}`),
+            };
+          }),
+        });
+      }
+    }
     // Sin texto: solo las secciones principales, para no mostrar una lista larguísima.
     const visibles = filtro ? comandos : comandos.filter((c) => !c.detalle);
     if (visibles.length)
@@ -224,8 +254,32 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         })),
       });
     }
+    // ¿No está la persona? Crearla ahí mismo, con lo escrito (2026-11-24).
+    if (q.length >= MIN_CARACTERES) {
+      lista.push({
+        titulo: 'No la encontrás',
+        comandos: [
+          {
+            id: 'crear-contacto-consulta',
+            label: `Crear contacto «${q}» con su consulta`,
+            detalle: 'Contacto nuevo y lo que busca, en el mismo formulario',
+            type: 'Crear',
+            icon: UserCheckIcon,
+            run: () => pedirNuevoContacto(q, true),
+          },
+          {
+            id: 'crear-contacto',
+            label: `Crear contacto «${q}»`,
+            detalle: 'Solo los datos de la persona',
+            type: 'Crear',
+            icon: UsersIcon,
+            run: () => pedirNuevoContacto(q, false),
+          },
+        ],
+      });
+    }
     return lista;
-  }, [q, pantallas, tema, resultados, router, recientes, altas]);
+  }, [q, pantallas, tema, resultados, router, recientes, altas, porTipo]);
 
   const planos = useMemo(() => secciones.flatMap((s) => s.comandos), [secciones]);
 
@@ -237,6 +291,9 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
     if (open) {
       setQuery('');
       setRecientes(leerRecientes(usuario?.id));
+      apiGet<{ codigo: string; abiertas: number }[]>('/consultas/por-operacion')
+        .then(setPorTipo)
+        .catch(() => setPorTipo([]));
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [open, usuario?.id]);

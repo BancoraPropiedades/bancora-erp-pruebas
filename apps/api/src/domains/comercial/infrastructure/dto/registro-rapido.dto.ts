@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { TIPOS_OPERACION_CONSULTA } from '@domains/plataforma/domain/catalogo-tipos.const';
 import {
   IsEmail,
   IsIn,
@@ -44,7 +45,9 @@ export class RegistroRapidoDto {
   @Type(() => ContactoRapidoDto)
   contacto?: ContactoRapidoDto;
 
-  @IsIn(['venta', 'alquiler'], { message: 'Elegí si quiere comprar o alquilar.' })
+  @IsIn(TIPOS_OPERACION_CONSULTA, {
+    message: 'Elegí qué quiere hacer: comprar, alquilar, vender o poner en alquiler.',
+  })
   operacionBuscadaCodigo!: string;
 
   @IsOptional()

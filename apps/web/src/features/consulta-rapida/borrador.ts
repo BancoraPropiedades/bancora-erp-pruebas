@@ -12,7 +12,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export function useBorrador<T>(
   clave: string | null,
   valor: T,
-  restaurar: (guardado: T) => void,
+  /** Devolver `false` = no usar el borrador guardado (se pisa con lo nuevo). */
+  restaurar: (guardado: T) => void | false,
   activo: boolean,
   /** Nada escrito todavía: no se guarda (y si había borrador, se borra). */
   vacio: boolean,
@@ -30,8 +31,7 @@ export function useBorrador<T>(
     try {
       const crudo = window.localStorage.getItem(clave);
       if (crudo) {
-        restaurarRef.current(JSON.parse(crudo) as T);
-        setRecuperado(true);
+        if (restaurarRef.current(JSON.parse(crudo) as T) !== false) setRecuperado(true);
       }
     } catch {
       // Sin almacenamiento disponible: se sigue sin borrador.

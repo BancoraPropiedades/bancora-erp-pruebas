@@ -62,9 +62,13 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     { codigo: 'perdida', etiqueta: 'Perdida' },
     { codigo: 'pausada', etiqueta: 'Pausada' },
   ],
+  // Qué quiere hacer quien consulta (2026-11-24). Alineado con TIPO_OPERACION_CONSULTA.
   operacion_buscada: [
+    { codigo: 'compra', etiqueta: 'Compra' },
+    { codigo: 'alquiler_permanente', etiqueta: 'Alquiler permanente' },
+    { codigo: 'alquiler_temporario', etiqueta: 'Alquiler temporario' },
     { codigo: 'venta', etiqueta: 'Venta' },
-    { codigo: 'alquiler', etiqueta: 'Alquiler' },
+    { codigo: 'poner_alquiler', etiqueta: 'Poner en alquiler' },
   ],
   canal_comunicacion: [
     { codigo: 'whatsapp', etiqueta: 'WhatsApp' },

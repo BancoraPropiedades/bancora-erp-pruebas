@@ -49,6 +49,8 @@ export class ConsultasController {
     @Query('sinAgente') sinAgente?: string,
     /** `abiertas=true`: ni concretadas ni perdidas. */
     @Query('abiertas') abiertas?: string,
+    /** `operacion=compra,venta`: uno o varios tipos de operación. */
+    @Query('operacion') operacion?: string,
   ) {
     return this.consultas.listar({
       contactoId,
@@ -57,7 +59,19 @@ export class ConsultasController {
       agenteAsignadoId,
       sinAgente: sinAgente === 'true',
       abiertas: abiertas === 'true',
+      operaciones: operacion
+        ? operacion
+            .split(',')
+            .map((o) => o.trim())
+            .filter(Boolean)
+        : undefined,
     });
+  }
+
+  /** Declarado antes de `:id`: consultas abiertas por tipo de operación. */
+  @Get('por-operacion')
+  abiertasPorOperacion() {
+    return this.consultas.abiertasPorOperacion();
   }
 
   @Get(':id')
