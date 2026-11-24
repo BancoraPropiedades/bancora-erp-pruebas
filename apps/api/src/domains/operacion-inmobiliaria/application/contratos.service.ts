@@ -15,7 +15,10 @@ const INCLUDE_CONTRATO = {
   depositoMoneda: true,
   alquiler: {
     include: {
-      condicionesEconomicas: { include: { moneda: true, indiceActualizacion: true }, orderBy: { vigenteDesde: 'desc' as const } },
+      condicionesEconomicas: {
+        include: { moneda: true, indiceActualizacion: true },
+        orderBy: { vigenteDesde: 'desc' as const },
+      },
     },
   },
 };
@@ -35,40 +38,60 @@ export class ContratosService {
     private readonly audit: AuditService,
   ) {}
 
-  private conEstado<T extends { fechaInicio: Date | null; fechaFin: Date | null; eventos: { tipoEvento: { codigo: string } }[] }>(
-    contrato: T,
-  ) {
+  private conEstado<
+    T extends {
+      fechaInicio: Date | null;
+      fechaFin: Date | null;
+      eventos: { tipoEvento: { codigo: string } }[];
+    },
+  >(contrato: T) {
     return { ...contrato, estado: calcularEstadoContrato(contrato) };
   }
 
   listarPorPropiedad(propiedadId: string) {
     return this.prisma.contrato
-      .findMany({ where: { propiedadId }, include: INCLUDE_CONTRATO, orderBy: { fechaFirma: 'desc' } })
+      .findMany({
+        where: { propiedadId },
+        include: INCLUDE_CONTRATO,
+        orderBy: { fechaFirma: 'desc' },
+      })
       .then((contratos) => contratos.map((c) => this.conEstado(c)));
   }
 
   async obtener(id: string) {
-    const contrato = await this.prisma.contrato.findUnique({ where: { id }, include: INCLUDE_CONTRATO });
+    const contrato = await this.prisma.contrato.findUnique({
+      where: { id },
+      include: INCLUDE_CONTRATO,
+    });
     if (!contrato) throw new NotFoundException(`Contrato ${id} no existe.`);
     return this.conEstado(contrato);
   }
 
   async crear(dto: CrearContratoDto, actorId: string) {
     const propiedad = await this.prisma.propiedad.findUnique({ where: { id: dto.propiedadId } });
-    if (!propiedad || propiedad.deletedAt) throw new NotFoundException(`Propiedad ${dto.propiedadId} no existe.`);
+    if (!propiedad || propiedad.deletedAt)
+      throw new NotFoundException(`Propiedad ${dto.propiedadId} no existe.`);
 
     if (dto.tipoContrato === TipoContrato.LOCACION && dto.comisionPorcentaje === undefined) {
-      throw new BadRequestException('Un Contrato de locación requiere `comisionPorcentaje` (docs/02_DATABASE_DESIGN.md v1.3 — obligatoriedad condicionada por tipo).');
+      throw new BadRequestException(
+        'Un Contrato de locación requiere `comisionPorcentaje` (docs/02_DATABASE_DESIGN.md v1.3 — obligatoriedad condicionada por tipo).',
+      );
     }
     if ((dto.depositoImporte === undefined) !== (dto.depositoMonedaCodigo === undefined)) {
-      throw new BadRequestException('`depositoImporte` y `depositoMonedaCodigo` van juntos: si se informa uno, el otro también.');
+      throw new BadRequestException(
+        '`depositoImporte` y `depositoMonedaCodigo` van juntos: si se informa uno, el otro también.',
+      );
     }
 
     // Todo Contacto referenciado debe existir — el service es la única fuente de verdad, no confiar en el cliente.
     const contactoIds = [...new Set(dto.partes.map((p) => p.contactoId))];
-    const contactosExistentes = await this.prisma.contacto.count({ where: { id: { in: contactoIds }, deletedAt: null } });
+    const contactosExistentes = await this.prisma.contacto.count({
+      where: { id: { in: contactoIds }, deletedAt: null },
+    });
     if (contactosExistentes !== contactoIds.length) {
-      throw new BadRequestException('Alguno de los Contactos indicados como parte del Contrato no existe.');
+      throw new BadRequestException(
+        'Alguno de los Contactos indicados como parte del Contrato no existe.',
+      );
     }
 
     const rolesIds = await Promise.all(
@@ -80,17 +103,28 @@ export class ContratosService {
     );
 
     // Invariante 2 del Domain Model: locación exige Propietario + Inquilino (venta: Vendedor + Comprador).
-    const validacionPartes = validarPartesMinimas(dto.tipoContrato, rolesIds.map((r) => r.rolCodigo));
+    const validacionPartes = validarPartesMinimas(
+      dto.tipoContrato,
+      rolesIds.map((r) => r.rolCodigo),
+    );
     if (!validacionPartes.valido) throw new BadRequestException(validacionPartes.motivo);
 
     // Regla cerrada de la microfase de definición de negocio: todo Contacto
     // que figure como Propietario debe tener Titularidad vigente sobre esa
     // Propiedad a la fecha de firma.
     const fechaFirma = new Date(dto.fechaFirma);
-    const rolPropietarioCodigo = dto.tipoContrato === TipoContrato.LOCACION ? ROL_EN_CONTRATO.PROPIETARIO : ROL_EN_CONTRATO.VENDEDOR;
-    const propietariosDelContrato = rolesIds.filter((r) => r.rolCodigo === rolPropietarioCodigo).map((r) => r.contactoId);
+    const rolPropietarioCodigo =
+      dto.tipoContrato === TipoContrato.LOCACION
+        ? ROL_EN_CONTRATO.PROPIETARIO
+        : ROL_EN_CONTRATO.VENDEDOR;
+    const propietariosDelContrato = rolesIds
+      .filter((r) => r.rolCodigo === rolPropietarioCodigo)
+      .map((r) => r.contactoId);
     if (propietariosDelContrato.length > 0) {
-      const conTitularidad = await this.titularidades.contactosConTitularidadVigente(dto.propiedadId, fechaFirma);
+      const conTitularidad = await this.titularidades.contactosConTitularidadVigente(
+        dto.propiedadId,
+        fechaFirma,
+      );
       const sinTitularidad = propietariosDelContrato.filter((id) => !conTitularidad.has(id));
       if (sinTitularidad.length > 0) {
         throw new BadRequestException(
@@ -117,11 +151,44 @@ export class ContratosService {
           createdBy: actorId,
           updatedBy: actorId,
           partes: {
-            create: rolesIds.map((r) => ({ contactoId: r.contactoId, rolEnContratoId: r.rolId, createdBy: actorId })),
+            create: rolesIds.map((r) => ({
+              contactoId: r.contactoId,
+              rolEnContratoId: r.rolId,
+              createdBy: actorId,
+            })),
           },
         },
         include: INCLUDE_CONTRATO,
       });
+      // Cada parte adquiere la etiqueta de su rol (Inquilino, Garante,
+      // Comprador…) si todavía no la tiene vigente (2026-11-24), igual que el
+      // titular adquiere Propietario. Los códigos coinciden entre los dos catálogos.
+      const desde = creado.fechaInicio ?? fechaFirma;
+      for (const parte of creado.partes) {
+        const etiqueta = await tx.catalogoValor.findFirst({
+          where: {
+            codigo: parte.rolEnContrato.codigo,
+            catalogoTipo: { codigo: CATALOGO_TIPOS.ROL_CONTACTO },
+          },
+          select: { id: true },
+        });
+        if (!etiqueta) continue;
+        const yaLaTiene = await tx.asignacionRol.findFirst({
+          where: { contactoId: parte.contactoId, rolId: etiqueta.id, vigenteHasta: null },
+          select: { id: true },
+        });
+        if (!yaLaTiene) {
+          await tx.asignacionRol.create({
+            data: {
+              contactoId: parte.contactoId,
+              rolId: etiqueta.id,
+              vigenteDesde: desde,
+              createdBy: actorId,
+              updatedBy: actorId,
+            },
+          });
+        }
+      }
       return creado;
     });
 

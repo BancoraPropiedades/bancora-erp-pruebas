@@ -29,10 +29,10 @@ import { formatDia, formatFechaHora, formatMonto } from '@/shared/lib/format';
 import { Avatar, Badge, Button } from '@/shared/ui';
 import { AgenteAsignadoLabel } from '../../consultas/[id]/AgenteAsignadoLabel';
 import { ConsultaCard } from '../ConsultaCard';
-import { AsignarRolButton } from './AsignarRolButton';
+import { EtiquetaChip } from '@/features/etiquetas/EtiquetaChip';
+import { EtiquetasContacto } from '@/features/etiquetas/EtiquetasContacto';
 import { EditarContactoButton } from './EditarContactoButton';
 import { GenerarResumenIaButton } from './GenerarResumenIaButton';
-import { QuitarRolButton } from './QuitarRolButton';
 import styles from '../contacto-detail.module.css';
 
 type Pestana = 'resumen' | 'consultas' | 'propiedades' | 'conversaciones' | 'notas';
@@ -125,13 +125,16 @@ export default async function ContactoDetailPage({
           <div className={styles.fichaTexto}>
             <h1 className={styles.fichaNombre}>{contacto.nombreCompleto}</h1>
             <div className={styles.fichaChips}>
-              {rolesVigentes.map((r) => (
-                <Badge key={r.id} variant="info">
-                  {r.rol.etiqueta}
-                </Badge>
-              ))}
               {contacto.tipoPersona === 'JURIDICA' && <Badge variant="neutral">Empresa</Badge>}
               {sinDocumento && <Badge variant="neutral">Sin documentar</Badge>}
+              <EtiquetasContacto
+                key={rolesVigentes.map((r) => r.rol.codigo).join(',')}
+                contactoId={id}
+                etiquetas={rolesVigentes.map((r) => ({
+                  codigo: r.rol.codigo,
+                  etiqueta: r.rol.etiqueta,
+                }))}
+              />
             </div>
           </div>
           <div className={styles.fichaEditar}>
@@ -302,26 +305,21 @@ export default async function ContactoDetailPage({
 
             <section className={styles.bloque}>
               <div className={styles.sectionHeader}>
-                <h2>Roles</h2>
-                <AsignarRolButton contactoId={id} />
+                <h2>Historial de etiquetas</h2>
               </div>
               <ul className={styles.list}>
                 {roles.map((rol) => (
                   <li key={rol.id} className={styles.row}>
-                    <span className={styles.rowTitle}>{rol.rol.etiqueta}</span>
+                    <EtiquetaChip codigo={rol.rol.codigo}>{rol.rol.etiqueta}</EtiquetaChip>
                     <span className={styles.rowMeta}>
-                      {rol.vigenteHasta
-                        ? `hasta ${formatDia(rol.vigenteHasta)}`
-                        : `desde ${formatDia(rol.vigenteDesde)}`}
-                      {!rol.vigenteHasta && (
-                        <QuitarRolButton asignacionId={rol.id} rolEtiqueta={rol.rol.etiqueta} />
-                      )}
+                      {formatDia(rol.vigenteDesde)} →{' '}
+                      {rol.vigenteHasta ? formatDia(rol.vigenteHasta) : 'hoy'}
                     </span>
                   </li>
                 ))}
                 {roles.length === 0 && (
                   <li className={styles.empty}>
-                    Sin roles todavía (cliente, propietario, inquilino…).
+                    Sin etiquetas todavía: se agregan arriba, junto al nombre.
                   </li>
                 )}
               </ul>

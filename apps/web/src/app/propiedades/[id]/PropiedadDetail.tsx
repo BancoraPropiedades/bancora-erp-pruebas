@@ -21,6 +21,8 @@ import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
 import { NuevaTitularidadButton } from './NuevaTitularidadButton';
 import { NuevoContratoButton } from './NuevoContratoButton';
+import { ContactoFila } from './ContactoFila';
+import { inquilinosDe } from './ocupantes';
 import styles from './propiedad-detail.module.css';
 
 const TABS = [
@@ -28,7 +30,7 @@ const TABS = [
   { key: 'galeria', label: 'Galería' },
   { key: 'caracteristicas', label: 'Características' },
   { key: 'ubicacion', label: 'Ubicación' },
-  { key: 'propietarios', label: 'Propietarios' },
+  { key: 'propietarios', label: 'Propietarios e inquilinos' },
   { key: 'contratos', label: 'Contratos' },
   { key: 'alquiler', label: 'Alquiler' },
   { key: 'gastos', label: 'Gastos' },
@@ -55,9 +57,15 @@ export function PropiedadDetail({
   const cantidadFotos = propiedad._count?.imagenes ?? 0;
   const ofertas = propiedad.ofertas ?? [];
   const titularesVigentes = titularidades.filter((t) => !t.vigenteHasta);
+  const { actuales: ocupantesActuales, anteriores: ocupantesAnteriores } = inquilinosDe(contratos);
+  const inquilinosActuales = ocupantesActuales.filter((o) => o.rolCodigo === 'inquilino');
   const contratoConAlquiler = contratos.find((c) => c.alquiler);
   const contratoActivable = contratos.find(
-    (c) => c.tipoContrato === 'LOCACION' && !c.alquiler && c.fechaInicio && new Date(c.fechaInicio) <= new Date(),
+    (c) =>
+      c.tipoContrato === 'LOCACION' &&
+      !c.alquiler &&
+      c.fechaInicio &&
+      new Date(c.fechaInicio) <= new Date(),
   );
 
   return (
@@ -71,8 +79,42 @@ export function PropiedadDetail({
           <p className={styles.subtitle}>
             {propiedad.tipoPropiedad.etiqueta}
             {propiedad.direccionBarrio ? ` · ${propiedad.direccionBarrio}` : ''}
-            {!propiedad.direccionBarrio && propiedad.direccionZona ? ` · ${propiedad.direccionZona}` : ''}
+            {!propiedad.direccionBarrio && propiedad.direccionZona
+              ? ` · ${propiedad.direccionZona}`
+              : ''}
           </p>
+          {(titularesVigentes.length > 0 || inquilinosActuales.length > 0) && (
+            <p className={styles.personasLinea}>
+              {titularesVigentes.length > 0 && (
+                <span>
+                  {titularesVigentes.length === 1 ? 'Propietario' : 'Propietarios'}:{' '}
+                  {titularesVigentes.map((t, i) => (
+                    <span key={t.id}>
+                      {i > 0 && ', '}
+                      <Link href={`/comercial/contactos/${t.contacto.id}`}>
+                        {t.contacto.nombreCompleto}
+                      </Link>
+                    </span>
+                  ))}
+                </span>
+              )}
+              {inquilinosActuales.length > 0 && (
+                <span>
+                  {inquilinosActuales.length === 1 ? 'Inquilino' : 'Inquilinos'}:{' '}
+                  {inquilinosActuales.map((o, i) => (
+                    <span key={`${o.contratoId}-${o.contacto.id}`}>
+                      {i > 0 && ', '}
+                      <Link href={`/comercial/contactos/${o.contacto.id}`}>
+                        {o.contacto.nombreCompleto}
+                      </Link>
+                    </span>
+                  ))}
+                  {inquilinosActuales[0]?.hasta &&
+                    ` (hasta ${formatDia(inquilinosActuales[0].hasta)})`}
+                </span>
+              )}
+            </p>
+          )}
         </div>
         <div className={styles.headerAcciones}>
           <ArchivarPropiedadButton propiedad={propiedad} />
@@ -82,7 +124,8 @@ export function PropiedadDetail({
       </div>
       {propiedad.archivadaAt && (
         <p className={styles.avisoArchivada}>
-          Propiedad archivada: no aparece en el listado ni en los buscadores. Todo su historial sigue acá.
+          Propiedad archivada: no aparece en el listado ni en los buscadores. Todo su historial
+          sigue acá.
         </p>
       )}
 
@@ -92,12 +135,22 @@ export function PropiedadDetail({
         <div className={styles.grid}>
           {portadaId && (
             <Card className={styles.full}>
-              <button type="button" className={styles.portadaBoton} onClick={() => setTab('galeria')} title="Ver galería">
+              <button
+                type="button"
+                className={styles.portadaBoton}
+                onClick={() => setTab('galeria')}
+                title="Ver galería"
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element -- la API sirve la foto ya optimizada y con sesión */}
-                <img src={urlFotoPropiedad(propiedad.id, portadaId)} alt={`Portada de ${direccion}`} className={styles.portadaResumen} />
+                <img
+                  src={urlFotoPropiedad(propiedad.id, portadaId)}
+                  alt={`Portada de ${direccion}`}
+                  className={styles.portadaResumen}
+                />
               </button>
               <p className={styles.portadaPie}>
-                {cantidadFotos > 1 ? `${cantidadFotos} fotos — ` : ''}tocá la imagen para ver la galería
+                {cantidadFotos > 1 ? `${cantidadFotos} fotos — ` : ''}tocá la imagen para ver la
+                galería
               </p>
             </Card>
           )}
@@ -128,19 +181,31 @@ export function PropiedadDetail({
                   <Link href={`/propiedades/ofertas/${oferta.id}`} className={styles.rowTitle}>
                     {oferta.operacion.etiqueta} — {formatMonto(oferta.precio, oferta.moneda.codigo)}
                   </Link>
-                  <Badge variant={oferta.vigenteHasta ? 'neutral' : varianteEstado(oferta.estadoPublicacion.codigo)}>
+                  <Badge
+                    variant={
+                      oferta.vigenteHasta
+                        ? 'neutral'
+                        : varianteEstado(oferta.estadoPublicacion.codigo)
+                    }
+                  >
                     {oferta.vigenteHasta ? 'Finalizada' : oferta.estadoPublicacion.etiqueta}
                   </Badge>
                 </li>
               ))}
-              {ofertas.length === 0 && <li className={styles.empty}>Sin Ofertas registradas sobre esta Propiedad.</li>}
+              {ofertas.length === 0 && (
+                <li className={styles.empty}>Sin Ofertas registradas sobre esta Propiedad.</li>
+              )}
             </ul>
           </Card>
           {!esTerreno && (
             <Card title="Gastos y servicios">
               <dl className={styles.dl}>
                 <dt>Expensas</dt>
-                <dd>{propiedad.expensasMonto ? formatMonto(propiedad.expensasMonto, propiedad.expensasMoneda?.codigo) : '—'}</dd>
+                <dd>
+                  {propiedad.expensasMonto
+                    ? formatMonto(propiedad.expensasMonto, propiedad.expensasMoneda?.codigo)
+                    : '—'}
+                </dd>
                 <dt>Servicios</dt>
                 <dd>{propiedad.servicios ?? '—'}</dd>
               </dl>
@@ -177,7 +242,8 @@ export function PropiedadDetail({
         <Card>
           <p className={styles.direccionCompleta}>
             <b>{direccion}</b>
-            {propiedad.direccionBarrio ? `, ${propiedad.direccionBarrio}` : ''} — San Carlos de Bariloche, Río Negro
+            {propiedad.direccionBarrio ? `, ${propiedad.direccionBarrio}` : ''} — San Carlos de
+            Bariloche, Río Negro
           </p>
           <div className={styles.mapEmbed}>
             <iframe
@@ -195,27 +261,90 @@ export function PropiedadDetail({
       )}
 
       {tab === 'propietarios' && (
-        <Card>
-          <div className={styles.sectionHeader}>
-            <span className={styles.rowTitle}>Titularidad vigente: {titularesVigentes.reduce((s, t) => s + Number(t.porcentaje), 0)}%</span>
-            <NuevaTitularidadButton propiedadId={propiedad.id} />
-          </div>
-          <ul className={styles.list}>
-            {titularidades.map((t) => (
-              <li key={t.id} className={styles.row}>
-                <span className={styles.rowTitle}>{t.contacto.nombreCompleto}</span>
-                <span className={styles.rowMeta}>
-                  <Badge variant={t.vigenteHasta ? 'neutral' : 'success'}>{t.porcentaje}%</Badge>
-                  <span>
-                    desde {formatDia(t.vigenteDesde)}
-                    {t.vigenteHasta ? ` hasta ${formatDia(t.vigenteHasta)}` : ' · vigente'}
-                  </span>
-                </span>
-              </li>
-            ))}
-            {titularidades.length === 0 && <li className={styles.empty}>Sin Titularidad registrada — agregá el primer titular.</li>}
-          </ul>
-        </Card>
+        <div className={styles.personas}>
+          <Card title="Propietarios">
+            <div className={styles.sectionHeader}>
+              <span className={styles.rowMeta}>
+                Titularidad vigente:{' '}
+                {titularesVigentes.reduce((s, t) => s + Number(t.porcentaje), 0)}%
+              </span>
+              <NuevaTitularidadButton propiedadId={propiedad.id} />
+            </div>
+            <ul className={styles.list}>
+              {titularidades.map((t) => (
+                <ContactoFila
+                  key={t.id}
+                  contacto={t.contacto}
+                  meta={
+                    <>
+                      <Badge variant={t.vigenteHasta ? 'neutral' : 'success'}>
+                        {t.porcentaje}%
+                      </Badge>
+                      <span>
+                        desde {formatDia(t.vigenteDesde)}
+                        {t.vigenteHasta ? ` hasta ${formatDia(t.vigenteHasta)}` : ''}
+                      </span>
+                    </>
+                  }
+                />
+              ))}
+              {titularidades.length === 0 && (
+                <li className={styles.empty}>
+                  Sin titularidad registrada: agregá el primer titular.
+                </li>
+              )}
+            </ul>
+          </Card>
+
+          <Card title="Inquilinos">
+            <ul className={styles.list}>
+              {ocupantesActuales.map((o) => (
+                <ContactoFila
+                  key={`${o.contratoId}-${o.contacto.id}-${o.rolCodigo}`}
+                  contacto={o.contacto}
+                  meta={
+                    <>
+                      <Badge variant={o.rolCodigo === 'inquilino' ? 'success' : 'info'}>
+                        {o.rol}
+                      </Badge>
+                      <span>
+                        {o.desde ? `desde ${formatDia(o.desde)}` : 'sin fecha de inicio'}
+                        {o.hasta ? ` hasta ${formatDia(o.hasta)}` : ''}
+                      </span>
+                    </>
+                  }
+                />
+              ))}
+              {ocupantesActuales.length === 0 && (
+                <li className={styles.empty}>
+                  No tiene un contrato de alquiler en curso. Se carga desde la pestaña Contratos.
+                </li>
+              )}
+            </ul>
+            {ocupantesAnteriores.length > 0 && (
+              <details className={styles.anteriores}>
+                <summary>Inquilinos anteriores ({ocupantesAnteriores.length})</summary>
+                <ul className={styles.list}>
+                  {ocupantesAnteriores.map((o) => (
+                    <ContactoFila
+                      key={`${o.contratoId}-${o.contacto.id}-${o.rolCodigo}`}
+                      contacto={o.contacto}
+                      meta={
+                        <>
+                          <Badge variant="neutral">{o.rol}</Badge>
+                          <span>
+                            {o.desde ? formatDia(o.desde) : '—'} →{' '}
+                            {o.hasta ? formatDia(o.hasta) : '—'}
+                          </span>
+                        </>
+                      }
+                    />
+                  ))}
+                </ul>
+              </details>
+            )}
+          </Card>
+        </div>
       )}
 
       {tab === 'contratos' && (
@@ -228,7 +357,8 @@ export function PropiedadDetail({
             <Card key={c.id} className={styles.contratoCard}>
               <div className={styles.contratoHead}>
                 <span className={styles.rowTitle}>
-                  {c.tipoContrato === 'LOCACION' ? 'Locación' : 'Venta'} — firmado {formatDia(c.fechaFirma)}
+                  {c.tipoContrato === 'LOCACION' ? 'Locación' : 'Venta'} — firmado{' '}
+                  {formatDia(c.fechaFirma)}
                 </span>
                 <Badge variant={varianteEstado(c.estado)}>{c.estado.replace('_', ' ')}</Badge>
               </div>
@@ -284,7 +414,9 @@ export function PropiedadDetail({
               </div>
               <p className={styles.rowMeta}>
                 Contrato firmado {formatDia(contratoConAlquiler.fechaFirma)} —{' '}
-                {contratoConAlquiler.partes.map((p) => `${p.rolEnContrato.etiqueta}: ${p.contacto.nombreCompleto}`).join(' · ')}
+                {contratoConAlquiler.partes
+                  .map((p) => `${p.rolEnContrato.etiqueta}: ${p.contacto.nombreCompleto}`)
+                  .join(' · ')}
               </p>
               {contratoConAlquiler.alquiler.condicionesEconomicas
                 .filter((ce) => !ce.vigenteHasta)
@@ -304,14 +436,16 @@ export function PropiedadDetail({
           ) : contratoActivable ? (
             <div>
               <p className={styles.empty}>
-                El Contrato de locación firmado {formatDia(contratoActivable.fechaFirma)} cumple las condiciones de
-                activación (Propietario, Inquilino y fecha de inicio alcanzados). Falta la primera condición económica.
+                El Contrato de locación firmado {formatDia(contratoActivable.fechaFirma)} cumple las
+                condiciones de activación (Propietario, Inquilino y fecha de inicio alcanzados).
+                Falta la primera condición económica.
               </p>
               <ActivarAlquilerButton contratoId={contratoActivable.id} />
             </div>
           ) : (
             <p className={styles.empty}>
-              Todavía no hay un Contrato de locación en condiciones de activar un Alquiler sobre esta Propiedad.
+              Todavía no hay un Contrato de locación en condiciones de activar un Alquiler sobre
+              esta Propiedad.
             </p>
           )}
         </Card>
@@ -326,13 +460,17 @@ export function PropiedadDetail({
 
       {tab === 'historial' && (
         <>
-          <BitacoraPropiedad key={propiedad.estadoActualizadoEn ?? 'inicial'} propiedadId={propiedad.id} />
+          <BitacoraPropiedad
+            key={propiedad.estadoActualizadoEn ?? 'inicial'}
+            propiedadId={propiedad.id}
+          />
           <h2 className={styles.seccionNotas}>Mis notas sobre esta propiedad</h2>
-          <p className={styles.subtitle}>Solo las ves vos; la bitácora de arriba la ve todo el equipo.</p>
+          <p className={styles.subtitle}>
+            Solo las ves vos; la bitácora de arriba la ve todo el equipo.
+          </p>
           <NotasPersonales propiedadId={propiedad.id} />
         </>
       )}
-
     </div>
   );
 }
