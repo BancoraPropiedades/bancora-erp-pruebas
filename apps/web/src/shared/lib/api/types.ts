@@ -396,6 +396,51 @@ export interface AlquilerCondicionEconomica {
   diaVencimiento: number;
   vigenteDesde: string;
   vigenteHasta: string | null;
+  /** Aumentos programados (2026-12-02): cada cuántos meses; null = sin aumentos. */
+  frecuenciaAjusteMeses?: number | null;
+  /** Con porcentaje fijo: el porcentaje de cada aumento. */
+  porcentajeAjuste?: string | null;
+  /** Si el monto salió de un aumento: cómo se calculó. */
+  ajusteDetalle?: string | null;
+}
+
+/** Resultado del cálculo de un aumento (lo calcula la API). */
+export type PropuestaAumento =
+  | { ok: true; factor: number; montoNuevo: number; variacionPct: number; detalle: string }
+  | { ok: false; motivo: string };
+
+/** Un aumento que toca (2026-12-02). */
+export interface AumentoProximo {
+  contratoId: string;
+  alquilerId: string;
+  propiedad: { id: string; direccionCalle: string; direccionAltura: string; direccionUnidad: string | null };
+  inquilinos: string[];
+  condicion: {
+    id: string;
+    monto: string;
+    moneda: { codigo: string; etiqueta: string };
+    indice: { codigo: string; etiqueta: string } | null;
+    frecuenciaMeses: number | null;
+    porcentaje: string | null;
+    vigenteDesde: string;
+  };
+  fechaAjuste: string;
+  vencido: boolean;
+  propuesta: PropuestaAumento;
+}
+
+export interface IndiceValor {
+  id: string;
+  indice: 'ipc' | 'icl';
+  fecha: string;
+  valor: string;
+  fuente: 'datos_gob_ar' | 'bcra' | 'manual';
+}
+
+export interface ResumenIndices {
+  ipc: { ultimo: IndiceValor | null; valores: IndiceValor[] };
+  icl: { ultimo: IndiceValor | null; valores: IndiceValor[] };
+  actualizacion: { en: string; ipc: { nuevos: number; error?: string }; icl: { nuevos: number; error?: string } } | null;
 }
 
 export interface Alquiler {

@@ -4,7 +4,10 @@ import { PlataformaModule } from '@domains/plataforma/plataforma.module';
 import { AuditModule } from '@infrastructure/audit/audit.module';
 import { GLASSPROP_FEED_CLIENT, HttpGlasspropFeedClient } from '@infrastructure/feed-glassprop/glassprop-feed.client';
 import { StorageModule } from '@infrastructure/storage/storage.module';
+import { AjustesAlquilerService } from './application/ajustes-alquiler.service';
 import { AlquileresService } from './application/alquileres.service';
+import { IndicesService } from './application/indices.service';
+import { AjustesAlquilerController } from './infrastructure/ajustes-alquiler.controller';
 import { ContratosService } from './application/contratos.service';
 import { DiferenciasWebService } from './application/diferencias-web.service';
 import { ImportacionFeedService } from './application/importacion-feed.service';
@@ -50,8 +53,8 @@ import { TitularidadesController } from './infrastructure/titularidades.controll
     ImportacionFeedService,
     DiferenciasWebService,
     PropiedadesService,
-    PropiedadImagenesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
-  controllers: [PropiedadesController, PropiedadNotasController, PropiedadDocumentosController, PropiedadImagenesController, ImportacionFeedController, OfertasController, TitularidadesController, ContratosController],
-  exports: [PropiedadesService, OfertasService, TitularidadesService, ContratosService, AlquileresService],
+    PropiedadImagenesService, OfertasService, TitularidadesService, ContratosService, AlquileresService, IndicesService, AjustesAlquilerService],
+  controllers: [PropiedadesController, PropiedadNotasController, PropiedadDocumentosController, PropiedadImagenesController, ImportacionFeedController, OfertasController, TitularidadesController, ContratosController, AjustesAlquilerController],
+  exports: [PropiedadesService, OfertasService, TitularidadesService, ContratosService, AlquileresService, AjustesAlquilerService],
 })
 export class OperacionInmobiliariaModule {}

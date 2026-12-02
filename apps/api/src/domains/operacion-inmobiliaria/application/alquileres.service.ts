@@ -71,6 +71,11 @@ export class AlquileresService {
     // 5) primera condición económica — ya viene validada por el DTO (monto/moneda/día obligatorios); se resuelve la moneda/índice acá.
 
     const monedaId = await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, dto.monedaCodigo);
+    // Aumentos programados (2026-12-02): índice con aumento + frecuencia; porcentaje fijo pide el porcentaje.
+    const conAumentos = !!dto.indiceActualizacionCodigo && dto.indiceActualizacionCodigo !== 'ninguno' && !!dto.frecuenciaAjusteMeses;
+    if (dto.indiceActualizacionCodigo === 'porcentaje_fijo' && conAumentos && !(dto.porcentajeAjuste && dto.porcentajeAjuste > 0)) {
+      throw new BadRequestException('Indicá el porcentaje de cada aumento.');
+    }
     const indiceActualizacionId = dto.indiceActualizacionCodigo
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.INDICE_ACTUALIZACION, dto.indiceActualizacionCodigo)
       : undefined;
@@ -87,6 +92,8 @@ export class AlquileresService {
               monedaId,
               indiceActualizacionId,
               diaVencimiento: dto.diaVencimiento,
+              frecuenciaAjusteMeses: conAumentos ? dto.frecuenciaAjusteMeses : null,
+              porcentajeAjuste: conAumentos && dto.indiceActualizacionCodigo === 'porcentaje_fijo' ? dto.porcentajeAjuste : null,
               vigenteDesde: contrato.fechaInicio!,
               createdBy: actorId,
             },

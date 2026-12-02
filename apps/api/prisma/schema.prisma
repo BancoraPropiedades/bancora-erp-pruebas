@@ -837,6 +837,12 @@ model AlquilerCondicionEconomica {
   diaVencimiento        Int            @map("dia_vencimiento")
   vigenteDesde          DateTime       @map("vigente_desde") @db.Date
   vigenteHasta          DateTime?      @map("vigente_hasta") @db.Date
+  /// Cada cuántos meses aumenta (3, 4, 6 o 12); nulo = sin aumentos programados (2026-12-02).
+  frecuenciaAjusteMeses Int?           @map("frecuencia_ajuste_meses")
+  /// Con índice `porcentaje_fijo`: el porcentaje de cada aumento.
+  porcentajeAjuste      Decimal?       @map("porcentaje_ajuste") @db.Decimal(7, 4)
+  /// Si el monto salió de un aumento: cómo se calculó (queda en el historial).
+  ajusteDetalle         String?        @map("ajuste_detalle")
   createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy             String?        @map("created_by") @db.Uuid
 
@@ -1799,4 +1805,23 @@ model CobroProgramado {
   @@index([estado, vencimiento])
   @@index([contratoId])
   @@map("cobros_programados")
+}
+
+/// Valores de los índices de actualización de alquileres (2026-12-02):
+/// IPC nacional de INDEC (mensual, vía datos.gob.ar) e ICL del BCRA (diario).
+/// Se traen solos; si una fuente falla se pueden cargar a mano.
+model IndiceValor {
+  id        String   @id @default(uuid()) @db.Uuid
+  /// "ipc" o "icl" (códigos del catálogo indice_actualizacion).
+  indice    String
+  /// IPC: primer día del mes. ICL: el día.
+  fecha     DateTime @db.Date
+  valor     Decimal  @db.Decimal(18, 6)
+  /// "datos_gob_ar", "bcra" o "manual".
+  fuente    String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy String?  @map("created_by") @db.Uuid
+
+  @@unique([indice, fecha])
+  @@map("indices_valores")
 }

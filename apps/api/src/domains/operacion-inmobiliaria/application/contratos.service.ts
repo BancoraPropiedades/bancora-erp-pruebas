@@ -3,7 +3,8 @@ import { type Prisma, TipoContrato } from '@prisma/client';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
-import { CATALOGO_TIPOS, ROL_EN_CONTRATO } from '@domains/plataforma/domain/catalogo-tipos.const';
+import { CATALOGO_TIPOS, ROL_CONTACTO, ROL_EN_CONTRATO } from '@domains/plataforma/domain/catalogo-tipos.const';
+import { repartirPorcentaje } from '../domain/propietarios';
 import { calcularEstadoContrato, validarPartesMinimas } from '../domain/contrato-estado';
 import { TitularidadesService } from './titularidades.service';
 import type { ContratoParteDto, CrearContratoDto, DepositoPersonaDto } from '../infrastructure/dto/crear-contrato.dto';
@@ -293,6 +294,62 @@ export class ContratosService {
     }
   }
 
+  /**
+   * Compraventa (2026-12-02, pedido del usuario): al cargarla, los
+   * compradores pasan a ser los propietarios en la ficha. Las titularidades
+   * de los vendedores se cierran el día anterior a la venta y el porcentaje
+   * que tenían se reparte en partes iguales entre los compradores (que
+   * reciben la etiqueta Propietario). Los copropietarios que no venden siguen.
+   */
+  private async transferirTitularidad(
+    tx: Prisma.TransactionClient,
+    propiedadId: string,
+    partes: { contactoId: string; rolCodigo: string }[],
+    fecha: Date,
+    actorId: string,
+  ) {
+    const vendedores = partes.filter((p) => p.rolCodigo === ROL_EN_CONTRATO.VENDEDOR).map((p) => p.contactoId);
+    const compradores = [...new Set(partes.filter((p) => p.rolCodigo === ROL_EN_CONTRATO.COMPRADOR).map((p) => p.contactoId))];
+    const vendidas = await tx.titularidad.findMany({
+      where: { propiedadId, contactoId: { in: vendedores }, vigenteHasta: null },
+    });
+    if (!vendidas.length || !compradores.length) return;
+    const total = vendidas.reduce((s, t) => s + Number(t.porcentaje), 0);
+    const diaAnterior = new Date(fecha.getTime() - 86_400_000);
+    for (const t of vendidas) {
+      await tx.titularidad.update({
+        where: { id: t.id },
+        data: { vigenteHasta: diaAnterior < t.vigenteDesde ? t.vigenteDesde : diaAnterior, updatedBy: actorId },
+      });
+    }
+    const partesNuevas = repartirPorcentaje(total, compradores.length);
+    const rolPropietarioId = await this.catalogos.obtenerId(CATALOGO_TIPOS.ROL_CONTACTO, ROL_CONTACTO.PROPIETARIO);
+    for (const [i, contactoId] of compradores.entries()) {
+      await tx.titularidad.create({
+        data: { propiedadId, contactoId, porcentaje: partesNuevas[i]!, vigenteDesde: fecha, createdBy: actorId, updatedBy: actorId },
+      });
+      const tiene = await tx.asignacionRol.findFirst({
+        where: { contactoId, rolId: rolPropietarioId, vigenteHasta: null },
+        select: { id: true },
+      });
+      if (!tiene) {
+        await tx.asignacionRol.create({
+          data: { contactoId, rolId: rolPropietarioId, vigenteDesde: fecha, createdBy: actorId, updatedBy: actorId },
+        });
+      }
+    }
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'propiedad.titularidad_transferida',
+      entityType: 'Propiedad',
+      entityId: propiedadId,
+      before: { titulares: vendidas.map((t) => ({ contactoId: t.contactoId, porcentaje: t.porcentaje.toString() })) },
+      after: { titulares: compradores.map((contactoId, i) => ({ contactoId, porcentaje: partesNuevas[i] })) },
+      occurredAt: new Date(),
+    });
+  }
+
   async crear(dto: CrearContratoDto, actorId: string) {
     const propiedad = await this.prisma.propiedad.findUnique({ where: { id: dto.propiedadId } });
     if (!propiedad || propiedad.deletedAt)
@@ -345,6 +402,9 @@ export class ContratosService {
         include: INCLUDE_CONTRATO,
       });
       await this.etiquetarPartes(tx, rolesIds, fechaInicio ?? fechaFirma, actorId);
+      if (dto.tipoContrato === TipoContrato.VENTA) {
+        await this.transferirTitularidad(tx, dto.propiedadId, rolesIds, fechaInicio ?? fechaFirma, actorId);
+      }
       await this.programarCobros(
         tx,
         creado.id,

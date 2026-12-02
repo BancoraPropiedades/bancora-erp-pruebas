@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EstadoEventoAgenda, EstadoTarea } from '@prisma/client';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { proximoCumpleanos } from '@domains/comercial/domain/cumpleanos';
+import { proximoAjuste } from '@domains/operacion-inmobiliaria/domain/ajuste-alquiler';
 import {
   inicioDelDiaArgentina,
   marcarNuevas,
@@ -294,6 +295,50 @@ export class NotificacionesService {
             .join(' · '),
           fecha: hoy,
           href: '/financiero/por-cobrar',
+        });
+      }
+
+      // Aumentos de alquiler (2026-12-02): los que tocan en los próximos 7 días o ya pasaron sin confirmar.
+      const hoyISO = hoyFecha.toISOString().slice(0, 10);
+      const enUnaSemana = new Date(hoyFecha.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+      const condiciones = await this.prisma.alquilerCondicionEconomica.findMany({
+        where: {
+          vigenteHasta: null,
+          frecuenciaAjusteMeses: { not: null },
+          alquiler: { contrato: { eventos: { none: { tipoEvento: { codigo: 'rescision' } } } } },
+        },
+        select: {
+          monto: true,
+          vigenteDesde: true,
+          frecuenciaAjusteMeses: true,
+          porcentajeAjuste: true,
+          indiceActualizacion: { select: { codigo: true } },
+          alquiler: { select: { contrato: { select: { fechaFin: true } } } },
+        },
+      });
+      const fechas = condiciones
+        .map((c) =>
+          proximoAjuste(
+            {
+              monto: Number(c.monto),
+              vigenteDesde: c.vigenteDesde.toISOString().slice(0, 10),
+              indice: c.indiceActualizacion?.codigo ?? null,
+              frecuenciaMeses: c.frecuenciaAjusteMeses,
+              porcentaje: c.porcentajeAjuste ? Number(c.porcentajeAjuste) : null,
+            },
+            c.alquiler.contrato.fechaFin?.toISOString().slice(0, 10),
+          ),
+        )
+        .filter((f): f is string => !!f && f <= enUnaSemana);
+      const aumentosVencidos = fechas.filter((f) => f <= hoyISO).length;
+      if (fechas.length) {
+        agregar('AUMENTOS_ALQUILER', hoyISO, {
+          titulo: aumentosVencidos
+            ? `${aumentosVencidos} ${aumentosVencidos === 1 ? 'aumento de alquiler para confirmar' : 'aumentos de alquiler para confirmar'}`
+            : `${fechas.length} ${fechas.length === 1 ? 'aumento de alquiler' : 'aumentos de alquiler'} esta semana`,
+          detalle: 'Monto nuevo calculado con el índice pactado: revisalo y confirmalo',
+          fecha: hoy,
+          href: '/propiedades/aumentos',
         });
       }
     }

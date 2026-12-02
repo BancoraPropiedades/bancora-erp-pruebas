@@ -15,6 +15,8 @@ export type TipoNotificacion =
   | 'CUMPLEANOS'
   /** Tesorería (2026-12-02): cuotas de depósito o comisiones vencidas o que vencen hoy. */
   | 'COBROS_VENCIDOS'
+  /** Alquileres (2026-12-02): aumentos por índice que tocan esta semana o ya pasaron sin confirmar. */
+  | 'AUMENTOS_ALQUILER'
   /** Solo administradores (2026-11-17): la revisión nocturna encontró diferencias con la web. */
   | 'WEB_DIFERENCIAS';
 
@@ -40,6 +42,7 @@ const PRIORIDAD: Record<TipoNotificacion, number> = {
   CONSULTA_ASIGNADA: 5,
   CUMPLEANOS: 6,
   COBROS_VENCIDOS: 2,
+  AUMENTOS_ALQUILER: 3,
   WEB_DIFERENCIAS: 7,
 };
 

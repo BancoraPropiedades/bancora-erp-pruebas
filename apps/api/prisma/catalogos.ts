@@ -144,6 +144,7 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
   indice_actualizacion: [
     { codigo: 'icl', etiqueta: 'ICL (BCRA)' },
     { codigo: 'ipc', etiqueta: 'IPC (INDEC)' },
+    { codigo: 'porcentaje_fijo', etiqueta: 'Porcentaje fijo' },
     { codigo: 'ninguno', etiqueta: 'Sin actualización' },
   ],
   // Financiero — Slice 1 (docs/03_TECHNICAL_SPEC_FINANCIAL_SLICE_1.md).

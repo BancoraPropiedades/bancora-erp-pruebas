@@ -25,6 +25,7 @@ type TipoNotificacion =
   | 'CONSULTA_ASIGNADA'
   | 'CUMPLEANOS'
   | 'COBROS_VENCIDOS'
+  | 'AUMENTOS_ALQUILER'
   | 'WEB_DIFERENCIAS';
 
 interface Notificacion {
@@ -45,6 +46,7 @@ const ICONO: Record<TipoNotificacion, string> = {
   CONSULTA_ASIGNADA: '👤',
   CUMPLEANOS: '🎂',
   COBROS_VENCIDOS: '💸',
+  AUMENTOS_ALQUILER: '📈',
   WEB_DIFERENCIAS: '🌐',
 };
 

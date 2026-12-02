@@ -4,7 +4,20 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { Alquiler, CatalogoValor } from '@/shared/lib/api/types';
-import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogTrigger,
+} from '@/shared/ui';
+import {
+  AumentosCampos,
+  configAumentosCompleta,
+  configAumentosInicial,
+  type ConfigAumentos,
+} from './AumentosAlquiler';
 import styles from './propiedad-detail.module.css';
 
 /**
@@ -18,18 +31,18 @@ export function ActivarAlquilerButton({ contratoId }: { contratoId: string }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const [monedas, setMonedas] = useState<CatalogoValor[]>([]);
-  const [indices, setIndices] = useState<CatalogoValor[]>([]);
   const [monto, setMonto] = useState('');
   const [monedaCodigo, setMonedaCodigo] = useState('ARS');
-  const [indiceActualizacionCodigo, setIndiceActualizacionCodigo] = useState('icl');
+  const [aumentos, setAumentos] = useState<ConfigAumentos>(configAumentosInicial);
   const [diaVencimiento, setDiaVencimiento] = useState('10');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!abierto) return;
-    apiGet<CatalogoValor[]>('/catalogos/moneda').then(setMonedas).catch(() => setMonedas([]));
-    apiGet<CatalogoValor[]>('/catalogos/indice_actualizacion').then(setIndices).catch(() => setIndices([]));
+    apiGet<CatalogoValor[]>('/catalogos/moneda')
+      .then(setMonedas)
+      .catch(() => setMonedas([]));
   }, [abierto]);
 
   async function activar() {
@@ -37,15 +50,16 @@ export function ActivarAlquilerButton({ contratoId }: { contratoId: string }) {
     setEnviando(true);
     setError(null);
     try {
-      await apiPost<Alquiler>(
-        `/contratos/${contratoId}/alquiler`,
-        {
-          monto: Number(monto),
-          monedaCodigo,
-          indiceActualizacionCodigo: indiceActualizacionCodigo || undefined,
-          diaVencimiento: Number(diaVencimiento),
-        },
-      );
+      await apiPost<Alquiler>(`/contratos/${contratoId}/alquiler`, {
+        monto: Number(monto),
+        monedaCodigo,
+        indiceActualizacionCodigo: aumentos.indice,
+        frecuenciaAjusteMeses:
+          aumentos.indice === 'ninguno' ? undefined : Number(aumentos.frecuencia),
+        porcentajeAjuste:
+          aumentos.indice === 'porcentaje_fijo' ? Number(aumentos.porcentaje) : undefined,
+        diaVencimiento: Number(diaVencimiento),
+      });
       setAbierto(false);
       router.refresh();
     } catch (err) {
@@ -66,7 +80,13 @@ export function ActivarAlquilerButton({ contratoId }: { contratoId: string }) {
             <div className={styles.formGrid}>
               <label>
                 Monto
-                <input type="number" min="0.01" step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} />
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  value={monto}
+                  onChange={(e) => setMonto(e.target.value)}
+                />
               </label>
               <label>
                 Moneda
@@ -79,20 +99,17 @@ export function ActivarAlquilerButton({ contratoId }: { contratoId: string }) {
                 </select>
               </label>
             </div>
+            <AumentosCampos value={aumentos} onChange={setAumentos} />
             <div className={styles.formGrid}>
               <label>
-                Índice de actualización
-                <select value={indiceActualizacionCodigo} onChange={(e) => setIndiceActualizacionCodigo(e.target.value)}>
-                  {indices.map((i) => (
-                    <option key={i.id} value={i.codigo}>
-                      {i.etiqueta}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
                 Día de vencimiento
-                <input type="number" min="1" max="31" value={diaVencimiento} onChange={(e) => setDiaVencimiento(e.target.value)} />
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={diaVencimiento}
+                  onChange={(e) => setDiaVencimiento(e.target.value)}
+                />
               </label>
             </div>
             {error && <p className={styles.error}>{error}</p>}
@@ -102,7 +119,11 @@ export function ActivarAlquilerButton({ contratoId }: { contratoId: string }) {
           <Button variant="ghost" onClick={() => setAbierto(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" disabled={!monto || enviando} onClick={activar}>
+          <Button
+            variant="primary"
+            disabled={!monto || !configAumentosCompleta(aumentos) || enviando}
+            onClick={activar}
+          >
             {enviando ? 'Activando…' : 'Activar Alquiler'}
           </Button>
         </DialogFooter>

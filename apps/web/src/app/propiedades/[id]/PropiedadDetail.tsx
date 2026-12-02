@@ -10,6 +10,7 @@ import { Badge, Card, Tabs } from '@/shared/ui';
 import { NuevaOfertaButton } from '../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
+import { ConfigurarAumentosButton, ProximoAumento, textoFrecuencia } from './AumentosAlquiler';
 import { BitacoraPropiedad } from './BitacoraPropiedad';
 import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
 import { DocumentosPropiedad } from './DocumentosPropiedad';
@@ -437,14 +438,40 @@ export function PropiedadDetail({
                   <dl key={ce.id} className={styles.dl}>
                     <dt>Monto vigente</dt>
                     <dd>{formatMonto(ce.monto, ce.moneda.codigo)}</dd>
-                    <dt>Índice de actualización</dt>
-                    <dd>{ce.indiceActualizacion?.etiqueta ?? 'Sin mecanismo pactado'}</dd>
+                    <dt>Aumentos</dt>
+                    <dd>
+                      {ce.frecuenciaAjusteMeses && ce.indiceActualizacion
+                        ? `${ce.indiceActualizacion.codigo === 'porcentaje_fijo' ? `+${Number(ce.porcentajeAjuste)} %` : ce.indiceActualizacion.etiqueta}, ${textoFrecuencia(ce.frecuenciaAjusteMeses)}`
+                        : (ce.indiceActualizacion?.etiqueta ?? 'Sin aumentos programados')}{' '}
+                      <ConfigurarAumentosButton
+                        contratoId={contratoConAlquiler.id}
+                        condicion={ce}
+                      />
+                    </dd>
                     <dt>Día de vencimiento</dt>
                     <dd>{ce.diaVencimiento}</dd>
                     <dt>Vigente desde</dt>
                     <dd>{formatDia(ce.vigenteDesde)}</dd>
                   </dl>
                 ))}
+              <ProximoAumento contratoId={contratoConAlquiler.id} />
+              {contratoConAlquiler.alquiler.condicionesEconomicas.length > 1 && (
+                <div className={styles.formSection}>
+                  <span className={styles.formSectionTitle}>Historial de montos</span>
+                  <ul className={styles.cobrosLista}>
+                    {contratoConAlquiler.alquiler.condicionesEconomicas.map((ce) => (
+                      <li key={ce.id} className={styles.cobroItem}>
+                        <span>
+                          {formatDia(ce.vigenteDesde)} —{' '}
+                          {ce.vigenteHasta ? formatDia(ce.vigenteHasta) : 'hoy'}
+                          {ce.ajusteDetalle ? ` · ${ce.ajusteDetalle}` : ''}
+                        </span>
+                        <b>{formatMonto(ce.monto, ce.moneda.codigo)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           ) : contratoActivable ? (
             <div>
