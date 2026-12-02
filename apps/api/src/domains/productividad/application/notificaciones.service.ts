@@ -278,6 +278,26 @@ export class NotificacionesService {
     }
 
     // Administradores: la última revisión de la web, si fue la nocturna y quedaron diferencias sin resolver.
+    // Tesorería (2026-12-02): cuotas de depósito o comisiones vencidas o que vencen hoy.
+    if (usuario?.rolAcceso === 'administrador' || usuario?.rolAcceso === 'administracion_contable') {
+      const [vencidos, hoyVencen] = await Promise.all([
+        this.prisma.cobroProgramado.count({ where: { estado: 'PENDIENTE', vencimiento: { lt: hoyFecha } } }),
+        this.prisma.cobroProgramado.count({ where: { estado: 'PENDIENTE', vencimiento: hoyFecha } }),
+      ]);
+      if (vencidos + hoyVencen > 0) {
+        agregar('COBROS_VENCIDOS', hoyFecha.toISOString().slice(0, 10), {
+          titulo: vencidos
+            ? `${vencidos} ${vencidos === 1 ? 'cobro vencido' : 'cobros vencidos'} sin registrar`
+            : 'Hay cobros que vencen hoy',
+          detalle: [hoyVencen ? `${hoyVencen} ${hoyVencen === 1 ? 'vence' : 'vencen'} hoy` : null, 'Depósitos en garantía y comisiones']
+            .filter(Boolean)
+            .join(' · '),
+          fecha: hoy,
+          href: '/financiero/por-cobrar',
+        });
+      }
+    }
+
     if (usuario?.rolAcceso === 'administrador') {
       const revision = await this.prisma.revisionWeb.findFirst({ orderBy: { revisadaEn: 'desc' } });
       if (

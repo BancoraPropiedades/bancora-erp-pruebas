@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { apiPatch } from '@/shared/lib/api/client';
 import type { Contrato } from '@/shared/lib/api/types';
+import { formatMonto } from '@/shared/lib/format';
 import {
   Button,
   Dialog,
@@ -17,6 +18,10 @@ import {
   comisionCompleta,
   comisionInicial,
   comisionParaApi,
+  type DepositoFila,
+  DepositosCampos,
+  depositosDesde,
+  depositosParaApi,
   PartesLista,
   type Comision,
 } from './ContratoCampos';
@@ -25,8 +30,9 @@ import styles from './propiedad-detail.module.css';
 const dia = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : '');
 
 /**
- * Editar un contrato ya cargado (2026-12-02): fechas, depósito, comisión e
- * inquilinos / garantes (sumar o sacar). Los propietarios del contrato no
+ * Editar un contrato ya cargado (2026-12-02): fechas, depósito por persona,
+ * comisión e inquilinos / garantes (sumar o sacar). Si se cambia el depósito,
+ * las cuotas pendientes se anulan y se reprograman; las cobradas quedan. Los propietarios del contrato no
  * se tocan acá: salen de la ficha de la propiedad.
  */
 export function EditarContratoButton({ contrato }: { contrato: Contrato }) {
@@ -40,13 +46,19 @@ export function EditarContratoButton({ contrato }: { contrato: Contrato }) {
   const [fechaFirma, setFechaFirma] = useState('');
   const [fechaInicio, setFechaInicio] = useState('');
   const [fechaFin, setFechaFin] = useState('');
-  const [depositoImporte, setDepositoImporte] = useState('');
-  const [depositoMonedaCodigo, setDepositoMonedaCodigo] = useState('ARS');
+  const [depositos, setDepositos] = useState<DepositoFila[]>([]);
+  const [nombres, setNombres] = useState<Record<string, string>>({});
   const [comision, setComision] = useState<Comision>(comisionInicial);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const duenos = contrato.partes.filter((p) => p.rolEnContrato.codigo === rolDuenos);
+  const depositosIniciales = useMemo(
+    () => depositosDesde(contrato.cobrosProgramados ?? []),
+    [contrato.cobrosProgramados],
+  );
+  const depositoSinAgenda =
+    !depositosIniciales.length && contrato.depositoImporte ? contrato.depositoImporte : null;
 
   useEffect(() => {
     if (!abierto) return;
@@ -57,24 +69,43 @@ export function EditarContratoButton({ contrato }: { contrato: Contrato }) {
     setFechaFirma(dia(contrato.fechaFirma));
     setFechaInicio(dia(contrato.fechaInicio));
     setFechaFin(dia(contrato.fechaFin));
-    setDepositoImporte(contrato.depositoImporte ? String(Number(contrato.depositoImporte)) : '');
-    setDepositoMonedaCodigo(contrato.depositoMoneda?.codigo ?? 'ARS');
+    setDepositos(depositosIniciales);
+    setNombres(
+      Object.fromEntries(contrato.partes.map((p) => [p.contactoId, p.contacto.nombreCompleto])),
+    );
     setComision({
       tipo: contrato.comisionTipo ?? 'PORCENTAJE',
       porcentaje: contrato.comisionPorcentaje ? String(Number(contrato.comisionPorcentaje)) : '',
       monto: contrato.comisionMonto ? String(Number(contrato.comisionMonto)) : '',
       moneda: contrato.comisionMoneda?.codigo ?? 'ARS',
+      pagador: contrato.comisionPagador ?? 'INQUILINO',
     });
     setError(null);
-  }, [abierto, contrato, rolContraparte]);
+  }, [abierto, contrato, rolContraparte, depositosIniciales]);
 
   const contrapartesElegidas = contrapartes.filter(Boolean);
   const garantesElegidos = garantes.filter(Boolean);
   const duenosIds = duenos.map((p) => p.contactoId);
+  const recordarNombre = (id: string, nombre: string) =>
+    setNombres((n) => ({ ...n, [id]: nombre }));
+  const personasDeposito = [...contrapartesElegidas, ...garantesElegidos].map((id) => ({
+    id,
+    nombre: nombres[id] ?? 'Contacto elegido',
+  }));
+  const depositosValidos = depositos.filter(
+    (d) => !d.contactoId || personasDeposito.some((p) => p.id === d.contactoId),
+  );
+  const depositosIncompletos = depositosValidos.some(
+    (d) => !d.contactoId || !(Number(d.importe) > 0) || !d.primerVencimiento,
+  );
+  const depositoCambio =
+    JSON.stringify(depositosParaApi(depositosValidos)) !==
+    JSON.stringify(depositosParaApi(depositosIniciales));
   const listo =
     contrapartesElegidas.length > 0 &&
     !!fechaFirma &&
     (!esLocacion || comisionCompleta(comision)) &&
+    !depositosIncompletos &&
     !enviando;
 
   async function guardar() {
@@ -85,8 +116,7 @@ export function EditarContratoButton({ contrato }: { contrato: Contrato }) {
         fechaFirma,
         fechaInicio: fechaInicio || null,
         fechaFin: fechaFin || null,
-        depositoImporte: depositoImporte ? Number(depositoImporte) : null,
-        depositoMonedaCodigo: depositoImporte ? depositoMonedaCodigo : undefined,
+        ...(esLocacion && depositoCambio ? { depositos: depositosParaApi(depositosValidos) } : {}),
         ...(esLocacion ? comisionParaApi(comision) : {}),
         partes: [
           ...duenosIds.map((contactoId) => ({ contactoId, rolCodigo: rolDuenos })),
@@ -132,6 +162,7 @@ export function EditarContratoButton({ contrato }: { contrato: Contrato }) {
               excluirIds={[...duenosIds, ...garantesElegidos]}
               textoAgregar={esLocacion ? 'Agregar otro inquilino' : 'Agregar otro comprador'}
               minimo={1}
+              onNombre={recordarNombre}
             />
             {esLocacion && (
               <PartesLista
@@ -140,6 +171,7 @@ export function EditarContratoButton({ contrato }: { contrato: Contrato }) {
                 onChange={setGarantes}
                 excluirIds={[...duenosIds, ...contrapartesElegidas]}
                 textoAgregar="Agregar garante"
+                onNombre={recordarNombre}
               />
             )}
             <div className={styles.formGrid}>
@@ -164,29 +196,21 @@ export function EditarContratoButton({ contrato }: { contrato: Contrato }) {
               Fecha de finalización
               <input type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} />
             </label>
-            <div className={styles.formGrid}>
-              <label>
-                Depósito
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={depositoImporte}
-                  onChange={(e) => setDepositoImporte(e.target.value)}
-                />
-              </label>
-              <label>
-                Moneda del depósito
-                <select
-                  value={depositoMonedaCodigo}
-                  onChange={(e) => setDepositoMonedaCodigo(e.target.value)}
-                >
-                  <option value="ARS">Pesos</option>
-                  <option value="USD">Dólares</option>
-                </select>
-              </label>
-            </div>
+            {esLocacion && depositoSinAgenda && !depositos.length && (
+              <p className={styles.ayudaSuave}>
+                Depósito cargado antes:{' '}
+                {formatMonto(depositoSinAgenda, contrato.depositoMoneda?.codigo ?? 'ARS')} (sin
+                detalle por persona). Si lo cargás por persona abajo, lo reemplaza.
+              </p>
+            )}
+            {esLocacion && (
+              <DepositosCampos
+                value={depositosValidos}
+                onChange={setDepositos}
+                personas={personasDeposito}
+                vencimientoSugerido={fechaInicio || fechaFirma}
+              />
+            )}
             {esLocacion && <ComisionCampos value={comision} onChange={setComision} />}
             {error && <p className={styles.error}>{error}</p>}
           </div>

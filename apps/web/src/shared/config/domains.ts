@@ -85,6 +85,7 @@ export const NAV_AREAS: NavArea[] = [
       { slug: 'movimientos', label: 'Movimientos', route: '/financiero/movimientos' },
       { slug: 'cobranzas', label: 'Cobranzas', route: '/financiero/cobranzas' },
       { slug: 'gastos', label: 'Gastos', route: '/financiero/gastos' },
+      { slug: 'por-cobrar', label: 'Por cobrar', route: '/financiero/por-cobrar' },
       { slug: 'liquidaciones', label: 'Liquidaciones', route: '/financiero/liquidaciones' },
     ],
   },

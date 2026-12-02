@@ -665,3 +665,40 @@
     align-self: center;
   }
 }
+
+/* Depósito por persona (2026-12-02). */
+.depositoFila {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+}
+.depositoCabecera {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+.montoMoneda {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  gap: 0.35rem;
+}
+/* Agenda de cobros en la tarjeta del contrato. */
+.cobrosLista {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.84rem;
+}
+.cobroItem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem;
+}

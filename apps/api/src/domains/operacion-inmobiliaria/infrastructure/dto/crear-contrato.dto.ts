@@ -4,6 +4,7 @@ import {
   IsArray,
   IsDateString,
   IsEnum,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -12,7 +13,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { TipoComision, TipoContrato } from '@prisma/client';
+import { PagadorComision, TipoComision, TipoContrato } from '@prisma/client';
 
 /** Una parte del Contrato — Contacto existente + su rol en este Contrato puntual (docs/02_DATABASE_DESIGN.md §6 "contrato_partes"). No duplica datos de identidad del Contacto. */
 export class ContratoParteDto {
@@ -22,6 +23,36 @@ export class ContratoParteDto {
   /** Código de `catalogo_valores` tipo `rol_en_contrato` ("propietario"/"vendedor"/"inquilino"/"comprador"/"garante"). */
   @IsString()
   rolCodigo!: string;
+}
+
+/**
+ * Depósito en garantía de una persona (2026-12-02): cuánto pone, cómo lo
+ * paga y en cuántas cuotas mensuales desde el primer vencimiento. Genera la
+ * agenda de cobros en Tesorería.
+ */
+export class DepositoPersonaDto {
+  @IsUUID()
+  contactoId!: string;
+
+  @IsNumber()
+  @Min(0.01)
+  importe!: number;
+
+  @IsString()
+  monedaCodigo!: string;
+
+  /** Código de `metodo_pago` (efectivo, transferencia…). */
+  @IsOptional()
+  @IsString()
+  metodoPagoCodigo?: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(36)
+  cuotas!: number;
+
+  @IsDateString()
+  primerVencimiento!: string;
 }
 
 /**
@@ -84,6 +115,18 @@ export class CrearContratoDto {
   @IsOptional()
   @IsString()
   comisionMonedaCodigo?: string;
+
+  /** Solo con `comisionTipo = UNICA`: quién la paga (va a la agenda de cobros). */
+  @IsOptional()
+  @IsEnum(PagadorComision)
+  comisionPagador?: PagadorComision;
+
+  /** Depósito en garantía por persona, en cuotas (2026-12-02). */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositoPersonaDto)
+  depositos?: DepositoPersonaDto[];
 
   @IsArray()
   @ArrayMinSize(2, {

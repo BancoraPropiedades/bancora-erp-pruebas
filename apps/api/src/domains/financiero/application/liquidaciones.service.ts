@@ -19,6 +19,14 @@ import { MovimientosFinancierosService } from './movimientos-financieros.service
 /** Categoría del egreso con el que se le paga al propietario (catálogo `categoria_movimiento_financiero`). */
 const CATEGORIA_PAGO_LIQUIDACION = 'liquidacion_propietario';
 
+/**
+ * Cobranzas que no son del propietario (2026-12-02): el depósito en garantía
+ * (se devuelve al inquilino) y la comisión de Bancora. No entran en la liquidación.
+ */
+const NO_LIQUIDABLES: Prisma.CobranzaWhereInput = {
+  concepto: { codigo: { notIn: ['deposito_garantia', 'comision'] } },
+};
+
 /** Lo que hace falta del contrato para la comisión de cada cobranza (porcentaje o fija, 2026-12-02). */
 const CAMPOS_COMISION = {
   id: true,
@@ -404,6 +412,7 @@ export class LiquidacionesService {
       this.prisma.cobranza.findMany({
         where: {
           periodoDevengado: { gte: liquidacion.periodoDesde, lte: liquidacion.periodoHasta },
+          ...NO_LIQUIDABLES,
           OR: [
             { contrato: { propiedadId: liquidacion.propiedadId } },
             { alquiler: { contrato: { propiedadId: liquidacion.propiedadId } } },
@@ -529,7 +538,7 @@ export class LiquidacionesService {
   private async propiedadesConMovimientos(desde: Date, hasta: Date): Promise<string[]> {
     const [cobranzas, gastos] = await Promise.all([
       this.prisma.cobranza.findMany({
-        where: { periodoDevengado: { gte: desde, lte: hasta } },
+        where: { periodoDevengado: { gte: desde, lte: hasta }, ...NO_LIQUIDABLES },
         select: {
           contrato: { select: { propiedadId: true } },
           alquiler: { select: { contrato: { select: { propiedadId: true } } } },
@@ -558,6 +567,7 @@ export class LiquidacionesService {
     const cobranzas = await this.prisma.cobranza.findMany({
       where: {
         periodoDevengado: { gte: desde, lte: hasta },
+        ...NO_LIQUIDABLES,
         OR: [{ contrato: { propiedadId } }, { alquiler: { contrato: { propiedadId } } }],
       },
       select: { moneda: { select: { codigo: true } } },

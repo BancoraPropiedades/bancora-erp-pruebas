@@ -27,6 +27,13 @@ describe('comisión del contrato', () => {
     expect(() => resolverComision({}, true)).toThrow(ComisionInvalidaError);
   });
 
+  it('comisión única: monto, moneda y quién la paga', () => {
+    expect(
+      resolverComision({ comisionTipo: 'UNICA', comisionMonto: 300000, comisionMonedaCodigo: 'ARS', comisionPagador: 'INQUILINO' }, true),
+    ).toMatchObject({ comisionTipo: 'UNICA', comisionMonto: 300000, comisionPagador: 'INQUILINO' });
+    expect(() => resolverComision({ comisionTipo: 'UNICA', comisionMonto: 300000, comisionMonedaCodigo: 'ARS' }, true)).toThrow(/quién paga/);
+  });
+
   it('cada modo pide lo suyo', () => {
     expect(() => resolverComision({ comisionTipo: 'PORCENTAJE' }, true)).toThrow(/porcentaje/);
     expect(() =>

@@ -6,7 +6,8 @@ import { CatalogosService } from '@domains/plataforma/application/catalogos.serv
 import { CATALOGO_TIPOS, ROL_EN_CONTRATO } from '@domains/plataforma/domain/catalogo-tipos.const';
 import { calcularEstadoContrato, validarPartesMinimas } from '../domain/contrato-estado';
 import { TitularidadesService } from './titularidades.service';
-import type { ContratoParteDto, CrearContratoDto } from '../infrastructure/dto/crear-contrato.dto';
+import type { ContratoParteDto, CrearContratoDto, DepositoPersonaDto } from '../infrastructure/dto/crear-contrato.dto';
+import { armarCuotas } from '@domains/financiero/domain/cuotas';
 import type { EditarContratoDto } from '../infrastructure/dto/editar-contrato.dto';
 import {
   ComisionInvalidaError,
@@ -20,6 +21,15 @@ const INCLUDE_CONTRATO = {
   eventos: { include: { tipoEvento: true }, orderBy: { fecha: 'desc' as const } },
   depositoMoneda: true,
   comisionMoneda: true,
+  cobrosProgramados: {
+    include: {
+      concepto: true,
+      moneda: true,
+      metodoPago: true,
+      contacto: { select: { id: true, nombreCompleto: true } },
+    },
+    orderBy: [{ vencimiento: 'asc' as const }, { cuota: 'asc' as const }],
+  },
   alquiler: {
     include: {
       condicionesEconomicas: {
@@ -160,7 +170,92 @@ export class ContratosService {
       comisionMonedaId: comision.comisionMonedaCodigo
         ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, comision.comisionMonedaCodigo)
         : null,
+      comisionPagador: comision.comisionPagador,
     };
+  }
+
+  /**
+   * Agenda de cobros del contrato (2026-12-02): el depósito de cada persona
+   * en sus cuotas y la comisión única. Cada cuota es un `CobroProgramado`
+   * que Tesorería salda al registrar la cobranza. Devuelve el total del
+   * depósito (si todo está en una misma moneda) para el resumen del contrato.
+   */
+  private async programarCobros(
+    tx: Prisma.TransactionClient,
+    contratoId: string,
+    entrada: {
+      depositos: DepositoPersonaDto[];
+      comision: { tipo: string; monto: number | null; monedaId: string | null; pagadorId: string | null; vencimiento: Date } | null;
+    },
+    actorId: string,
+  ) {
+    const concepto = (codigo: string) => this.catalogos.obtenerId(CATALOGO_TIPOS.CONCEPTO_COBRANZA, codigo);
+    const deposito = entrada.depositos.length ? await concepto('deposito_garantia') : null;
+    for (const d of entrada.depositos) {
+      const monedaId = await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, d.monedaCodigo);
+      const metodoPagoId = d.metodoPagoCodigo ? await this.catalogos.obtenerId(CATALOGO_TIPOS.METODO_PAGO, d.metodoPagoCodigo) : null;
+      let cuotas;
+      try {
+        cuotas = armarCuotas(d.importe, d.cuotas, d.primerVencimiento.slice(0, 10));
+      } catch (error) {
+        throw new BadRequestException(error instanceof Error ? error.message : 'Cuotas del depósito inválidas.');
+      }
+      await tx.cobroProgramado.createMany({
+        data: cuotas.map((q) => ({
+          contratoId,
+          contactoId: d.contactoId,
+          conceptoId: deposito!,
+          cuota: q.cuota,
+          cuotas: q.cuotas,
+          importe: q.importe,
+          monedaId,
+          metodoPagoId,
+          vencimiento: new Date(`${q.vencimiento}T00:00:00Z`),
+          createdBy: actorId,
+          updatedBy: actorId,
+        })),
+      });
+    }
+    const c = entrada.comision;
+    if (c && c.tipo === 'UNICA' && c.monto && c.monedaId && c.pagadorId) {
+      await tx.cobroProgramado.create({
+        data: {
+          contratoId,
+          contactoId: c.pagadorId,
+          conceptoId: await concepto('comision'),
+          cuota: 1,
+          cuotas: 1,
+          importe: c.monto,
+          monedaId: c.monedaId,
+          vencimiento: c.vencimiento,
+          createdBy: actorId,
+          updatedBy: actorId,
+        },
+      });
+    }
+  }
+
+  /** Total del depósito para el resumen del contrato: suma si todo está en una moneda; si no, nada. */
+  private totalDeposito(depositos: DepositoPersonaDto[]) {
+    if (!depositos.length) return null;
+    const monedas = new Set(depositos.map((d) => d.monedaCodigo));
+    if (monedas.size !== 1) return null;
+    return { importe: Math.round(depositos.reduce((s, d) => s + d.importe, 0) * 100) / 100, monedaCodigo: depositos[0]!.monedaCodigo };
+  }
+
+  /** Depósitos: cada persona tiene que ser parte del contrato (inquilino, garante, comprador…). */
+  private validarDepositos(depositos: DepositoPersonaDto[], partes: { contactoId: string }[]) {
+    const ids = new Set(partes.map((p) => p.contactoId));
+    if (depositos.some((d) => !ids.has(d.contactoId))) {
+      throw new BadRequestException('El depósito tiene que ser de alguien que es parte del contrato.');
+    }
+  }
+
+  /** Quién paga la comisión única: el primer inquilino/comprador, o el primer propietario/vendedor. */
+  private pagadorDeComision(pagador: string | null, partes: { contactoId: string; rolCodigo: string }[]) {
+    if (!pagador) return null;
+    const roles = pagador === 'INQUILINO' ? ['inquilino', 'comprador'] : ['propietario', 'vendedor'];
+    return partes.find((p) => roles.includes(p.rolCodigo))?.contactoId ?? null;
   }
 
   /**
@@ -217,8 +312,13 @@ export class ContratosService {
       dto.partes,
       fechaInicio ?? fechaFirma,
     );
-    const depositoMonedaId = dto.depositoMonedaCodigo
-      ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, dto.depositoMonedaCodigo)
+    const depositos = dto.depositos ?? [];
+    this.validarDepositos(depositos, rolesIds);
+    const total = this.totalDeposito(depositos);
+    const depositoImporte = total?.importe ?? dto.depositoImporte;
+    const depositoMonedaCodigo = total?.monedaCodigo ?? dto.depositoMonedaCodigo;
+    const depositoMonedaId = depositoMonedaCodigo
+      ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, depositoMonedaCodigo)
       : undefined;
 
     const contrato = await this.prisma.$transaction(async (tx) => {
@@ -229,7 +329,7 @@ export class ContratosService {
           fechaFirma,
           fechaInicio: fechaInicio ?? undefined,
           fechaFin: dto.fechaFin ? new Date(dto.fechaFin) : undefined,
-          depositoImporte: dto.depositoImporte,
+          depositoImporte,
           depositoMonedaId,
           ...comision,
           createdBy: actorId,
@@ -245,7 +345,22 @@ export class ContratosService {
         include: INCLUDE_CONTRATO,
       });
       await this.etiquetarPartes(tx, rolesIds, fechaInicio ?? fechaFirma, actorId);
-      return creado;
+      await this.programarCobros(
+        tx,
+        creado.id,
+        {
+          depositos,
+          comision: {
+            tipo: comision.comisionTipo,
+            monto: comision.comisionMonto,
+            monedaId: comision.comisionMonedaId,
+            pagadorId: this.pagadorDeComision(comision.comisionPagador, rolesIds),
+            vencimiento: fechaFirma,
+          },
+        },
+        actorId,
+      );
+      return tx.contrato.findUniqueOrThrow({ where: { id: creado.id }, include: INCLUDE_CONTRATO });
     });
 
     this.audit.record({
@@ -292,9 +407,7 @@ export class ContratosService {
       throw new BadRequestException('La fecha de fin no puede ser anterior a la de inicio.');
 
     const tocaComision =
-      dto.comisionTipo !== undefined ||
-      dto.comisionPorcentaje !== undefined ||
-      dto.comisionMonto !== undefined;
+      dto.comisionTipo !== undefined || dto.comisionPorcentaje !== undefined || dto.comisionMonto !== undefined || dto.comisionPagador !== undefined;
     const comision = tocaComision ? await this.datosComision(dto, esLocacion) : {};
 
     let deposito:
@@ -352,9 +465,47 @@ export class ContratosService {
           await this.etiquetarPartes(tx, agregar, fechaInicio ?? fechaFirma, actorId);
         }
       }
+      // Depósitos o comisión cambiados: lo pendiente de ese concepto se anula y se vuelve a programar.
+      const anular = async (codigo: string) => {
+        await tx.cobroProgramado.updateMany({
+          where: { contratoId: id, estado: 'PENDIENTE', concepto: { codigo } },
+          data: { estado: 'ANULADO', updatedBy: actorId },
+        });
+      };
+      const partesFinales = rolesIds ?? antes.map((p) => ({ contactoId: p.contactoId, rolCodigo: p.rolCodigo }));
+      let depositoResumen = {};
+      if (dto.depositos) {
+        this.validarDepositos(dto.depositos, partesFinales);
+        await anular('deposito_garantia');
+        const total = this.totalDeposito(dto.depositos);
+        depositoResumen = {
+          depositoImporte: total?.importe ?? null,
+          depositoMonedaId: total ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, total.monedaCodigo) : null,
+        };
+      }
+      if (tocaComision) await anular('comision');
+      const c = comision as Partial<Awaited<ReturnType<ContratosService['datosComision']>>>;
+      await this.programarCobros(
+        tx,
+        id,
+        {
+          depositos: dto.depositos ?? [],
+          comision:
+            tocaComision && c.comisionTipo
+              ? {
+                  tipo: c.comisionTipo,
+                  monto: c.comisionMonto ?? null,
+                  monedaId: c.comisionMonedaId ?? null,
+                  pagadorId: this.pagadorDeComision(c.comisionPagador ?? null, partesFinales),
+                  vencimiento: fechaFirma,
+                }
+              : null,
+        },
+        actorId,
+      );
       return tx.contrato.update({
         where: { id },
-        data: { fechaFirma, fechaInicio, fechaFin, ...deposito, ...comision, updatedBy: actorId },
+        data: { fechaFirma, fechaInicio, fechaFin, ...deposito, ...depositoResumen, ...comision, updatedBy: actorId },
         include: INCLUDE_CONTRATO,
       });
     });

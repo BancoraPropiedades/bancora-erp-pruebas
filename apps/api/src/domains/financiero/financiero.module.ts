@@ -1,3 +1,5 @@
+import { CobrosProgramadosService } from './application/cobros-programados.service';
+import { CobrosProgramadosController } from './infrastructure/cobros-programados.controller';
 import { Module } from '@nestjs/common';
 import { PlataformaModule } from '@domains/plataforma/plataforma.module';
 import { AuditModule } from '@infrastructure/audit/audit.module';
@@ -38,8 +40,15 @@ import { MovimientosFinancierosController } from './infrastructure/movimientos-f
  */
 @Module({
   imports: [PlataformaModule, AuditModule],
-  providers: [CarterasService, MovimientosFinancierosService, CobranzasService, GastosService, LiquidacionesService],
-  controllers: [CarterasController, MovimientosFinancierosController, CobranzasController, GastosController, LiquidacionesController],
+  providers: [CarterasService, MovimientosFinancierosService, CobranzasService, GastosService, LiquidacionesService, CobrosProgramadosService],
+  controllers: [
+    CarterasController,
+    MovimientosFinancierosController,
+    CobranzasController,
+    GastosController,
+    LiquidacionesController,
+    CobrosProgramadosController,
+  ],
   exports: [CarterasService, MovimientosFinancierosService, CobranzasService, GastosService],
 })
 export class FinancieroModule {}

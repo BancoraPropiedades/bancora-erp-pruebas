@@ -268,3 +268,27 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Por cobrar (2026-12-02): vistas como botones; en el celular se deslizan. */
+.vistasCobro {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.vistaCobro {
+  flex-shrink: 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.vistaCobroActiva {
+  border-color: var(--accent-strong);
+  background: var(--bg-rail-active);
+  color: var(--accent-text, var(--text));
+}
