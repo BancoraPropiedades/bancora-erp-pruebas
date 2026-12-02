@@ -1,9 +1,7 @@
 -- Agenda de cobros (depósito en garantía por persona y en cuotas, comisión
 -- única) y comisión de cobro único (2026-12-02, pedido del usuario).
 
--- Un valor nuevo de enum no se puede usar en la misma transacción en que se
--- crea: va primero y solo.
-ALTER TYPE "tipo_comision" ADD VALUE IF NOT EXISTS 'UNICA' BEFORE 'NINGUNA';
+-- El valor UNICA del enum se agrega en la migración anterior (tipo_comision_unica).
 
 BEGIN;
 
