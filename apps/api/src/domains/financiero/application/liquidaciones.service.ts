@@ -1,17 +1,37 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { AmbitoCartera, EstadoLiquidacion, Prisma, TipoMovimientoFinanciero } from '@prisma/client';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
-import { calcularLiquidacion, type MonedaLiquidacion, rangoDelMes } from '../domain/liquidacion-calculo';
+import {
+  calcularLiquidacion,
+  type MonedaLiquidacion,
+  rangoDelMes,
+} from '../domain/liquidacion-calculo';
 import { MovimientosFinancierosService } from './movimientos-financieros.service';
 
 /** Categoría del egreso con el que se le paga al propietario (catálogo `categoria_movimiento_financiero`). */
 const CATEGORIA_PAGO_LIQUIDACION = 'liquidacion_propietario';
 
+/** Lo que hace falta del contrato para la comisión de cada cobranza (porcentaje o fija, 2026-12-02). */
+const CAMPOS_COMISION = {
+  id: true,
+  comisionTipo: true,
+  comisionPorcentaje: true,
+  comisionMonto: true,
+  comisionMoneda: { select: { codigo: true } },
+} as const;
+
 const INCLUDE_LISTADO = {
-  propiedad: { select: { id: true, direccionCalle: true, direccionAltura: true, direccionUnidad: true } },
+  propiedad: {
+    select: { id: true, direccionCalle: true, direccionAltura: true, direccionUnidad: true },
+  },
   contacto: { select: { id: true, nombreCompleto: true, email: true, telefono: true } },
   moneda: true,
 } as const;
@@ -20,7 +40,14 @@ const INCLUDE_DETALLE = {
   ...INCLUDE_LISTADO,
   cobranzas: { orderBy: { fechaCobro: 'asc' as const } },
   gastos: { orderBy: { fecha: 'asc' as const } },
-  movimiento: { select: { id: true, fecha: true, importe: true, carteraOrigen: { select: { id: true, nombre: true } } } },
+  movimiento: {
+    select: {
+      id: true,
+      fecha: true,
+      importe: true,
+      carteraOrigen: { select: { id: true, nombre: true } },
+    },
+  },
 } as const;
 
 export interface ResultadoGeneracion {
@@ -47,8 +74,14 @@ export class LiquidacionesService {
     private readonly movimientos: MovimientosFinancierosService,
   ) {}
 
-  listar(filtros: { anio?: number; mes?: number; propiedadId?: string; estado?: EstadoLiquidacion }) {
-    const periodo = filtros.anio && filtros.mes ? rangoDelMes(filtros.anio, filtros.mes).desde : undefined;
+  listar(filtros: {
+    anio?: number;
+    mes?: number;
+    propiedadId?: string;
+    estado?: EstadoLiquidacion;
+  }) {
+    const periodo =
+      filtros.anio && filtros.mes ? rangoDelMes(filtros.anio, filtros.mes).desde : undefined;
     return this.prisma.liquidacion.findMany({
       where: { periodoDesde: periodo, propiedadId: filtros.propiedadId, estado: filtros.estado },
       include: INCLUDE_LISTADO,
@@ -57,7 +90,10 @@ export class LiquidacionesService {
   }
 
   async obtener(id: string) {
-    const liquidacion = await this.prisma.liquidacion.findUnique({ where: { id }, include: INCLUDE_DETALLE });
+    const liquidacion = await this.prisma.liquidacion.findUnique({
+      where: { id },
+      include: INCLUDE_DETALLE,
+    });
     if (!liquidacion) throw new NotFoundException(`Liquidación ${id} no existe.`);
     return liquidacion;
   }
@@ -66,7 +102,12 @@ export class LiquidacionesService {
    * Genera (o recalcula, si siguen en borrador) las Liquidaciones del mes de
    * todas las propiedades con cobranzas o gastos en ese mes — o de una sola.
    */
-  async generarMes(anio: number, mes: number, propiedadId: string | undefined, actorId: string): Promise<ResultadoGeneracion> {
+  async generarMes(
+    anio: number,
+    mes: number,
+    propiedadId: string | undefined,
+    actorId: string,
+  ): Promise<ResultadoGeneracion> {
     const { desde, hasta } = rangoDelMes(anio, mes);
     const resultado: ResultadoGeneracion = {
       periodo: desde.toISOString().slice(0, 7),
@@ -76,7 +117,9 @@ export class LiquidacionesService {
       omitidas: [],
     };
 
-    const propiedadIds = propiedadId ? [propiedadId] : await this.propiedadesConMovimientos(desde, hasta);
+    const propiedadIds = propiedadId
+      ? [propiedadId]
+      : await this.propiedadesConMovimientos(desde, hasta);
     for (const id of propiedadIds) {
       const propiedad = await this.prisma.propiedad.findUnique({
         where: { id },
@@ -86,28 +129,45 @@ export class LiquidacionesService {
       const direccion = `${propiedad.direccionCalle} ${propiedad.direccionAltura}`;
 
       const titularidades = await this.prisma.titularidad.findMany({
-        where: { propiedadId: id, vigenteDesde: { lte: hasta }, OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: desde } }] },
+        where: {
+          propiedadId: id,
+          vigenteDesde: { lte: hasta },
+          OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: desde } }],
+        },
       });
       if (titularidades.length === 0) {
-        resultado.omitidas.push({ propiedadId: id, direccion, motivo: 'No tiene propietarios cargados en ese mes.' });
+        resultado.omitidas.push({
+          propiedadId: id,
+          direccion,
+          motivo: 'No tiene propietarios cargados en ese mes.',
+        });
         continue;
       }
       // Invariante 32: la composición de titularidad tiene que ser constante en el período. Un cambio
       // de dueño se ve como una titularidad que TERMINA dentro del mes; la que solo EMPIEZA en el mes sin
       // nadie antes es el primer dueño cargado (pasa seguido: se carga con la fecha del día) y es válida.
-      const cambiaEnElMes = titularidades.some((t) => t.vigenteHasta !== null && t.vigenteHasta < hasta);
+      const cambiaEnElMes = titularidades.some(
+        (t) => t.vigenteHasta !== null && t.vigenteHasta < hasta,
+      );
       if (cambiaEnElMes) {
         resultado.omitidas.push({
           propiedadId: id,
           direccion,
-          motivo: 'La titularidad cambió durante el mes; las liquidaciones partidas todavía no están soportadas.',
+          motivo:
+            'La titularidad cambió durante el mes; las liquidaciones partidas todavía no están soportadas.',
         });
         continue;
       }
 
       for (const titularidad of titularidades) {
         const existente = await this.prisma.liquidacion.findUnique({
-          where: { propiedadId_contactoId_periodoDesde: { propiedadId: id, contactoId: titularidad.contactoId, periodoDesde: desde } },
+          where: {
+            propiedadId_contactoId_periodoDesde: {
+              propiedadId: id,
+              contactoId: titularidad.contactoId,
+              periodoDesde: desde,
+            },
+          },
         });
         if (existente && existente.estado !== EstadoLiquidacion.BORRADOR) {
           resultado.yaCerradas++;
@@ -123,7 +183,10 @@ export class LiquidacionesService {
               porcentajeTitularidad: titularidad.porcentaje,
               periodoDesde: desde,
               periodoHasta: hasta,
-              monedaId: await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, await this.monedaSugerida(id, desde, hasta)),
+              monedaId: await this.catalogos.obtenerId(
+                CATALOGO_TIPOS.MONEDA,
+                await this.monedaSugerida(id, desde, hasta),
+              ),
               createdBy: actorId,
               updatedBy: actorId,
             },
@@ -147,12 +210,18 @@ export class LiquidacionesService {
   }
 
   /** Moneda y tipo de cambio de un borrador; recalcula enseguida. */
-  async actualizar(id: string, cambios: { monedaCodigo?: MonedaLiquidacion; tipoCambio?: number | null }, actorId: string) {
+  async actualizar(
+    id: string,
+    cambios: { monedaCodigo?: MonedaLiquidacion; tipoCambio?: number | null },
+    actorId: string,
+  ) {
     const actual = await this.exigirBorrador(id);
     await this.prisma.liquidacion.update({
       where: { id },
       data: {
-        monedaId: cambios.monedaCodigo ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, cambios.monedaCodigo) : undefined,
+        monedaId: cambios.monedaCodigo
+          ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, cambios.monedaCodigo)
+          : undefined,
         tipoCambio: cambios.tipoCambio === undefined ? undefined : cambios.tipoCambio,
         updatedBy: actorId,
       },
@@ -175,14 +244,21 @@ export class LiquidacionesService {
     await this.exigirBorrador(id);
     const recalculada = await this.recalcular(id, actorId);
     if (recalculada.faltaTipoCambio) {
-      throw new BadRequestException('Hay importes en otra moneda: cargá el tipo de cambio antes de cerrar.');
+      throw new BadRequestException(
+        'Hay importes en otra moneda: cargá el tipo de cambio antes de cerrar.',
+      );
     }
     if (recalculada.cobranzas.length === 0 && recalculada.gastos.length === 0) {
       throw new BadRequestException('La liquidación no tiene cobranzas ni gastos en el período.');
     }
     const cerrada = await this.prisma.liquidacion.update({
       where: { id },
-      data: { estado: EstadoLiquidacion.CERRADA, cerradaAt: new Date(), cerradaPor: actorId, updatedBy: actorId },
+      data: {
+        estado: EstadoLiquidacion.CERRADA,
+        cerradaAt: new Date(),
+        cerradaPor: actorId,
+        updatedBy: actorId,
+      },
       include: INCLUDE_DETALLE,
     });
     this.audit.record({
@@ -213,28 +289,42 @@ export class LiquidacionesService {
   async pagar(id: string, datos: { carteraOrigenId?: string; fecha: string }, actorId: string) {
     const liquidacion = await this.prisma.liquidacion.findUnique({
       where: { id },
-      include: { moneda: true, propiedad: { select: { direccionCalle: true, direccionAltura: true } } },
+      include: {
+        moneda: true,
+        propiedad: { select: { direccionCalle: true, direccionAltura: true } },
+      },
     });
     if (!liquidacion) throw new NotFoundException(`Liquidación ${id} no existe.`);
     if (liquidacion.estado === EstadoLiquidacion.BORRADOR) {
       throw new ConflictException('Cerrá la liquidación antes de registrar el pago.');
     }
-    if (liquidacion.estado === EstadoLiquidacion.PAGADA) throw new ConflictException('La liquidación ya está pagada.');
+    if (liquidacion.estado === EstadoLiquidacion.PAGADA)
+      throw new ConflictException('La liquidación ya está pagada.');
 
     const hayQuePagar = liquidacion.totalNeto.gt(0);
     if (hayQuePagar) {
-      if (!datos.carteraOrigenId) throw new BadRequestException('Elegí la cartera de la que sale el pago.');
-      const cartera = await this.prisma.cartera.findUnique({ where: { id: datos.carteraOrigenId } });
+      if (!datos.carteraOrigenId)
+        throw new BadRequestException('Elegí la cartera de la que sale el pago.');
+      const cartera = await this.prisma.cartera.findUnique({
+        where: { id: datos.carteraOrigenId },
+      });
       if (!cartera) throw new NotFoundException(`Cartera ${datos.carteraOrigenId} no existe.`);
       if (cartera.ambito !== AmbitoCartera.EMPRESARIAL) {
-        throw new BadRequestException('El pago al propietario sale de una cartera de Bancora (empresarial), no de una personal.');
+        throw new BadRequestException(
+          'El pago al propietario sale de una cartera de Bancora (empresarial), no de una personal.',
+        );
       }
       if (cartera.monedaId !== liquidacion.monedaId) {
-        throw new BadRequestException(`La cartera tiene que ser en ${liquidacion.moneda.codigo}, la moneda de la liquidación.`);
+        throw new BadRequestException(
+          `La cartera tiene que ser en ${liquidacion.moneda.codigo}, la moneda de la liquidación.`,
+        );
       }
     }
     const categoriaId = hayQuePagar
-      ? await this.catalogos.obtenerId(CATALOGO_TIPOS.CATEGORIA_MOVIMIENTO_FINANCIERO, CATEGORIA_PAGO_LIQUIDACION)
+      ? await this.catalogos.obtenerId(
+          CATALOGO_TIPOS.CATEGORIA_MOVIMIENTO_FINANCIERO,
+          CATEGORIA_PAGO_LIQUIDACION,
+        )
       : undefined;
     const periodo = liquidacion.periodoDesde.toISOString().slice(0, 7);
 
@@ -242,7 +332,12 @@ export class LiquidacionesService {
       // El cambio de estado condicionado evita pagar dos veces si llegan dos pedidos juntos.
       const tomada = await tx.liquidacion.updateMany({
         where: { id, estado: EstadoLiquidacion.CERRADA },
-        data: { estado: EstadoLiquidacion.PAGADA, pagadaAt: new Date(), pagadaPor: actorId, updatedBy: actorId },
+        data: {
+          estado: EstadoLiquidacion.PAGADA,
+          pagadaAt: new Date(),
+          pagadaPor: actorId,
+          updatedBy: actorId,
+        },
       });
       if (tomada.count === 0) throw new ConflictException('La liquidación ya está pagada.');
       if (!hayQuePagar) return;
@@ -293,7 +388,11 @@ export class LiquidacionesService {
       action: 'liquidacion.borrador_descartado',
       entityType: 'Liquidacion',
       entityId: id,
-      before: { propiedadId: actual.propiedadId, contactoId: actual.contactoId, periodo: actual.periodoDesde.toISOString().slice(0, 7) },
+      before: {
+        propiedadId: actual.propiedadId,
+        contactoId: actual.contactoId,
+        periodo: actual.periodoDesde.toISOString().slice(0, 7),
+      },
       occurredAt: new Date(),
     });
   }
@@ -305,30 +404,58 @@ export class LiquidacionesService {
       this.prisma.cobranza.findMany({
         where: {
           periodoDevengado: { gte: liquidacion.periodoDesde, lte: liquidacion.periodoHasta },
-          OR: [{ contrato: { propiedadId: liquidacion.propiedadId } }, { alquiler: { contrato: { propiedadId: liquidacion.propiedadId } } }],
+          OR: [
+            { contrato: { propiedadId: liquidacion.propiedadId } },
+            { alquiler: { contrato: { propiedadId: liquidacion.propiedadId } } },
+          ],
         },
         include: {
           moneda: true,
           concepto: true,
-          contrato: { select: { comisionPorcentaje: true } },
-          alquiler: { select: { contrato: { select: { comisionPorcentaje: true } } } },
+          contrato: { select: CAMPOS_COMISION },
+          alquiler: { select: { contrato: { select: CAMPOS_COMISION } } },
         },
         orderBy: { fechaCobro: 'asc' },
       }),
       this.prisma.gasto.findMany({
-        where: { propiedadId: liquidacion.propiedadId, fecha: { gte: liquidacion.periodoDesde, lte: liquidacion.periodoHasta } },
+        where: {
+          propiedadId: liquidacion.propiedadId,
+          fecha: { gte: liquidacion.periodoDesde, lte: liquidacion.periodoHasta },
+        },
         include: { moneda: true, categoria: true },
         orderBy: { fecha: 'asc' },
       }),
     ]);
 
-    const comisionDe = (c: (typeof cobranzas)[number]) =>
-      c.contrato?.comisionPorcentaje ?? c.alquiler?.contrato.comisionPorcentaje ?? new Prisma.Decimal(0);
+    const contratoDe = (c: (typeof cobranzas)[number]) =>
+      c.contrato ?? c.alquiler?.contrato ?? null;
+    // Porcentaje solo si el contrato cobra porcentaje; fija y sin comisión → 0 % (la fija va aparte).
+    const comisionDe = (c: (typeof cobranzas)[number]) => {
+      const k = contratoDe(c);
+      return k?.comisionTipo === 'PORCENTAJE'
+        ? (k.comisionPorcentaje ?? new Prisma.Decimal(0))
+        : new Prisma.Decimal(0);
+    };
+    const comisionFijaDe = (c: (typeof cobranzas)[number]) => {
+      const k = contratoDe(c);
+      if (k?.comisionTipo !== 'FIJA' || !k.comisionMonto || !k.comisionMoneda) return null;
+      return {
+        clave: `${k.id}:${c.periodoDevengado.toISOString().slice(0, 7)}`,
+        monto: k.comisionMonto,
+        monedaCodigo: k.comisionMoneda.codigo,
+      };
+    };
     const calculo = calcularLiquidacion({
       moneda: liquidacion.moneda.codigo as MonedaLiquidacion,
       tipoCambio: liquidacion.tipoCambio,
       porcentajeTitularidad: liquidacion.porcentajeTitularidad,
-      cobranzas: cobranzas.map((c) => ({ importe: c.importe, monedaCodigo: c.moneda.codigo, comisionPorcentaje: comisionDe(c) })),
+      cobranzas: cobranzas.map((c) => ({
+        importe: c.importe,
+        monedaCodigo: c.moneda.codigo,
+        comisionPorcentaje: comisionDe(c),
+        comisionFija: comisionFijaDe(c),
+        esCanon: c.concepto.codigo === 'canon',
+      })),
       gastos: gastos.map((g) => ({
         importe: g.importe,
         monedaCodigo: g.moneda.codigo,
@@ -387,7 +514,10 @@ export class LiquidacionesService {
   }
 
   private async exigirBorrador(id: string) {
-    const liquidacion = await this.prisma.liquidacion.findUnique({ where: { id }, include: { moneda: true } });
+    const liquidacion = await this.prisma.liquidacion.findUnique({
+      where: { id },
+      include: { moneda: true },
+    });
     if (!liquidacion) throw new NotFoundException(`Liquidación ${id} no existe.`);
     if (liquidacion.estado !== EstadoLiquidacion.BORRADOR) {
       throw new ConflictException('La liquidación ya está cerrada: su detalle no se modifica.');
@@ -400,9 +530,15 @@ export class LiquidacionesService {
     const [cobranzas, gastos] = await Promise.all([
       this.prisma.cobranza.findMany({
         where: { periodoDevengado: { gte: desde, lte: hasta } },
-        select: { contrato: { select: { propiedadId: true } }, alquiler: { select: { contrato: { select: { propiedadId: true } } } } },
+        select: {
+          contrato: { select: { propiedadId: true } },
+          alquiler: { select: { contrato: { select: { propiedadId: true } } } },
+        },
       }),
-      this.prisma.gasto.findMany({ where: { fecha: { gte: desde, lte: hasta } }, select: { propiedadId: true } }),
+      this.prisma.gasto.findMany({
+        where: { fecha: { gte: desde, lte: hasta } },
+        select: { propiedadId: true },
+      }),
     ]);
     const ids = new Set<string>();
     for (const c of cobranzas) {
@@ -413,8 +549,12 @@ export class LiquidacionesService {
     return [...ids];
   }
 
-  /** La moneda de la mayoría de las cobranzas del período (o de los gastos; si no hay nada, pesos). */
-  private async monedaSugerida(propiedadId: string, desde: Date, hasta: Date): Promise<MonedaLiquidacion> {
+  /** La moneda de la mayoría de las cobranzas del período (o de los gastos; si no hay nada o hay empate, pesos). */
+  private async monedaSugerida(
+    propiedadId: string,
+    desde: Date,
+    hasta: Date,
+  ): Promise<MonedaLiquidacion> {
     const cobranzas = await this.prisma.cobranza.findMany({
       where: {
         periodoDevengado: { gte: desde, lte: hasta },
@@ -431,7 +571,7 @@ export class LiquidacionesService {
     // Se cuentan movimientos, no importes: comparar pesos contra dólares no tiene sentido.
     const cantidad = new Map<string, number>();
     for (const f of fuente) cantidad.set(f.moneda.codigo, (cantidad.get(f.moneda.codigo) ?? 0) + 1);
-    const [mayor] = [...cantidad].sort((a, b) => b[1] - a[1]);
-    return mayor?.[0] === 'USD' ? 'USD' : 'ARS';
+    // Empate → pesos (antes dependía del orden en que la base devolvía las filas).
+    return (cantidad.get('USD') ?? 0) > (cantidad.get('ARS') ?? 0) ? 'USD' : 'ARS';
   }
 }

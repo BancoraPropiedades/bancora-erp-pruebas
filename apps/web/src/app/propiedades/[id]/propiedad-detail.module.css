@@ -573,3 +573,95 @@
   font-weight: 600;
   color: var(--text-dim);
 }
+
+/* Formulario de contrato (2026-12-02): tipo, propietarios fijos, varias personas por rol, comisión. */
+.segmentos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.4rem;
+}
+.segmento {
+  padding: 0.55rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+.segmentoActivo {
+  border-color: var(--accent-strong);
+  background: var(--bg-rail-active);
+  color: var(--accent-text, var(--text));
+}
+.propietariosCabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.propietariosFijos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+}
+.parteFila {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 0.4rem;
+}
+.parteQuitar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-pill);
+  font-size: 1.1rem;
+  color: var(--text-dim);
+}
+.parteQuitar:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.ayudaSuave {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+/* Editar propietarios: persona, %, desde y ✕; en el celular, la persona arriba. */
+.propietarioFila {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.5rem;
+  align-items: end;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.propietarioPersona {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.propietariosPie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.contratoAcciones {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+@media (min-width: 640px) {
+  .propietarioFila {
+    grid-template-columns: minmax(0, 2.2fr) 5.5rem 9.5rem auto;
+  }
+  .propietarioPersona {
+    grid-column: auto;
+    align-self: center;
+  }
+}

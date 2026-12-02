@@ -8,10 +8,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { TipoContrato } from '@prisma/client';
+import { TipoComision, TipoContrato } from '@prisma/client';
 
 /** Una parte del Contrato — Contacto existente + su rol en este Contrato puntual (docs/02_DATABASE_DESIGN.md §6 "contrato_partes"). No duplica datos de identidad del Contacto. */
 export class ContratoParteDto {
@@ -59,14 +60,35 @@ export class CrearContratoDto {
   @IsString()
   depositoMonedaCodigo?: string;
 
-  /** Obligatorio si `tipoContrato = LOCACION` (validado en el service — es la fuente futura de `liquidaciones.comision_porcentaje_aplicada`). */
+  /**
+   * Comisión (2026-12-02): PORCENTAJE (con `comisionPorcentaje`), FIJA por
+   * mes de canon cobrado (con `comisionMonto` + `comisionMonedaCodigo`) o
+   * NINGUNA. Sin `comisionTipo`, vale el criterio de antes: con porcentaje
+   * es porcentual (validado en `resolverComision`).
+   */
+  @IsOptional()
+  @IsEnum(TipoComision)
+  comisionTipo?: TipoComision;
+
   @IsOptional()
   @IsNumber()
   @Min(0.01)
+  @Max(100)
   comisionPorcentaje?: number;
 
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  comisionMonto?: number;
+
+  @IsOptional()
+  @IsString()
+  comisionMonedaCodigo?: string;
+
   @IsArray()
-  @ArrayMinSize(2, { message: 'Un Contrato necesita al menos dos partes (ej. Propietario + Inquilino).' })
+  @ArrayMinSize(2, {
+    message: 'Un Contrato necesita al menos dos partes (ej. Propietario + Inquilino).',
+  })
   @ValidateNested({ each: true })
   @Type(() => ContratoParteDto)
   partes!: ContratoParteDto[];

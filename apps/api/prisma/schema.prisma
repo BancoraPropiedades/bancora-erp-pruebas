@@ -157,6 +157,7 @@ model CatalogoValor {
   importacionItemsPorClasificacion ImportacionItem[]            @relation("ImportacionItemClasificacion")
   asignacionesRolPorTipo           AsignacionRol[]              @relation("AsignacionRolTipo")
   contratosPorMonedaDeposito       Contrato[]                   @relation("ContratoDepositoMoneda")
+  contratosPorMonedaComision       Contrato[]                   @relation("ContratoComisionMoneda")
   contratoPartesPorRol             ContratoParte[]              @relation("ContratoParteRol")
   contratoEventosPorTipo           ContratoEvento[]             @relation("ContratoEventoTipo")
   alquilerCondicionesPorMoneda     AlquilerCondicionEconomica[] @relation("AlquilerCondicionMoneda")
@@ -660,6 +661,15 @@ model Titularidad {
   @@map("titularidades")
 }
 
+/// Comisión de un contrato (2026-12-02).
+enum TipoComision {
+  PORCENTAJE
+  FIJA
+  NINGUNA
+
+  @@map("tipo_comision")
+}
+
 enum TipoContrato {
   VENTA
   LOCACION
@@ -697,6 +707,12 @@ model Contrato {
   /// la fuente de `liquidaciones.comision_porcentaje_aplicada` cuando ese
   /// dominio se implemente (fuera de alcance de este slice).
   comisionPorcentaje Decimal?       @map("comision_porcentaje") @db.Decimal(7, 4)
+  /// Cómo se cobra la comisión (2026-12-02): % del canon, suma fija por mes de alquiler cobrado, o sin comisión.
+  comisionTipo       TipoComision   @default(PORCENTAJE) @map("comision_tipo")
+  /// Solo con `comisionTipo = FIJA`: monto por cada mes de canon cobrado.
+  comisionMonto      Decimal?       @map("comision_monto") @db.Decimal(14, 2)
+  comisionMonedaId   String?        @map("comision_moneda_id") @db.Uuid
+  comisionMoneda     CatalogoValor? @relation("ContratoComisionMoneda", fields: [comisionMonedaId], references: [id])
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy          String?        @map("created_by") @db.Uuid
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
