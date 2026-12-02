@@ -107,7 +107,6 @@ model Usuario {
   interacciones          Interaccion[]           @relation("InteraccionAutor")
   revisionesTexto        RevisionTexto[]         @relation("RevisionTextoEditor")
   notasPersonales        NotaPersonal[]
-  cobrosProgramados      CobroProgramado[]
 
   @@map("usuarios")
 }
@@ -238,7 +237,7 @@ model Contacto {
   liquidaciones          Liquidacion[]
   interacciones          Interaccion[]
   notasPersonales        NotaPersonal[]
-  cobroProgramados       CobroProgramado[]
+  cobrosProgramados      CobroProgramado[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -1796,8 +1795,6 @@ model CobroProgramado {
   createdBy    String?               @map("created_by") @db.Uuid
   updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
   updatedBy    String?               @map("updated_by") @db.Uuid
-  usuario      Usuario?              @relation(fields: [usuarioId], references: [id])
-  usuarioId    String?               @db.Uuid
 
   @@index([estado, vencimiento])
   @@index([contratoId])
