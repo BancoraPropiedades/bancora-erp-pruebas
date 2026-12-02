@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import type { Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
+import type { CobroProgramado, Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
@@ -390,13 +390,16 @@ export function PropiedadDetail({
                     <dd>
                       {c.comisionTipo === 'FIJA'
                         ? `${formatMonto(c.comisionMonto, c.comisionMoneda?.codigo)} por mes`
-                        : c.comisionTipo === 'NINGUNA'
-                          ? 'Sin comisión'
-                          : `${Number(c.comisionPorcentaje)}%`}
+                        : c.comisionTipo === 'UNICA'
+                          ? `${formatMonto(c.comisionMonto, c.comisionMoneda?.codigo)} una vez · la paga el ${c.comisionPagador === 'PROPIETARIO' ? 'propietario' : 'inquilino'}`
+                          : c.comisionTipo === 'NINGUNA'
+                            ? 'Sin comisión'
+                            : `${Number(c.comisionPorcentaje)}%`}
                     </dd>
                   </>
                 )}
               </dl>
+              <AgendaCobros cobros={c.cobrosProgramados ?? []} />
               {c.tipoContrato === 'LOCACION' && !c.alquiler && (
                 <p className={styles.aviso}>
                   {c.fechaInicio && new Date(c.fechaInicio) <= new Date()
@@ -481,6 +484,42 @@ export function PropiedadDetail({
           <NotasPersonales propiedadId={propiedad.id} />
         </>
       )}
+    </div>
+  );
+}
+
+/** Depósito por persona y comisión única del contrato, con su estado (2026-12-02). */
+function AgendaCobros({ cobros }: { cobros: CobroProgramado[] }) {
+  const vigentes = cobros.filter((x) => x.estado !== 'ANULADO');
+  if (!vigentes.length) return null;
+  const hoy = new Date().toISOString().slice(0, 10);
+  return (
+    <div className={styles.formSection}>
+      <span className={styles.formSectionTitle}>
+        Cobros del contrato · <Link href="/financiero/por-cobrar">ver en Tesorería</Link>
+      </span>
+      <ul className={styles.cobrosLista}>
+        {vigentes.map((x) => (
+          <li key={x.id} className={styles.cobroItem}>
+            <span>
+              {x.concepto.codigo === 'comision' ? 'Comisión' : 'Depósito'} ·{' '}
+              {x.contacto.nombreCompleto}
+              {x.cuotas > 1 ? ` · cuota ${x.cuota}/${x.cuotas}` : ''} · vence{' '}
+              {formatDia(x.vencimiento)}
+            </span>
+            <span>
+              {formatMonto(x.importe, x.moneda.codigo)}{' '}
+              {x.estado === 'COBRADO' ? (
+                <Badge variant="success">cobrado</Badge>
+              ) : x.vencimiento.slice(0, 10) < hoy ? (
+                <Badge variant="danger">vencido</Badge>
+              ) : (
+                <Badge variant="neutral">pendiente</Badge>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -13,6 +13,8 @@ export type TipoNotificacion =
   | 'CONSULTA_ASIGNADA'
   /** Un contacto cumple años hoy (2026-11-18): para saludarlo. */
   | 'CUMPLEANOS'
+  /** Tesorería (2026-12-02): cuotas de depósito o comisiones vencidas o que vencen hoy. */
+  | 'COBROS_VENCIDOS'
   /** Solo administradores (2026-11-17): la revisión nocturna encontró diferencias con la web. */
   | 'WEB_DIFERENCIAS';
 
@@ -37,6 +39,7 @@ const PRIORIDAD: Record<TipoNotificacion, number> = {
   TAREA_ASIGNADA: 4,
   CONSULTA_ASIGNADA: 5,
   CUMPLEANOS: 6,
+  COBROS_VENCIDOS: 2,
   WEB_DIFERENCIAS: 7,
 };
 

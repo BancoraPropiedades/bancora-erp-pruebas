@@ -1,17 +1,23 @@
 'use client';
 
 import clsx from 'clsx';
+import { useEffect, useState } from 'react';
 import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
+import { apiGet } from '@/shared/lib/api/client';
+import type { CatalogoValor, CobroProgramado } from '@/shared/lib/api/types';
+import { formatMonto } from '@/shared/lib/format';
 import { Button } from '@/shared/ui';
 import styles from './propiedad-detail.module.css';
 
-export type TipoComision = 'PORCENTAJE' | 'FIJA' | 'NINGUNA';
+export type TipoComision = 'PORCENTAJE' | 'FIJA' | 'UNICA' | 'NINGUNA';
+export type PagadorComision = 'INQUILINO' | 'PROPIETARIO';
 
 export interface Comision {
   tipo: TipoComision;
   porcentaje: string;
   monto: string;
   moneda: string;
+  pagador: PagadorComision;
 }
 
 export const comisionInicial: Comision = {
@@ -19,6 +25,7 @@ export const comisionInicial: Comision = {
   porcentaje: '8',
   monto: '',
   moneda: 'ARS',
+  pagador: 'INQUILINO',
 };
 
 /** Para la API (alta o edición de contrato). */
@@ -27,21 +34,33 @@ export function comisionParaApi(c: Comision) {
     return { comisionTipo: c.tipo, comisionPorcentaje: Number(c.porcentaje) };
   if (c.tipo === 'FIJA')
     return { comisionTipo: c.tipo, comisionMonto: Number(c.monto), comisionMonedaCodigo: c.moneda };
+  if (c.tipo === 'UNICA')
+    return {
+      comisionTipo: c.tipo,
+      comisionMonto: Number(c.monto),
+      comisionMonedaCodigo: c.moneda,
+      comisionPagador: c.pagador,
+    };
   return { comisionTipo: c.tipo };
 }
 
 export const comisionCompleta = (c: Comision) =>
   c.tipo === 'NINGUNA' ||
   (c.tipo === 'PORCENTAJE' && Number(c.porcentaje) > 0 && Number(c.porcentaje) <= 100) ||
-  (c.tipo === 'FIJA' && Number(c.monto) > 0);
+  ((c.tipo === 'FIJA' || c.tipo === 'UNICA') && Number(c.monto) > 0);
 
 const MODOS: { tipo: TipoComision; etiqueta: string }[] = [
   { tipo: 'PORCENTAJE', etiqueta: 'Porcentaje' },
+  { tipo: 'UNICA', etiqueta: 'Cobro único' },
   { tipo: 'FIJA', etiqueta: 'Suma fija por mes' },
   { tipo: 'NINGUNA', etiqueta: 'Sin comisión' },
 ];
 
-/** Comisión de Bancora (2026-12-02): porcentaje, suma fija por mes de alquiler cobrado o sin comisión. */
+/**
+ * Comisión de Bancora (2026-12-02): porcentaje de lo cobrado, cobro único
+ * (lo paga el inquilino o el propietario; va a "Por cobrar" en Tesorería),
+ * suma fija por mes (poco común) o sin comisión.
+ */
 export function ComisionCampos({
   value,
   onChange,
@@ -80,10 +99,12 @@ export function ComisionCampos({
           />
         </label>
       )}
-      {value.tipo === 'FIJA' && (
+      {(value.tipo === 'FIJA' || value.tipo === 'UNICA') && (
         <div className={styles.formGrid}>
           <label>
-            Monto por cada mes de alquiler cobrado
+            {value.tipo === 'UNICA'
+              ? 'Monto (se cobra una sola vez, al firmar)'
+              : 'Monto por cada mes de alquiler cobrado'}
             <input
               type="number"
               min="0.01"
@@ -105,6 +126,18 @@ export function ComisionCampos({
           </label>
         </div>
       )}
+      {value.tipo === 'UNICA' && (
+        <label>
+          La paga
+          <select
+            value={value.pagador}
+            onChange={(e) => onChange({ ...value, pagador: e.target.value as PagadorComision })}
+          >
+            <option value="INQUILINO">El inquilino</option>
+            <option value="PROPIETARIO">El propietario</option>
+          </select>
+        </label>
+      )}
     </div>
   );
 }
@@ -112,6 +145,7 @@ export function ComisionCampos({
 /**
  * Varias personas para un mismo rol (inquilinos, garantes, compradores),
  * con "+ Agregar" y ✕ para sacar (2026-12-02: co-locatarios y varios garantes).
+ * `onNombre` avisa el nombre de quien se elige (para el depósito por persona).
  */
 export function PartesLista({
   titulo,
@@ -120,6 +154,7 @@ export function PartesLista({
   excluirIds,
   textoAgregar,
   minimo = 0,
+  onNombre,
 }: {
   titulo: string;
   value: string[];
@@ -128,6 +163,7 @@ export function PartesLista({
   textoAgregar: string;
   /** Cuántos tiene que haber como mínimo (los primeros no se pueden sacar). */
   minimo?: number;
+  onNombre?: (id: string, nombre: string) => void;
 }) {
   const filas =
     value.length < Math.max(minimo, 1)
@@ -140,10 +176,11 @@ export function PartesLista({
         <div key={i} className={styles.parteFila}>
           <ContactoSelector
             value={id}
-            onChange={(nuevo) => {
+            onChange={(nuevo, contacto) => {
               const lista = [...filas];
               lista[i] = nuevo;
               onChange(lista);
+              if (nuevo && contacto) onNombre?.(nuevo, contacto.nombreCompleto);
             }}
             excluirIds={[...excluirIds, ...filas.filter((_, j) => j !== i && filas[j])]}
             textoQuitar="Cambiar"
@@ -169,6 +206,198 @@ export function PartesLista({
         >
           + {textoAgregar}
         </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Depósito en garantía de una persona, tal como se carga en el formulario. */
+export interface DepositoFila {
+  contactoId: string;
+  importe: string;
+  moneda: string;
+  metodoPago: string;
+  cuotas: string;
+  primerVencimiento: string;
+}
+
+export const depositoVacio = (contactoId: string, primerVencimiento: string): DepositoFila => ({
+  contactoId,
+  importe: '',
+  moneda: 'ARS',
+  metodoPago: '',
+  cuotas: '1',
+  primerVencimiento,
+});
+
+export const depositosParaApi = (filas: DepositoFila[]) =>
+  filas
+    .filter((d) => d.contactoId && Number(d.importe) > 0)
+    .map((d) => ({
+      contactoId: d.contactoId,
+      importe: Number(d.importe),
+      monedaCodigo: d.moneda,
+      metodoPagoCodigo: d.metodoPago || undefined,
+      cuotas: Number(d.cuotas) || 1,
+      primerVencimiento: d.primerVencimiento,
+    }));
+
+/** Lo programado de cada persona, para editar un contrato ya cargado (agrupa las cuotas que siguen vigentes). */
+export function depositosDesde(cobros: CobroProgramado[]): DepositoFila[] {
+  const porPersona = new Map<string, CobroProgramado[]>();
+  for (const c of cobros) {
+    if (c.concepto.codigo !== 'deposito_garantia' || c.estado === 'ANULADO') continue;
+    porPersona.set(c.contacto.id, [...(porPersona.get(c.contacto.id) ?? []), c]);
+  }
+  return [...porPersona.entries()].map(([contactoId, cuotas]) => ({
+    contactoId,
+    importe: String(Math.round(cuotas.reduce((s, c) => s + Number(c.importe), 0) * 100) / 100),
+    moneda: cuotas[0]!.moneda.codigo,
+    metodoPago: cuotas[0]!.metodoPago?.codigo ?? '',
+    cuotas: String(cuotas.length),
+    primerVencimiento: cuotas.map((c) => c.vencimiento.slice(0, 10)).sort()[0]!,
+  }));
+}
+
+/**
+ * Depósito en garantía por persona (2026-12-02, pedido del usuario): cuánto
+ * pone cada uno, cómo paga y en cuántas cuotas mensuales. Cada cuota queda en
+ * "Por cobrar" de Tesorería con su vencimiento.
+ */
+export function DepositosCampos({
+  value,
+  onChange,
+  personas,
+  vencimientoSugerido,
+}: {
+  value: DepositoFila[];
+  onChange: (filas: DepositoFila[]) => void;
+  /** Quiénes pueden poner depósito: inquilinos y garantes elegidos. */
+  personas: { id: string; nombre: string }[];
+  vencimientoSugerido: string;
+}) {
+  const [metodos, setMetodos] = useState<CatalogoValor[]>([]);
+  useEffect(() => {
+    apiGet<CatalogoValor[]>('/catalogos/metodo_pago')
+      .then(setMetodos)
+      .catch(() => setMetodos([]));
+  }, []);
+  const cambiar = (i: number, cambio: Partial<DepositoFila>) =>
+    onChange(value.map((d, j) => (j === i ? { ...d, ...cambio } : d)));
+  const libres = personas.filter((p) => !value.some((d) => d.contactoId === p.id));
+
+  return (
+    <div className={styles.formSection}>
+      <span className={styles.formSectionTitle}>Depósito en garantía (opcional)</span>
+      {value.map((d, i) => {
+        const cuotas = Number(d.cuotas) || 1;
+        const porCuota = Number(d.importe) > 0 ? Number(d.importe) / cuotas : 0;
+        return (
+          <div key={i} className={styles.depositoFila}>
+            <div className={styles.depositoCabecera}>
+              <select
+                value={d.contactoId}
+                onChange={(e) => cambiar(i, { contactoId: e.target.value })}
+                aria-label="Quién pone el depósito"
+              >
+                <option value="">¿Quién lo pone?</option>
+                {personas
+                  .filter((p) => p.id === d.contactoId || libres.some((l) => l.id === p.id))
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nombre}
+                    </option>
+                  ))}
+              </select>
+              <button
+                type="button"
+                className={styles.parteQuitar}
+                aria-label="Sacar depósito"
+                onClick={() => onChange(value.filter((_, j) => j !== i))}
+              >
+                ×
+              </button>
+            </div>
+            <div className={styles.formGrid}>
+              <label>
+                Monto
+                <span className={styles.montoMoneda}>
+                  <select
+                    value={d.moneda}
+                    onChange={(e) => cambiar(i, { moneda: e.target.value })}
+                    aria-label="Moneda"
+                  >
+                    <option value="ARS">ARS</option>
+                    <option value="USD">USD</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={d.importe}
+                    onChange={(e) => cambiar(i, { importe: e.target.value })}
+                  />
+                </span>
+              </label>
+              <label>
+                Cómo lo paga
+                <select
+                  value={d.metodoPago}
+                  onChange={(e) => cambiar(i, { metodoPago: e.target.value })}
+                >
+                  <option value="">Sin definir</option>
+                  {metodos.map((m) => (
+                    <option key={m.id} value={m.codigo}>
+                      {m.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                En cuotas
+                <select value={d.cuotas} onChange={(e) => cambiar(i, { cuotas: e.target.value })}>
+                  {[1, 2, 3, 4, 5, 6, 9, 12].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? 'Un solo pago' : `${n} cuotas mensuales`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {cuotas > 1 ? 'Primer vencimiento' : 'Vence'}
+                <input
+                  type="date"
+                  value={d.primerVencimiento}
+                  onChange={(e) => cambiar(i, { primerVencimiento: e.target.value })}
+                />
+              </label>
+            </div>
+            {cuotas > 1 && porCuota > 0 && (
+              <p className={styles.ayudaSuave}>
+                {cuotas} cuotas de {formatMonto(Math.round(porCuota * 100) / 100, d.moneda)}
+              </p>
+            )}
+          </div>
+        );
+      })}
+      <div>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={personas.length === 0 || libres.length === 0}
+          onClick={() =>
+            onChange([
+              ...value,
+              depositoVacio(libres.length === 1 ? libres[0]!.id : '', vencimientoSugerido),
+            ])
+          }
+        >
+          + Agregar depósito{value.length ? ' de otra persona' : ''}
+        </Button>
+        {personas.length === 0 && (
+          <span className={styles.ayudaSuave}> Primero elegí a los inquilinos o garantes.</span>
+        )}
       </div>
     </div>
   );

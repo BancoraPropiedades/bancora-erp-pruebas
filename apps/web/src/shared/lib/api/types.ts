@@ -416,9 +416,13 @@ export interface Contrato {
   depositoMoneda: CatalogoValor | null;
   comisionPorcentaje: string | null;
   /** Comisión (2026-12-02): % del canon, suma fija por mes de alquiler cobrado o sin comisión. */
-  comisionTipo?: 'PORCENTAJE' | 'FIJA' | 'NINGUNA';
+  comisionTipo?: 'PORCENTAJE' | 'FIJA' | 'UNICA' | 'NINGUNA';
   comisionMonto?: string | null;
   comisionMoneda?: CatalogoValor | null;
+  /** Con comisión única: quién la paga. */
+  comisionPagador?: 'INQUILINO' | 'PROPIETARIO' | null;
+  /** Agenda de cobros del contrato: depósito por persona en cuotas y comisión única (2026-12-02). */
+  cobrosProgramados?: CobroProgramado[];
   partes: ContratoParte[];
   eventos: ContratoEvento[];
   alquiler: Alquiler | null;
@@ -454,6 +458,27 @@ export interface Oferta {
 export type AmbitoCartera = 'EMPRESARIAL' | 'PERSONAL';
 export type EstadoCartera = 'ACTIVA' | 'INACTIVA';
 export type TipoMovimientoFinanciero = 'INGRESO' | 'EGRESO' | 'TRANSFERENCIA' | 'AJUSTE';
+
+/** Cuota de la agenda de cobros (depósito en garantía o comisión única, 2026-12-02). */
+export interface CobroProgramado {
+  id: string;
+  contratoId: string;
+  contrato: {
+    id: string;
+    tipoContrato: 'VENTA' | 'LOCACION';
+    propiedad: { id: string; direccionCalle: string; direccionAltura: string; direccionUnidad: string | null } | null;
+  };
+  contacto: { id: string; nombreCompleto: string; telefono?: string | null };
+  concepto: CatalogoValor;
+  cuota: number;
+  cuotas: number;
+  importe: string;
+  moneda: CatalogoValor;
+  metodoPago: CatalogoValor | null;
+  vencimiento: string;
+  estado: 'PENDIENTE' | 'COBRADO' | 'ANULADO';
+  cobranza: { id: string; fechaCobro: string } | null;
+}
 
 export interface Cartera {
   id: string;

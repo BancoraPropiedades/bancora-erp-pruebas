@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { ComercialModule } from '@domains/comercial/comercial.module';
+import { FinancieroModule } from '@domains/financiero/financiero.module';
 import { OperacionInmobiliariaModule } from '@domains/operacion-inmobiliaria/operacion-inmobiliaria.module';
 import type { PrismaService } from '@infrastructure/persistence/prisma.service';
 import { crearAppHttp, type Navegador, sesion, usuariosSeed } from './helpers/app-http';
@@ -19,6 +20,7 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
   let propiedadId: string;
   const c: Record<string, string> = {};
   let contratoId: string;
+  let carteraId: string;
 
   const valor = async (tipo: string, codigo: string) =>
     (
@@ -29,7 +31,7 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
   const hoy = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
   beforeAll(async () => {
-    ({ app, prisma } = await crearAppHttp([ComercialModule, OperacionInmobiliariaModule]));
+    ({ app, prisma } = await crearAppHttp([ComercialModule, OperacionInmobiliariaModule, FinancieroModule]));
     const usuarios = await usuariosSeed(prisma);
     admin = await sesion(app, usuarios.admin.email);
     agente = await sesion(app, usuarios.agente.email);
@@ -66,6 +68,11 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
 
   afterAll(async () => {
     const contactos = Object.values(c);
+    const cobranzas = await prisma.cobranza.findMany({ where: { contrato: { propiedadId } }, select: { id: true } });
+    await prisma.cobroProgramado.deleteMany({ where: { contrato: { propiedadId } } });
+    await prisma.movimientoFinanciero.deleteMany({ where: { cobranzaId: { in: cobranzas.map((x) => x.id) } } });
+    await prisma.cobranza.deleteMany({ where: { contrato: { propiedadId } } });
+    if (carteraId) await prisma.cartera.deleteMany({ where: { id: carteraId } });
     await prisma.contratoParte.deleteMany({ where: { contrato: { propiedadId } } });
     await prisma.contrato.deleteMany({ where: { propiedadId } });
     await prisma.titularidad.deleteMany({ where: { propiedadId } });
@@ -214,5 +221,78 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
       ],
     });
     expect(pasaDe100.status).toBe(400);
+  });
+
+  describe('Depósito en cuotas, comisión única y agenda de cobros en Tesorería', () => {
+    let conDeposito: string;
+
+    it('el contrato programa el depósito por persona en cuotas y la comisión única', async () => {
+      const res = await agente.post('/api/contratos').send({
+        tipoContrato: 'LOCACION',
+        propiedadId,
+        fechaFirma: '2026-12-01',
+        fechaInicio: '2026-12-01',
+        comisionTipo: 'UNICA',
+        comisionMonto: 300000,
+        comisionMonedaCodigo: 'ARS',
+        comisionPagador: 'INQUILINO',
+        partes: [
+          { contactoId: c.duena, rolCodigo: 'propietario' },
+          { contactoId: c.inquilino1, rolCodigo: 'inquilino' },
+          { contactoId: c.garante1, rolCodigo: 'garante' },
+        ],
+        depositos: [
+          { contactoId: c.inquilino1, importe: 600000, monedaCodigo: 'ARS', metodoPagoCodigo: 'transferencia', cuotas: 3, primerVencimiento: '2026-12-10' },
+          { contactoId: c.garante1, importe: 100000, monedaCodigo: 'ARS', cuotas: 1, primerVencimiento: '2026-12-10' },
+        ],
+      });
+      expect(res.status).toBe(201);
+      conDeposito = res.body.id;
+      expect(res.body).toMatchObject({ comisionTipo: 'UNICA', comisionPagador: 'INQUILINO', depositoImporte: '700000' });
+      const cobros = res.body.cobrosProgramados as { concepto: { codigo: string }; cuota: number; importe: string; contacto: { id: string } }[];
+      expect(cobros.filter((x) => x.concepto.codigo === 'deposito_garantia')).toHaveLength(4);
+      expect(cobros.filter((x) => x.concepto.codigo === 'comision')).toEqual([expect.objectContaining({ importe: '300000', contacto: expect.objectContaining({ id: c.inquilino1 }) })]);
+    });
+
+    it('un depósito de alguien que no es parte del contrato se rechaza; la comisión única pide quién paga', async () => {
+      const base = { tipoContrato: 'LOCACION', propiedadId, fechaFirma: hoy, partes: [{ contactoId: c.duena, rolCodigo: 'propietario' }, { contactoId: c.inquilino2, rolCodigo: 'inquilino' }] };
+      const ajeno = await agente.post('/api/contratos').send({
+        ...base,
+        comisionTipo: 'NINGUNA',
+        depositos: [{ contactoId: c.otroDueno, importe: 1, monedaCodigo: 'ARS', cuotas: 1, primerVencimiento: hoy }],
+      });
+      expect(ajeno.status).toBe(400);
+      expect((await agente.post('/api/contratos').send({ ...base, comisionTipo: 'UNICA', comisionMonto: 1000, comisionMonedaCodigo: 'ARS' })).status).toBe(400);
+    });
+
+    it('Tesorería: ve la agenda, registra el cobro de una cuota (una sola vez); un agente no entra', async () => {
+      expect((await agente.get('/api/financiero/cobros-programados')).status).toBe(403);
+      const agenda = await admin.get('/api/financiero/cobros-programados').query({ contratoId: conDeposito });
+      expect(agenda.status).toBe(200);
+      expect(agenda.body).toHaveLength(5);
+      const primera = agenda.body.find((x: { concepto: { codigo: string }; cuota: number; contacto: { id: string } }) => x.concepto.codigo === 'deposito_garantia' && x.cuota === 1 && x.contacto.id === c.inquilino1);
+      expect(primera.importe).toBe('200000');
+
+      const caja = (await prisma.catalogoValor.findFirstOrThrow({ where: { codigo: 'caja', catalogoTipo: { codigo: 'tipo_cartera' } } })).id;
+      const ars = (await prisma.catalogoValor.findFirstOrThrow({ where: { codigo: 'ARS', catalogoTipo: { codigo: 'moneda' } } })).id;
+      carteraId = (await prisma.cartera.create({ data: { ambito: 'EMPRESARIAL', tipoId: caja, monedaId: ars, nombre: `${RUN} caja` } })).id;
+
+      const cobrada = await admin.post(`/api/financiero/cobros-programados/${primera.id}/cobrar`).send({ carteraDestinoId: carteraId, fechaCobro: '2026-12-10' });
+      expect(cobrada.status).toBe(201);
+      expect(cobrada.body.estado).toBe('COBRADO');
+      expect(cobrada.body.cobranza).toBeTruthy();
+      expect((await admin.post(`/api/financiero/cobros-programados/${primera.id}/cobrar`).send({ carteraDestinoId: carteraId, fechaCobro: '2026-12-10' })).status).toBe(409);
+    });
+
+    it('editar el depósito anula lo pendiente y reprograma; lo cobrado queda', async () => {
+      const res = await agente.patch(`/api/contratos/${conDeposito}`).send({
+        depositos: [{ contactoId: c.inquilino1, importe: 400000, monedaCodigo: 'ARS', cuotas: 2, primerVencimiento: '2027-01-10' }],
+      });
+      expect(res.status).toBe(200);
+      const deposito = (res.body.cobrosProgramados as { concepto: { codigo: string }; estado: string }[]).filter((x) => x.concepto.codigo === 'deposito_garantia');
+      expect(deposito.filter((x) => x.estado === 'COBRADO')).toHaveLength(1);
+      expect(deposito.filter((x) => x.estado === 'PENDIENTE')).toHaveLength(2);
+      expect(deposito.filter((x) => x.estado === 'ANULADO')).toHaveLength(3);
+    });
   });
 });

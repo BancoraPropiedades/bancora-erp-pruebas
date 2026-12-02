@@ -175,6 +175,9 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     { codigo: 'canon', etiqueta: 'Canon de alquiler' },
     { codigo: 'expensas', etiqueta: 'Expensas' },
     { codigo: 'otro', etiqueta: 'Otro' },
+    // 2026-12-02: no van a la liquidación del propietario (no son alquiler).
+    { codigo: 'deposito_garantia', etiqueta: 'Depósito en garantía' },
+    { codigo: 'comision', etiqueta: 'Comisión / honorarios' },
   ],
   metodo_pago: [
     { codigo: 'efectivo', etiqueta: 'Efectivo' },

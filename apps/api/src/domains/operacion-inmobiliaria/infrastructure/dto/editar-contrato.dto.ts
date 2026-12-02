@@ -12,8 +12,8 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { TipoComision } from '@prisma/client';
-import { ContratoParteDto } from './crear-contrato.dto';
+import { PagadorComision, TipoComision } from '@prisma/client';
+import { ContratoParteDto, DepositoPersonaDto } from './crear-contrato.dto';
 
 /**
  * Edición de un contrato (2026-12-02). Todo opcional: lo que no se manda no
@@ -63,6 +63,20 @@ export class EditarContratoDto {
   @IsOptional()
   @IsString()
   comisionMonedaCodigo?: string;
+
+  @IsOptional()
+  @IsEnum(PagadorComision)
+  comisionPagador?: PagadorComision;
+
+  /**
+   * Si viene, reemplaza los depósitos: las cuotas todavía pendientes se
+   * anulan y se programan las nuevas; las ya cobradas quedan.
+   */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DepositoPersonaDto)
+  depositos?: DepositoPersonaDto[];
 
   @IsOptional()
   @IsArray()
