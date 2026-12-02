@@ -549,7 +549,7 @@ export class LiquidacionesService {
     return [...ids];
   }
 
-  /** La moneda de la mayoría de las cobranzas del período (o de los gastos; si no hay nada, pesos). */
+  /** La moneda de la mayoría de las cobranzas del período (o de los gastos; si no hay nada o hay empate, pesos). */
   private async monedaSugerida(
     propiedadId: string,
     desde: Date,
@@ -571,7 +571,7 @@ export class LiquidacionesService {
     // Se cuentan movimientos, no importes: comparar pesos contra dólares no tiene sentido.
     const cantidad = new Map<string, number>();
     for (const f of fuente) cantidad.set(f.moneda.codigo, (cantidad.get(f.moneda.codigo) ?? 0) + 1);
-    const [mayor] = [...cantidad].sort((a, b) => b[1] - a[1]);
-    return mayor?.[0] === 'USD' ? 'USD' : 'ARS';
+    // Empate → pesos (antes dependía del orden en que la base devolvía las filas).
+    return (cantidad.get('USD') ?? 0) > (cantidad.get('ARS') ?? 0) ? 'USD' : 'ARS';
   }
 }
