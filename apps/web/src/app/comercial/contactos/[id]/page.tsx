@@ -23,6 +23,7 @@ import {
   linkWhatsApp,
   numeroWhatsApp,
 } from '@/shared/lib/cumpleanos';
+import { formatearCuit, formatearDni } from '@/shared/lib/documentos';
 import { estadoPropiedad } from '@/shared/lib/estado-propiedad';
 import { urlFotoPropiedad } from '@/shared/lib/fotos';
 import { formatDia, formatFechaHora, formatMonto } from '@/shared/lib/format';
@@ -176,7 +177,27 @@ export default async function ContactoDetailPage({
             <dt>Cumpleaños</dt>
             <dd>{cumpleanos ?? <span className={styles.fichaFalta}>Sin cargar</span>}</dd>
           </div>
-          {!sinDocumento && (
+          <div>
+            <dt>DNI</dt>
+            <dd>
+              {contacto.dni ? (
+                formatearDni(contacto.dni)
+              ) : (
+                <span className={styles.fichaFalta}>Sin cargar</span>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>CUIT / CUIL</dt>
+            <dd>
+              {contacto.cuit ? (
+                formatearCuit(contacto.cuit)
+              ) : (
+                <span className={styles.fichaFalta}>Sin cargar</span>
+              )}
+            </dd>
+          </div>
+          {!sinDocumento && !['DNI', 'CUIT'].includes(contacto.tipoDocumento?.codigo ?? '') && (
             <div>
               <dt>{contacto.tipoDocumento?.etiqueta ?? 'Documento'}</dt>
               <dd>{contacto.numeroDocumento}</dd>

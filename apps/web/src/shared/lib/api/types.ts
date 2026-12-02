@@ -191,6 +191,9 @@ export interface Contacto {
   tipoPersona: 'FISICA' | 'JURIDICA';
   tipoDocumento?: CatalogoValor;
   numeroDocumento: string;
+  /** DNI y CUIT (2026-12-02): independientes, solo dígitos. */
+  dni?: string | null;
+  cuit?: string | null;
   nombreCompleto: string;
   email: string | null;
   telefono: string | null;

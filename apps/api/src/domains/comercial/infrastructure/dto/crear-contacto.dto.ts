@@ -6,11 +6,26 @@ export class CrearContactoDto {
   @IsEnum(TipoPersona)
   tipoPersona!: TipoPersona;
 
+  /**
+   * DNI y CUIT (2026-12-02): independientes, uno, otro o ambos. Si no hay
+   * ninguno, va otro documento (`tipoDocumentoCodigo` + `numeroDocumento`,
+   * ej. pasaporte) o, como mínimo, el teléfono ("sin documentar").
+   */
+  @IsOptional()
   @IsString()
-  tipoDocumentoCodigo!: string;
+  dni?: string;
 
+  @IsOptional()
   @IsString()
-  numeroDocumento!: string;
+  cuit?: string;
+
+  @IsOptional()
+  @IsString()
+  tipoDocumentoCodigo?: string;
+
+  @IsOptional()
+  @IsString()
+  numeroDocumento?: string;
 
   @IsString()
   nombreCompleto!: string;

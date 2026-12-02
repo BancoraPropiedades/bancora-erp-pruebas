@@ -120,6 +120,53 @@ describe('Comercial — Contactos y Consultas (integración HTTP real)', () => {
       expect(porDocumento.body.map((c: { id: string }) => c.id)).toEqual([contactoId]);
     });
 
+    it('DNI y CUIT juntos, sin excluirse; validados; únicos; se buscan sin puntos', async () => {
+      const dni = String(Date.now()).slice(-8);
+      const base = `20${dni}`;
+      const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+      const resto = 11 - (pesos.reduce((s, p, i) => s + p * Number(base[i]), 0) % 11);
+      const cuit = `${base}${resto === 11 ? 0 : resto === 10 ? 9 : resto}`;
+      const res = await agente.post('/api/contactos').send({
+        tipoPersona: 'FISICA',
+        dni: `${dni.slice(0, 2)}.${dni.slice(2, 5)}.${dni.slice(5)}`,
+        cuit: `${cuit.slice(0, 2)}-${cuit.slice(2, 10)}-${cuit.slice(10)}`,
+        nombreCompleto: `${RUN} Con DNI y CUIT`,
+      });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({
+        dni,
+        cuit,
+        numeroDocumento: dni,
+        tipoDocumento: { codigo: 'DNI' },
+      });
+      // Mismo DNI en otro contacto: 409 con el nombre del dueño.
+      const repetido = await agente
+        .post('/api/contactos')
+        .send({ tipoPersona: 'FISICA', dni, nombreCompleto: `${RUN} Otro` });
+      expect(repetido.status).toBe(409);
+      expect(repetido.body.message).toContain('Con DNI y CUIT');
+      // CUIT mal escrito: 400.
+      expect(
+        (await agente.patch(`/api/contactos/${res.body.id}`).send({ cuit: '20-11111111-1' }))
+          .status,
+      ).toBe(400);
+      // Borrar el CUIT no toca el DNI.
+      const sinCuit = await agente.patch(`/api/contactos/${res.body.id}`).send({ cuit: null });
+      expect(sinCuit.body).toMatchObject({ dni, cuit: null });
+      const porCuit = await agente
+        .get('/api/contactos')
+        .query({ q: dni.slice(0, 2) + '.' + dni.slice(2) });
+      expect(porCuit.body.map((c: { id: string }) => c.id)).toContain(res.body.id);
+      // Los dos borrados y sin teléfono: no queda cómo identificarlo.
+      expect((await agente.patch(`/api/contactos/${res.body.id}`).send({ dni: null })).status).toBe(
+        400,
+      );
+      await prisma.contacto.update({
+        where: { id: res.body.id },
+        data: { numeroDocumento: `${RUN}-dc` },
+      });
+    });
+
     it('ficha y edición', async () => {
       const editado = await agente
         .patch(`/api/contactos/${contactoId}`)

@@ -46,7 +46,13 @@ export function ContactoSelector({
       getId={(c) => c.id}
       getEtiqueta={(c) => c.nombreCompleto}
       getDetalle={(c) =>
-        [c.telefono, c.tipoDocumento?.codigo === 'SIN_DOC' ? null : c.numeroDocumento, c.email]
+        [
+          c.telefono,
+          c.dni ? `DNI ${c.dni}` : null,
+          c.cuit ? `CUIT ${c.cuit}` : null,
+          !c.dni && !c.cuit && c.tipoDocumento?.codigo !== 'SIN_DOC' ? c.numeroDocumento : null,
+          c.email,
+        ]
           .filter(Boolean)
           .join(' · ')
       }
@@ -56,7 +62,11 @@ export function ContactoSelector({
               textoOpcion: 'Crear nuevo contacto',
               titulo: 'Nuevo Contacto',
               formulario: ({ textoInicial, onCreado, onCancelar }) => (
-                <ContactoForm textoInicial={textoInicial} onCreado={onCreado} onCancelar={onCancelar} />
+                <ContactoForm
+                  textoInicial={textoInicial}
+                  onCreado={onCreado}
+                  onCancelar={onCancelar}
+                />
               ),
             }
           : undefined

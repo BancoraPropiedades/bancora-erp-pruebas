@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   CampoCumpleanos,
   cumpleanosParaApi,
@@ -21,17 +21,20 @@ import { EtiquetasSelector } from '@/features/etiquetas/EtiquetasSelector';
 import consultaStyles from '@/features/consulta-rapida/ConsultaRapida.module.css';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import { useSession } from '@/shared/lib/api/session';
-import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
+import type { Contacto } from '@/shared/lib/api/types';
+import { errorCuit, errorDni } from '@/shared/lib/documentos';
 import { Button, DialogBody, DialogFooter, Switch } from '@/shared/ui';
 import styles from './ContactoForm.module.css';
 
-const SIN_DOC = 'SIN_DOC';
 const soloDigitos = (t: string) => t.replace(/\D/g, '');
 
 interface Campos {
   tipoPersona: 'FISICA' | 'JURIDICA';
-  tipoDocumentoCodigo: string;
-  numeroDocumento: string;
+  /** DNI y CUIT (2026-12-02): independientes, uno, otro o ambos. */
+  dni: string;
+  cuit: string;
+  /** Otro documento (pasaporte), si no tiene DNI ni CUIT argentino. */
+  pasaporte: string;
   nombreCompleto: string;
   email: string;
   telefono: string;
@@ -53,19 +56,18 @@ interface Borrador {
 
 /**
  * Lo escrito antes de abrir el alta: si son números, es el documento (desde
- * un selector) o el teléfono (alta con consulta, que se carga hablando);
- * si no, el nombre.
+ * un selector: DNI si tiene 7-8 cifras, CUIT si tiene 11) o el teléfono
+ * (alta con consulta, que se carga hablando); si no, el nombre.
  */
-const camposIniciales = (
-  textoInicial: string,
-  tipoDocumentoCodigo: string,
-  numeroEsTelefono = false,
-): Campos => {
+const camposIniciales = (textoInicial: string, numeroEsTelefono = false): Campos => {
   const esNumero = /^[\d.\s()+-]+$/.test(textoInicial) && soloDigitos(textoInicial).length > 0;
+  const digitos = soloDigitos(textoInicial);
+  const comoDocumento = esNumero && !numeroEsTelefono;
   return {
     tipoPersona: 'FISICA',
-    tipoDocumentoCodigo,
-    numeroDocumento: esNumero && !numeroEsTelefono ? soloDigitos(textoInicial) : '',
+    dni: comoDocumento && digitos.length <= 8 ? digitos : '',
+    cuit: comoDocumento && digitos.length === 11 ? digitos : '',
+    pasaporte: '',
     nombreCompleto: esNumero ? '' : textoInicial,
     email: '',
     telefono: esNumero && numeroEsTelefono ? textoInicial.trim() : '',
@@ -106,10 +108,7 @@ export function ContactoForm({
   conConsultaInicial?: boolean;
 }) {
   const { usuario } = useSession();
-  const [tiposDocumento, setTiposDocumento] = useState<CatalogoValor[]>([]);
-  const [c, setC] = useState<Campos>(() =>
-    camposIniciales(textoInicial, permitirConsulta ? SIN_DOC : '', permitirConsulta),
-  );
+  const [c, setC] = useState<Campos>(() => camposIniciales(textoInicial, permitirConsulta));
   const [conConsulta, setConConsulta] = useState(permitirConsulta && conConsultaInicial);
   const [consulta, setConsulta] = useState<BorradorConsulta>(consultaVacia(usuario?.id ?? ''));
   const [elegido, setElegido] = useState<Borrador['elegido']>(null);
@@ -117,12 +116,6 @@ export function ContactoForm({
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof Campos>(campo: K, v: Campos[K]) =>
     setC((prev) => ({ ...prev, [campo]: v }));
-
-  useEffect(() => {
-    apiGet<CatalogoValor[]>('/catalogos/tipo_documento')
-      .then(setTiposDocumento)
-      .catch(() => setTiposDocumento([]));
-  }, []);
 
   const borrador = useMemo<Borrador>(
     () => ({ campos: c, conConsulta, consulta, elegido }),
@@ -134,7 +127,7 @@ export function ContactoForm({
     borrador,
     (b) => {
       if (textoInicial.trim()) return false;
-      setC({ ...camposIniciales('', SIN_DOC), ...b.campos });
+      setC({ ...camposIniciales(''), ...b.campos });
       setConConsulta(b.conConsulta ?? true);
       setConsulta({ ...consultaVacia(usuario?.id ?? ''), ...b.consulta });
       setElegido(b.elegido ?? null);
@@ -148,10 +141,10 @@ export function ContactoForm({
     c.nombreCompleto,
     permitirConsulta && !elegido,
   );
-  const sinDocumento = c.tipoDocumentoCodigo === SIN_DOC;
-  const documentoOk = sinDocumento
-    ? soloDigitos(c.telefono).length >= 6
-    : c.tipoDocumentoCodigo !== '' && c.numeroDocumento.trim() !== '';
+  // Con DNI, CUIT, pasaporte o al menos teléfono alcanza para identificarlo ("sin documentar").
+  const documentosBien = !errorDni(c.dni) && !errorCuit(c.cuit);
+  const sinDocumento = !c.dni.trim() && !c.cuit.trim() && !c.pasaporte.trim();
+  const documentoOk = documentosBien && (!sinDocumento || soloDigitos(c.telefono).length >= 6);
   const consultaOk = !conConsulta || consulta.operacion !== null;
   const valido = elegido
     ? consulta.operacion !== null
@@ -159,7 +152,7 @@ export function ContactoForm({
 
   function empezarDeCero() {
     descartar();
-    setC(camposIniciales('', SIN_DOC));
+    setC(camposIniciales(''));
     setConConsulta(true);
     setConsulta(consultaVacia(usuario?.id ?? ''));
     setElegido(null);
@@ -184,8 +177,11 @@ export function ContactoForm({
       }
       const contacto = await apiPost<Contacto>('/contactos', {
         tipoPersona: c.tipoPersona,
-        tipoDocumentoCodigo: c.tipoDocumentoCodigo,
-        numeroDocumento: sinDocumento ? soloDigitos(c.telefono) : c.numeroDocumento.trim(),
+        dni: c.dni.trim() || undefined,
+        cuit: c.cuit.trim() || undefined,
+        ...(c.pasaporte.trim()
+          ? { tipoDocumentoCodigo: 'PASAPORTE', numeroDocumento: c.pasaporte.trim() }
+          : {}),
         nombreCompleto: c.nombreCompleto.trim(),
         email: c.email.trim() || undefined,
         telefono: c.telefono.trim() || undefined,
@@ -229,7 +225,7 @@ export function ContactoForm({
       </label>
       <div className={styles.formGrid}>
         <label>
-          Teléfono{permitirConsulta && sinDocumento ? '' : ' (opcional)'}
+          Teléfono{sinDocumento ? '' : ' (opcional)'}
           <input
             type="tel"
             inputMode="tel"
@@ -269,34 +265,37 @@ export function ContactoForm({
           </select>
         </label>
         <label>
-          Tipo de documento
-          <select
-            value={c.tipoDocumentoCodigo}
-            onChange={(e) => set('tipoDocumentoCodigo', e.target.value)}
-          >
-            <option value="">Elegir…</option>
-            {tiposDocumento.map((t) => (
-              <option key={t.id} value={t.codigo}>
-                {t.etiqueta}
-              </option>
-            ))}
-          </select>
+          Pasaporte u otro documento (opcional)
+          <input value={c.pasaporte} onChange={(e) => set('pasaporte', e.target.value)} />
         </label>
       </div>
-      {sinDocumento ? (
-        <p className={styles.nota}>
-          Sin documento por ahora: se identifica por el teléfono. El DNI o CUIT se carga después,
-          cuando haga falta.
-        </p>
-      ) : (
+      <div className={styles.formGrid}>
         <label>
-          Número de documento
+          DNI (opcional)
           <input
-            value={c.numeroDocumento}
-            onChange={(e) => set('numeroDocumento', e.target.value)}
-            placeholder="Ej. 30712345678"
+            inputMode="numeric"
+            value={c.dni}
+            onChange={(e) => set('dni', e.target.value)}
+            placeholder="30.123.456"
           />
+          {errorDni(c.dni) && <span className={styles.error}>{errorDni(c.dni)}</span>}
         </label>
+        <label>
+          CUIT / CUIL (opcional)
+          <input
+            inputMode="numeric"
+            value={c.cuit}
+            onChange={(e) => set('cuit', e.target.value)}
+            placeholder="20-30123456-1"
+          />
+          {errorCuit(c.cuit) && <span className={styles.error}>{errorCuit(c.cuit)}</span>}
+        </label>
+      </div>
+      {sinDocumento && (
+        <p className={styles.nota}>
+          Sin documento por ahora: se identifica por el teléfono. El DNI o el CUIT (o los dos) se
+          cargan después, cuando haga falta.
+        </p>
       )}
     </>
   );

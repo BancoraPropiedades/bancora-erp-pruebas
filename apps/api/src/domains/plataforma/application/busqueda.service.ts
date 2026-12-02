@@ -68,7 +68,7 @@ export class BusquedaService {
         WHERE deleted_at IS NULL AND (
           ${norm(col('nombre_completo'))} LIKE ${contiene}
           OR ${norm(col('email'))} LIKE ${contiene}
-          ${porDigitos ? Prisma.sql`OR regexp_replace(coalesce(telefono, ''), '\\D', '', 'g') LIKE ${porDigitos} OR regexp_replace(numero_documento, '\\D', '', 'g') LIKE ${porDigitos}` : Prisma.empty}
+          ${porDigitos ? Prisma.sql`OR regexp_replace(coalesce(telefono, ''), '\\D', '', 'g') LIKE ${porDigitos} OR regexp_replace(numero_documento, '\\D', '', 'g') LIKE ${porDigitos} OR coalesce(dni, '') LIKE ${porDigitos} OR coalesce(cuit, '') LIKE ${porDigitos}` : Prisma.empty}
         )
         ORDER BY (${norm(col('nombre_completo'))} LIKE ${empieza}) DESC, nombre_completo
         LIMIT ${POR_GRUPO}`,
