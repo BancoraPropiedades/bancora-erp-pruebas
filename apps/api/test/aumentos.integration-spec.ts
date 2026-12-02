@@ -147,4 +147,13 @@ describe('Aumentos por índice y compraventa (integración HTTP real)', () => {
     const propietario = await valor('rol_contacto', 'propietario');
     expect(await prisma.asignacionRol.count({ where: { contactoId: c.comprador1, rolId: propietario, vigenteHasta: null } })).toBe(1);
   });
+
+  it('eliminar el alquiler: solo administradores; el contrato queda', async () => {
+    const ruta = `/api/contratos/${contratoId}/alquiler`;
+    expect((await agente.delete(ruta)).status).toBe(403);
+    expect((await admin.delete(ruta)).status).toBe(200);
+    expect((await agente.get(ruta)).status).toBe(404);
+    expect((await agente.get(`/api/contratos/${contratoId}`)).status).toBe(200);
+    expect((await admin.delete(ruta)).status).toBe(404);
+  });
 });

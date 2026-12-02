@@ -10,6 +10,7 @@ import { Badge, Card, Tabs } from '@/shared/ui';
 import { NuevaOfertaButton } from '../ofertas/OfertaFormButton';
 import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
+import { EliminarAlquilerButton } from './EliminarAlquilerButton';
 import { ConfigurarAumentosButton, ProximoAumento, textoFrecuencia } from './AumentosAlquiler';
 import { BitacoraPropiedad } from './BitacoraPropiedad';
 import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
@@ -425,6 +426,10 @@ export function PropiedadDetail({
               <div className={styles.sectionHeader}>
                 <span className={styles.rowTitle}>Alquiler activo</span>
                 <Badge variant="success">Activo</Badge>
+                <EliminarAlquilerButton
+                  contratoId={contratoConAlquiler.id}
+                  direccion={`${direccion}${propiedad.direccionUnidad ? `, ${propiedad.direccionUnidad}` : ''}`}
+                />
               </div>
               <p className={styles.rowMeta}>
                 Contrato firmado {formatDia(contratoConAlquiler.fechaFirma)} —{' '}
