@@ -1,5 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
+import { AccessRole } from '@infrastructure/permissions/access-role.enum';
+import { Roles } from '@infrastructure/permissions/roles.decorator';
 import { AlquileresService } from '../application/alquileres.service';
 import { ContratosService } from '../application/contratos.service';
 import { ActivarAlquilerDto } from './dto/activar-alquiler.dto';
@@ -57,5 +59,12 @@ export class ContratosController {
     @CurrentUserId() actorId: string,
   ) {
     return this.alquileres.activar(id, dto, actorId);
+  }
+
+  /** Eliminar un alquiler de prueba o cargado por error (solo administradores; sin cobros). */
+  @Delete(':id/alquiler')
+  @Roles(AccessRole.ADMINISTRADOR)
+  eliminarAlquiler(@Param('id', ParseUUIDPipe) id: string, @CurrentUserId() actorId: string) {
+    return this.alquileres.eliminar(id, actorId);
   }
 }

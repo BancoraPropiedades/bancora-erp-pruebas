@@ -35,6 +35,48 @@ export class AlquileresService {
     return alquiler;
   }
 
+  /**
+   * Eliminar un alquiler cargado por error o de prueba (2026-12-02, pedido
+   * del usuario; solo administradores). Se borra con sus montos (condiciones
+   * económicas); el contrato queda. Si ya tiene cobros o movimientos de
+   * Tesorería no se puede: habría plata registrada sin su alquiler.
+   */
+  async eliminar(contratoId: string, actorId: string) {
+    const alquiler = await this.prisma.alquiler.findUnique({
+      where: { contratoId },
+      include: { condicionesEconomicas: { include: { moneda: true } }, _count: { select: { cobranzas: true, movimientosFinancieros: true } } },
+    });
+    if (!alquiler) throw new NotFoundException('Este contrato no tiene un Alquiler activado.');
+    const { cobranzas, movimientosFinancieros } = alquiler._count;
+    if (cobranzas || movimientosFinancieros) {
+      throw new ConflictException(
+        `Este alquiler ya tiene ${cobranzas} cobro(s) y ${movimientosFinancieros} movimiento(s) en Tesorería: no se puede eliminar. Anulá esos registros primero.`,
+      );
+    }
+    await this.prisma.$transaction([
+      this.prisma.alquilerCondicionEconomica.deleteMany({ where: { alquilerId: alquiler.id } }),
+      this.prisma.alquiler.delete({ where: { id: alquiler.id } }),
+    ]);
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'alquiler.eliminado',
+      entityType: 'Alquiler',
+      entityId: alquiler.id,
+      before: {
+        contratoId,
+        montos: alquiler.condicionesEconomicas.map((c) => ({
+          monto: c.monto.toString(),
+          moneda: c.moneda.codigo,
+          desde: c.vigenteDesde,
+          hasta: c.vigenteHasta,
+        })),
+      },
+      occurredAt: new Date(),
+    });
+    return { eliminado: true };
+  }
+
   async activar(contratoId: string, dto: ActivarAlquilerDto, actorId: string) {
     const contrato = await this.prisma.contrato.findUnique({
       where: { id: contratoId },
