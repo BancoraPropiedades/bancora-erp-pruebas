@@ -412,6 +412,10 @@ export interface Contrato {
   depositoImporte: string | null;
   depositoMoneda: CatalogoValor | null;
   comisionPorcentaje: string | null;
+  /** Comisión (2026-12-02): % del canon, suma fija por mes de alquiler cobrado o sin comisión. */
+  comisionTipo?: 'PORCENTAJE' | 'FIJA' | 'NINGUNA';
+  comisionMonto?: string | null;
+  comisionMoneda?: CatalogoValor | null;
   partes: ContratoParte[];
   eventos: ContratoEvento[];
   alquiler: Alquiler | null;

@@ -19,7 +19,8 @@ import { NotasPersonales } from '@/features/notas-personales/NotasPersonales';
 import { ArchivarPropiedadButton } from './ArchivarPropiedadButton';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
-import { NuevaTitularidadButton } from './NuevaTitularidadButton';
+import { EditarContratoButton } from './EditarContratoButton';
+import { EditarPropietariosButton } from './EditarPropietariosButton';
 import { NuevoContratoButton } from './NuevoContratoButton';
 import { ContactoFila } from './ContactoFila';
 import { inquilinosDe } from './ocupantes';
@@ -268,7 +269,7 @@ export function PropiedadDetail({
                 Titularidad vigente:{' '}
                 {titularesVigentes.reduce((s, t) => s + Number(t.porcentaje), 0)}%
               </span>
-              <NuevaTitularidadButton propiedadId={propiedad.id} />
+              <EditarPropietariosButton propiedadId={propiedad.id} titulares={titularesVigentes} />
             </div>
             <ul className={styles.list}>
               {titularidades.map((t) => (
@@ -360,7 +361,10 @@ export function PropiedadDetail({
                   {c.tipoContrato === 'LOCACION' ? 'Locación' : 'Venta'} — firmado{' '}
                   {formatDia(c.fechaFirma)}
                 </span>
-                <Badge variant={varianteEstado(c.estado)}>{c.estado.replace('_', ' ')}</Badge>
+                <span className={styles.contratoAcciones}>
+                  <Badge variant={varianteEstado(c.estado)}>{c.estado.replace('_', ' ')}</Badge>
+                  <EditarContratoButton contrato={c} />
+                </span>
               </div>
               <div className={styles.contratoPartes}>
                 {c.partes.map((p) => (
@@ -380,10 +384,16 @@ export function PropiedadDetail({
                     <dd>{formatMonto(c.depositoImporte, c.depositoMoneda?.codigo)}</dd>
                   </>
                 )}
-                {c.comisionPorcentaje && (
+                {c.tipoContrato === 'LOCACION' && (
                   <>
-                    <dt>Comisión Báncora</dt>
-                    <dd>{c.comisionPorcentaje}%</dd>
+                    <dt>Comisión Bancora</dt>
+                    <dd>
+                      {c.comisionTipo === 'FIJA'
+                        ? `${formatMonto(c.comisionMonto, c.comisionMoneda?.codigo)} por mes`
+                        : c.comisionTipo === 'NINGUNA'
+                          ? 'Sin comisión'
+                          : `${Number(c.comisionPorcentaje)}%`}
+                    </dd>
                   </>
                 )}
               </dl>

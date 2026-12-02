@@ -1,0 +1,218 @@
+import type { INestApplication } from '@nestjs/common';
+import { ComercialModule } from '@domains/comercial/comercial.module';
+import { OperacionInmobiliariaModule } from '@domains/operacion-inmobiliaria/operacion-inmobiliaria.module';
+import type { PrismaService } from '@infrastructure/persistence/prisma.service';
+import { crearAppHttp, type Navegador, sesion, usuariosSeed } from './helpers/app-http';
+
+/**
+ * Contratos (2026-12-02), por HTTP real: el caso "Morel 8035, 2" (propietario
+ * cargado hoy en el panel, contrato firmado antes), comisión fija, varios
+ * inquilinos y garantes, edición del contrato y edición de propietarios
+ * (solo administradores).
+ */
+describe('Contratos y propietarios (integración HTTP real)', () => {
+  const RUN = `TEST-CTR-${Date.now()}`;
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let admin: Navegador;
+  let agente: Navegador;
+  let propiedadId: string;
+  const c: Record<string, string> = {};
+  let contratoId: string;
+
+  const valor = async (tipo: string, codigo: string) =>
+    (
+      await prisma.catalogoValor.findFirstOrThrow({
+        where: { codigo, catalogoTipo: { codigo: tipo } },
+      })
+    ).id;
+  const hoy = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+
+  beforeAll(async () => {
+    ({ app, prisma } = await crearAppHttp([ComercialModule, OperacionInmobiliariaModule]));
+    const usuarios = await usuariosSeed(prisma);
+    admin = await sesion(app, usuarios.admin.email);
+    agente = await sesion(app, usuarios.agente.email);
+    const dni = await valor('tipo_documento', 'DNI');
+    for (const nombre of [
+      'duena',
+      'inquilino1',
+      'inquilino2',
+      'garante1',
+      'garante2',
+      'otroDueno',
+    ]) {
+      c[nombre] = (
+        await prisma.contacto.create({
+          data: {
+            tipoPersona: 'FISICA',
+            tipoDocumentoId: dni,
+            numeroDocumento: `${RUN}-${nombre}`,
+            nombreCompleto: `${RUN} ${nombre}`,
+          },
+        })
+      ).id;
+    }
+    propiedadId = (
+      await prisma.propiedad.create({
+        data: {
+          tipoPropiedadId: await valor('tipo_propiedad', 'departamento'),
+          direccionCalle: `${RUN} Morel`,
+          direccionAltura: '8035',
+        },
+      })
+    ).id;
+  }, 30_000);
+
+  afterAll(async () => {
+    const contactos = Object.values(c);
+    await prisma.contratoParte.deleteMany({ where: { contrato: { propiedadId } } });
+    await prisma.contrato.deleteMany({ where: { propiedadId } });
+    await prisma.titularidad.deleteMany({ where: { propiedadId } });
+    await prisma.asignacionRol.deleteMany({ where: { contactoId: { in: contactos } } });
+    await prisma.propiedad.deleteMany({ where: { id: propiedadId } });
+    await prisma.contacto.deleteMany({ where: { id: { in: contactos } } });
+    await prisma.$disconnect();
+    await app.close();
+  });
+
+  it('el primer propietario lo carga cualquiera, con fecha de hoy', async () => {
+    const res = await agente
+      .post('/api/titularidades')
+      .send({ propiedadId, contactoId: c.duena, porcentaje: 100 });
+    expect(res.status).toBe(201);
+  });
+
+  it('caso Morel: contrato firmado antes de cargar al propietario → se guarda igual', async () => {
+    const res = await agente.post('/api/contratos').send({
+      tipoContrato: 'LOCACION',
+      propiedadId,
+      fechaFirma: '2025-03-01',
+      fechaInicio: '2025-03-01',
+      fechaFin: '2028-02-29',
+      comisionTipo: 'FIJA',
+      comisionMonto: 50000,
+      comisionMonedaCodigo: 'ARS',
+      partes: [
+        { contactoId: c.duena, rolCodigo: 'propietario' },
+        { contactoId: c.inquilino1, rolCodigo: 'inquilino' },
+        { contactoId: c.inquilino2, rolCodigo: 'inquilino' },
+        { contactoId: c.garante1, rolCodigo: 'garante' },
+      ],
+    });
+    expect(res.status).toBe(201);
+    contratoId = res.body.id;
+    expect(res.body).toMatchObject({
+      comisionTipo: 'FIJA',
+      comisionMonto: '50000',
+      comisionMoneda: { codigo: 'ARS' },
+    });
+    expect(
+      res.body.partes.filter(
+        (p: { rolEnContrato: { codigo: string } }) => p.rolEnContrato.codigo === 'inquilino',
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('un propietario que no es titular se rechaza con su nombre, no con su id', async () => {
+    const res = await agente.post('/api/contratos').send({
+      tipoContrato: 'LOCACION',
+      propiedadId,
+      fechaFirma: hoy,
+      comisionTipo: 'NINGUNA',
+      partes: [
+        { contactoId: c.otroDueno, rolCodigo: 'propietario' },
+        { contactoId: c.inquilino1, rolCodigo: 'inquilino' },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain(`${RUN} otroDueno`);
+    expect(res.body.message).not.toContain(c.otroDueno);
+  });
+
+  it('una locación sin comisión elegida pide elegirla; porcentaje sigue funcionando', async () => {
+    const base = {
+      tipoContrato: 'LOCACION',
+      propiedadId,
+      fechaFirma: hoy,
+      partes: [
+        { contactoId: c.duena, rolCodigo: 'propietario' },
+        { contactoId: c.inquilino1, rolCodigo: 'inquilino' },
+      ],
+    };
+    expect((await agente.post('/api/contratos').send(base)).status).toBe(400);
+    const pct = await agente.post('/api/contratos').send({ ...base, comisionPorcentaje: 8 });
+    expect(pct.status).toBe(201);
+    expect(pct.body.comisionTipo).toBe('PORCENTAJE');
+  });
+
+  it('editar el contrato: cambiar un garante, sacar un inquilino y pasar a porcentaje', async () => {
+    const res = await agente.patch(`/api/contratos/${contratoId}`).send({
+      comisionTipo: 'PORCENTAJE',
+      comisionPorcentaje: 7,
+      partes: [
+        { contactoId: c.duena, rolCodigo: 'propietario' },
+        { contactoId: c.inquilino1, rolCodigo: 'inquilino' },
+        { contactoId: c.garante2, rolCodigo: 'garante' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      comisionTipo: 'PORCENTAJE',
+      comisionPorcentaje: '7',
+      comisionMonto: null,
+    });
+    const roles = res.body.partes
+      .map(
+        (p: { contactoId: string; rolEnContrato: { codigo: string } }) =>
+          `${p.contactoId}:${p.rolEnContrato.codigo}`,
+      )
+      .sort();
+    expect(roles).toEqual(
+      [`${c.duena}:propietario`, `${c.inquilino1}:inquilino`, `${c.garante2}:garante`].sort(),
+    );
+    // Sin inquilino no queda un contrato válido.
+    const sinInquilino = await agente.patch(`/api/contratos/${contratoId}`).send({
+      partes: [
+        { contactoId: c.duena, rolCodigo: 'propietario' },
+        { contactoId: c.garante2, rolCodigo: 'garante' },
+      ],
+    });
+    expect(sinInquilino.status).toBe(400);
+  });
+
+  it('propietarios: un agente ya no los cambia; un administrador los edita de una vez', async () => {
+    expect(
+      (
+        await agente
+          .post('/api/titularidades')
+          .send({ propiedadId, contactoId: c.otroDueno, porcentaje: 10 })
+      ).status,
+    ).toBe(403);
+    const actuales = await admin.get('/api/titularidades').query({ propiedadId, vigentes: 'true' });
+    const duena = actuales.body[0];
+    expect(
+      (await agente.put(`/api/titularidades/propiedad/${propiedadId}`).send({ titulares: [] }))
+        .status,
+    ).toBe(403);
+
+    // Corregir la fecha desde (el caso Morel, arreglado a mano) y sumar un co-titular.
+    const res = await admin.put(`/api/titularidades/propiedad/${propiedadId}`).send({
+      titulares: [
+        { id: duena.id, contactoId: c.duena, porcentaje: 60, vigenteDesde: '2020-01-01' },
+        { contactoId: c.otroDueno, porcentaje: 40, vigenteDesde: '2020-01-01' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.map((t: { porcentaje: string }) => Number(t.porcentaje)).sort()).toEqual([
+      40, 60,
+    ]);
+    const pasaDe100 = await admin.put(`/api/titularidades/propiedad/${propiedadId}`).send({
+      titulares: [
+        { id: duena.id, contactoId: c.duena, porcentaje: 70, vigenteDesde: '2020-01-01' },
+        { contactoId: c.garante1, porcentaje: 40, vigenteDesde: '2020-01-01' },
+      ],
+    });
+    expect(pasaDe100.status).toBe(400);
+  });
+});

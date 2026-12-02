@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Post, Query, ParseUUIDPipe } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, ParseUUIDPipe } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { AlquileresService } from '../application/alquileres.service';
 import { ContratosService } from '../application/contratos.service';
 import { ActivarAlquilerDto } from './dto/activar-alquiler.dto';
 import { CrearContratoDto } from './dto/crear-contrato.dto';
+import { EditarContratoDto } from './dto/editar-contrato.dto';
 
 /**
  * Requiere sesión real en todos los métodos, lecturas incluidas (2026-09-24:
@@ -32,6 +33,16 @@ export class ContratosController {
   @Post()
   crear(@Body() dto: CrearContratoDto, @CurrentUserId() actorId: string) {
     return this.contratos.crear(dto, actorId);
+  }
+
+  /** Editar fechas, depósito, comisión o partes (2026-12-02). */
+  @Patch(':id')
+  editar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EditarContratoDto,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.contratos.editar(id, dto, actorId);
   }
 
   @Get(':id/alquiler')

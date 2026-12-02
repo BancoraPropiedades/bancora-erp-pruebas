@@ -1,13 +1,93 @@
 import { calcularLiquidacion, convertir, rangoDelMes } from './liquidacion-calculo';
 
 describe('calcularLiquidacion', () => {
+  it('comisión fija: una vez por contrato y mes de canon, × titularidad, nunca más que lo cobrado', () => {
+    const fija = { clave: 'c1:2026-11', monto: 60000, monedaCodigo: 'ARS' };
+    const r = calcularLiquidacion({
+      moneda: 'ARS',
+      tipoCambio: null,
+      porcentajeTitularidad: 50,
+      cobranzas: [
+        // El canon pagado en dos partes: la fija se cobra una sola vez.
+        {
+          importe: 300000,
+          monedaCodigo: 'ARS',
+          comisionPorcentaje: 0,
+          comisionFija: fija,
+          esCanon: true,
+        },
+        {
+          importe: 200000,
+          monedaCodigo: 'ARS',
+          comisionPorcentaje: 0,
+          comisionFija: fija,
+          esCanon: true,
+        },
+        // Expensas del mismo contrato: no llevan comisión fija.
+        {
+          importe: 80000,
+          monedaCodigo: 'ARS',
+          comisionPorcentaje: 0,
+          comisionFija: fija,
+          esCanon: false,
+        },
+      ],
+      gastos: [],
+    });
+    expect(r.cobranzas.map((c) => c.comision?.toString())).toEqual(['30000', '0', '0']);
+    expect(r.comision.toString()).toBe('30000');
+
+    const tope = calcularLiquidacion({
+      moneda: 'ARS',
+      tipoCambio: null,
+      porcentajeTitularidad: 100,
+      cobranzas: [
+        {
+          importe: 10000,
+          monedaCodigo: 'ARS',
+          comisionPorcentaje: 0,
+          comisionFija: fija,
+          esCanon: true,
+        },
+      ],
+      gastos: [],
+    });
+    expect(tope.comision.toString()).toBe('10000');
+  });
+
+  it('comisión fija en otra moneda: sin tipo de cambio no se puede cerrar', () => {
+    const r = calcularLiquidacion({
+      moneda: 'ARS',
+      tipoCambio: null,
+      porcentajeTitularidad: 100,
+      cobranzas: [
+        {
+          importe: 500000,
+          monedaCodigo: 'ARS',
+          comisionPorcentaje: 0,
+          comisionFija: { clave: 'c', monto: 50, monedaCodigo: 'USD' },
+          esCanon: true,
+        },
+      ],
+      gastos: [],
+    });
+    expect(r.faltaTipoCambio).toBe(true);
+  });
+
   it('caso base: alquiler cobrado, comisión del contrato y un gasto que pagó Bancora', () => {
     const r = calcularLiquidacion({
       moneda: 'ARS',
       tipoCambio: null,
       porcentajeTitularidad: 100,
       cobranzas: [{ importe: 500000, monedaCodigo: 'ARS', comisionPorcentaje: 10 }],
-      gastos: [{ importe: 50000, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 100, pagador: 'BANCORA' }],
+      gastos: [
+        {
+          importe: 50000,
+          monedaCodigo: 'ARS',
+          porcentajeResponsablePropietario: 100,
+          pagador: 'BANCORA',
+        },
+      ],
     });
     expect(r.totalBruto.toString()).toBe('500000');
     expect(r.comision.toString()).toBe('50000');
@@ -23,7 +103,14 @@ describe('calcularLiquidacion', () => {
       tipoCambio: null,
       porcentajeTitularidad: 50,
       cobranzas: [{ importe: 400000, monedaCodigo: 'ARS', comisionPorcentaje: 8 }],
-      gastos: [{ importe: 30000, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 100, pagador: 'INQUILINO' }],
+      gastos: [
+        {
+          importe: 30000,
+          monedaCodigo: 'ARS',
+          porcentajeResponsablePropietario: 100,
+          pagador: 'INQUILINO',
+        },
+      ],
     });
     expect(r.totalBruto.toString()).toBe('200000');
     expect(r.comision.toString()).toBe('16000');
@@ -38,8 +125,18 @@ describe('calcularLiquidacion', () => {
       porcentajeTitularidad: 100,
       cobranzas: [{ importe: 100000, monedaCodigo: 'ARS', comisionPorcentaje: 0 }],
       gastos: [
-        { importe: 20000, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 0, pagador: 'BANCORA' },
-        { importe: 15000, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 100, pagador: 'PROPIETARIO' },
+        {
+          importe: 20000,
+          monedaCodigo: 'ARS',
+          porcentajeResponsablePropietario: 0,
+          pagador: 'BANCORA',
+        },
+        {
+          importe: 15000,
+          monedaCodigo: 'ARS',
+          porcentajeResponsablePropietario: 100,
+          pagador: 'PROPIETARIO',
+        },
       ],
     });
     expect(r.gastos.map((g) => g.seDescuenta)).toEqual([false, false]);
@@ -52,7 +149,14 @@ describe('calcularLiquidacion', () => {
       moneda: 'USD' as const,
       porcentajeTitularidad: 100,
       cobranzas: [{ importe: 1000, monedaCodigo: 'USD', comisionPorcentaje: 10 }],
-      gastos: [{ importe: 120000, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 100, pagador: 'BANCORA' as const }],
+      gastos: [
+        {
+          importe: 120000,
+          monedaCodigo: 'ARS',
+          porcentajeResponsablePropietario: 100,
+          pagador: 'BANCORA' as const,
+        },
+      ],
     };
     const sinTc = calcularLiquidacion({ ...entrada, tipoCambio: null });
     expect(sinTc.faltaTipoCambio).toBe(true);
@@ -71,7 +175,14 @@ describe('calcularLiquidacion', () => {
       tipoCambio: null,
       porcentajeTitularidad: 100,
       cobranzas: [],
-      gastos: [{ importe: 8000, monedaCodigo: 'ARS', porcentajeResponsablePropietario: 100, pagador: 'BANCORA' }],
+      gastos: [
+        {
+          importe: 8000,
+          monedaCodigo: 'ARS',
+          porcentajeResponsablePropietario: 100,
+          pagador: 'BANCORA',
+        },
+      ],
     });
     expect(r.totalNeto.toString()).toBe('-8000');
     expect(r.comisionPorcentajeAplicada).toBeNull();

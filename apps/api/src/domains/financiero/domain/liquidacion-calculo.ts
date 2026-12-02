@@ -10,7 +10,9 @@ const redondear = (v: Decimal) => v.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF
  *
  * Reglas (docs/01_5_DOMAIN_MODEL.md v1.6):
  * - Bruto = lo efectivamente COBRADO del período × % de titularidad (inv. 29, 32).
- * - Comisión = sobre ese bruto, con el % del contrato de cada cobranza (inv. 29).
+ * - Comisión = sobre ese bruto, con el % del contrato de cada cobranza (inv. 29);
+ *   o, si el contrato cobra una suma fija (2026-12-02), ese monto una sola vez
+ *   por contrato y mes de canon cobrado, × % de titularidad (nunca más que lo cobrado).
  * - Gastos = importe × % de responsabilidad del propietario × % de titularidad
  *   (§17-ter), salvo que lo haya pagado el propio propietario: ya salió de su
  *   bolsillo y descontarlo de nuevo sería cobrárselo dos veces.
@@ -24,8 +26,15 @@ export type MonedaLiquidacion = 'ARS' | 'USD';
 export interface CobranzaACalcular {
   importe: Prisma.Decimal.Value;
   monedaCodigo: string;
-  /** % de comisión del contrato de la cobranza (0 si no tiene). */
+  /** % de comisión del contrato de la cobranza (0 si no tiene, o si es fija). */
   comisionPorcentaje: Prisma.Decimal.Value;
+  /**
+   * Comisión fija por mes (2026-12-02): se cobra una vez por `clave`
+   * (contrato + mes), en la primera cobranza de canon de ese mes.
+   */
+  comisionFija?: { clave: string; monto: Prisma.Decimal.Value; monedaCodigo: string } | null;
+  /** La cobranza es de canon (la comisión fija solo va sobre el alquiler). */
+  esCanon?: boolean;
 }
 
 export interface GastoACalcular {
@@ -90,6 +99,7 @@ export function calcularLiquidacion(e: EntradaLiquidacion): ResultadoLiquidacion
   let totalBruto = D(0);
   let comision = D(0);
   let totalGastos = D(0);
+  const fijasCobradas = new Set<string>();
 
   const cobranzas = e.cobranzas.map((c): LineaCobranzaCalculada => {
     const importeConvertido = convertir(c.importe, c.monedaCodigo, e.moneda, e.tipoCambio);
@@ -98,7 +108,24 @@ export function calcularLiquidacion(e: EntradaLiquidacion): ResultadoLiquidacion
       return { importeConvertido: null, importeImputado: null, comision: null };
     }
     const importeImputado = redondear(importeConvertido.mul(titularidad));
-    const comisionLinea = redondear(importeImputado.mul(D(c.comisionPorcentaje)).div(CIEN));
+    let comisionLinea = redondear(importeImputado.mul(D(c.comisionPorcentaje)).div(CIEN));
+    if (c.comisionFija) {
+      comisionLinea = D(0);
+      if (c.esCanon && !fijasCobradas.has(c.comisionFija.clave)) {
+        const fija = convertir(
+          c.comisionFija.monto,
+          c.comisionFija.monedaCodigo,
+          e.moneda,
+          e.tipoCambio,
+        );
+        if (!fija) faltaTipoCambio = true;
+        else {
+          fijasCobradas.add(c.comisionFija.clave);
+          const imputada = redondear(fija.mul(titularidad));
+          comisionLinea = imputada.gt(importeImputado) ? importeImputado : imputada;
+        }
+      }
+    }
     totalBruto = totalBruto.add(importeImputado);
     comision = comision.add(comisionLinea);
     return { importeConvertido, importeImputado, comision: comisionLinea };
@@ -112,7 +139,9 @@ export function calcularLiquidacion(e: EntradaLiquidacion): ResultadoLiquidacion
       return { importeConvertido: null, seDescuenta, importeImputado: seDescuenta ? null : D(0) };
     }
     const importeImputado = seDescuenta
-      ? redondear(importeConvertido.mul(D(g.porcentajeResponsablePropietario)).div(CIEN).mul(titularidad))
+      ? redondear(
+          importeConvertido.mul(D(g.porcentajeResponsablePropietario)).div(CIEN).mul(titularidad),
+        )
       : D(0);
     totalGastos = totalGastos.add(importeImputado);
     return { importeConvertido, seDescuenta, importeImputado };
@@ -125,7 +154,9 @@ export function calcularLiquidacion(e: EntradaLiquidacion): ResultadoLiquidacion
     totalGastos,
     comision,
     totalNeto: totalBruto.sub(totalGastos).sub(comision),
-    comisionPorcentajeAplicada: totalBruto.gt(0) ? comision.div(totalBruto).mul(CIEN).toDecimalPlaces(4) : null,
+    comisionPorcentajeAplicada: totalBruto.gt(0)
+      ? comision.div(totalBruto).mul(CIEN).toDecimalPlaces(4)
+      : null,
     faltaTipoCambio,
   };
 }

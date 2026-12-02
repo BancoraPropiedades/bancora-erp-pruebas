@@ -5,6 +5,10 @@ import { AsignacionesRolService } from '@domains/comercial/application/asignacio
 import { CATALOGO_TIPOS, ROL_CONTACTO } from '@domains/plataforma/domain/catalogo-tipos.const';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import type { CrearTitularidadDto } from '../infrastructure/dto/crear-titularidad.dto';
+import { errorPropietarios, type FilaPropietario } from '../domain/propietarios';
+
+/** "Hoy" en Argentina, YYYY-MM-DD. */
+const hoyISO = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 
 const INCLUDE_TITULARIDAD = { contacto: { include: { tipoDocumento: true } } } as const;
 
@@ -31,7 +35,11 @@ export class TitularidadesService {
   }
 
   /** Suma de porcentajes vigentes de una Propiedad en una fecha dada — invariante 14 del Domain Model. */
-  private async sumaVigente(propiedadId: string, enFecha: Date, excluirId?: string): Promise<number> {
+  private async sumaVigente(
+    propiedadId: string,
+    enFecha: Date,
+    excluirId?: string,
+  ): Promise<number> {
     const vigentes = await this.prisma.titularidad.findMany({
       where: {
         propiedadId,
@@ -46,9 +54,11 @@ export class TitularidadesService {
 
   async crear(dto: CrearTitularidadDto, actorId: string) {
     const propiedad = await this.prisma.propiedad.findUnique({ where: { id: dto.propiedadId } });
-    if (!propiedad || propiedad.deletedAt) throw new NotFoundException(`Propiedad ${dto.propiedadId} no existe.`);
+    if (!propiedad || propiedad.deletedAt)
+      throw new NotFoundException(`Propiedad ${dto.propiedadId} no existe.`);
     const contacto = await this.prisma.contacto.findUnique({ where: { id: dto.contactoId } });
-    if (!contacto || contacto.deletedAt) throw new NotFoundException(`Contacto ${dto.contactoId} no existe.`);
+    if (!contacto || contacto.deletedAt)
+      throw new NotFoundException(`Contacto ${dto.contactoId} no existe.`);
 
     const vigenteDesde = dto.vigenteDesde ? new Date(dto.vigenteDesde) : new Date();
 
@@ -64,11 +74,24 @@ export class TitularidadesService {
       // "Toda Titularidad presupone que el Contacto tiene, o adquiere junto
       // con la Titularidad, el rol de Contacto Propietario" (docs/01_5_DOMAIN_MODEL.md
       // §3) — se adquiere acá si todavía no lo tenía, en la misma transacción.
-      const yaEsPropietario = await this.asignacionesRol.obtenerVigente(dto.contactoId, ROL_CONTACTO.PROPIETARIO, vigenteDesde);
+      const yaEsPropietario = await this.asignacionesRol.obtenerVigente(
+        dto.contactoId,
+        ROL_CONTACTO.PROPIETARIO,
+        vigenteDesde,
+      );
       if (!yaEsPropietario) {
-        const rolPropietarioId = await this.catalogos.obtenerId(CATALOGO_TIPOS.ROL_CONTACTO, ROL_CONTACTO.PROPIETARIO);
+        const rolPropietarioId = await this.catalogos.obtenerId(
+          CATALOGO_TIPOS.ROL_CONTACTO,
+          ROL_CONTACTO.PROPIETARIO,
+        );
         await tx.asignacionRol.create({
-          data: { contactoId: dto.contactoId, rolId: rolPropietarioId, vigenteDesde, createdBy: actorId, updatedBy: actorId },
+          data: {
+            contactoId: dto.contactoId,
+            rolId: rolPropietarioId,
+            vigenteDesde,
+            createdBy: actorId,
+            updatedBy: actorId,
+          },
         });
         this.audit.record({
           actorId,
@@ -76,7 +99,11 @@ export class TitularidadesService {
           action: 'asignacion_rol.creada',
           entityType: 'AsignacionRol',
           entityId: dto.contactoId,
-          after: { contactoId: dto.contactoId, rol: ROL_CONTACTO.PROPIETARIO, origen: 'titularidad' },
+          after: {
+            contactoId: dto.contactoId,
+            rol: ROL_CONTACTO.PROPIETARIO,
+            origen: 'titularidad',
+          },
           occurredAt: new Date(),
         });
       }
@@ -98,7 +125,11 @@ export class TitularidadesService {
         action: 'titularidad.creada',
         entityType: 'Titularidad',
         entityId: titularidad.id,
-        after: { propiedadId: dto.propiedadId, contactoId: dto.contactoId, porcentaje: dto.porcentaje },
+        after: {
+          propiedadId: dto.propiedadId,
+          contactoId: dto.contactoId,
+          porcentaje: dto.porcentaje,
+        },
         occurredAt: new Date(),
       });
       return titularidad;
@@ -108,7 +139,8 @@ export class TitularidadesService {
   async cerrar(id: string, actorId: string) {
     const titularidad = await this.prisma.titularidad.findUnique({ where: { id } });
     if (!titularidad) throw new NotFoundException(`Titularidad ${id} no existe.`);
-    if (titularidad.vigenteHasta) throw new BadRequestException('Esta Titularidad ya está cerrada.');
+    if (titularidad.vigenteHasta)
+      throw new BadRequestException('Esta Titularidad ya está cerrada.');
 
     const actualizada = await this.prisma.titularidad.update({
       where: { id },
@@ -125,6 +157,134 @@ export class TitularidadesService {
       occurredAt: new Date(),
     });
     return actualizada;
+  }
+
+  /** ¿La propiedad ya tiene propietarios vigentes? (sin ninguno, cualquiera puede cargar el primero). */
+  async tienePropietarios(propiedadId: string): Promise<boolean> {
+    return (
+      (await this.prisma.titularidad.count({ where: { propiedadId, vigenteHasta: null } })) > 0
+    );
+  }
+
+  /**
+   * Editar los propietarios de una propiedad (2026-12-02, pedido del usuario:
+   * "acceder rápido a editar los propietarios sin pasar por una
+   * compraventa"; solo administradores). Recibe la lista final:
+   * - fila con `id`: corrige esa titularidad (porcentaje o fecha "desde") en el lugar;
+   * - fila sin `id`: titular nuevo (adquiere la etiqueta Propietario);
+   * - titular vigente que no está en la lista: se cierra hoy (queda en el historial).
+   * Todo en una transacción y en la auditoría, con el antes y el después.
+   */
+  async editarPropietarios(propiedadId: string, filas: FilaPropietario[], actorId: string) {
+    const propiedad = await this.prisma.propiedad.findUnique({
+      where: { id: propiedadId },
+      select: { deletedAt: true },
+    });
+    if (!propiedad || propiedad.deletedAt)
+      throw new NotFoundException(`Propiedad ${propiedadId} no existe.`);
+    const hoy = hoyISO();
+    const error = errorPropietarios(filas, hoy);
+    if (error) throw new BadRequestException(error);
+
+    const vigentes = await this.prisma.titularidad.findMany({
+      where: { propiedadId, vigenteHasta: null },
+    });
+    const porId = new Map(vigentes.map((t) => [t.id, t]));
+    for (const f of filas) {
+      if (f.id && !porId.has(f.id))
+        throw new BadRequestException(
+          'Uno de los propietarios ya no está vigente: recargá la página.',
+        );
+      if (f.id && porId.get(f.id)!.contactoId !== f.contactoId)
+        throw new BadRequestException(
+          'No se puede cambiar la persona de una titularidad: sacala y agregá a la otra.',
+        );
+    }
+    const contactoIds = filas.filter((f) => !f.id).map((f) => f.contactoId);
+    if (contactoIds.length) {
+      const existen = await this.prisma.contacto.count({
+        where: { id: { in: contactoIds }, deletedAt: null },
+      });
+      if (existen !== new Set(contactoIds).size)
+        throw new BadRequestException('Alguno de los contactos elegidos no existe.');
+    }
+    const quedan = new Set(filas.filter((f) => f.id).map((f) => f.id!));
+    const rolPropietarioId = await this.catalogos.obtenerId(
+      CATALOGO_TIPOS.ROL_CONTACTO,
+      ROL_CONTACTO.PROPIETARIO,
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const t of vigentes) {
+        if (!quedan.has(t.id)) {
+          const fin = new Date(`${hoy}T00:00:00Z`);
+          await tx.titularidad.update({
+            where: { id: t.id },
+            data: { vigenteHasta: fin < t.vigenteDesde ? t.vigenteDesde : fin, updatedBy: actorId },
+          });
+        }
+      }
+      for (const f of filas) {
+        const desde = new Date(`${f.vigenteDesde}T00:00:00Z`);
+        if (f.id) {
+          await tx.titularidad.update({
+            where: { id: f.id },
+            data: { porcentaje: f.porcentaje, vigenteDesde: desde, updatedBy: actorId },
+          });
+        } else {
+          await tx.titularidad.create({
+            data: {
+              propiedadId,
+              contactoId: f.contactoId,
+              porcentaje: f.porcentaje,
+              vigenteDesde: desde,
+              createdBy: actorId,
+              updatedBy: actorId,
+            },
+          });
+        }
+        // Todo propietario tiene la etiqueta Propietario (como al crear una titularidad).
+        const tiene = await tx.asignacionRol.findFirst({
+          where: { contactoId: f.contactoId, rolId: rolPropietarioId, vigenteHasta: null },
+          select: { id: true },
+        });
+        if (!tiene) {
+          await tx.asignacionRol.create({
+            data: {
+              contactoId: f.contactoId,
+              rolId: rolPropietarioId,
+              vigenteDesde: desde,
+              createdBy: actorId,
+              updatedBy: actorId,
+            },
+          });
+        }
+      }
+    });
+
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'propiedad.propietarios_editados',
+      entityType: 'Propiedad',
+      entityId: propiedadId,
+      before: {
+        titulares: vigentes.map((t) => ({
+          contactoId: t.contactoId,
+          porcentaje: t.porcentaje.toString(),
+          desde: t.vigenteDesde,
+        })),
+      },
+      after: {
+        titulares: filas.map((f) => ({
+          contactoId: f.contactoId,
+          porcentaje: f.porcentaje,
+          desde: f.vigenteDesde,
+        })),
+      },
+      occurredAt: new Date(),
+    });
+    return this.listarPorPropiedad(propiedadId, { soloVigentes: true });
   }
 
   /** Contactos con Titularidad vigente sobre una Propiedad en una fecha dada — usado por ContratosService para validar que todo Propietario de un Contrato tenga Titularidad vigente (regla cerrada de la microfase de definición de negocio). */
