@@ -30,3 +30,15 @@ export function errorPropietarios(filas: FilaPropietario[], hoyISO: string): str
     return `Los porcentajes suman ${Math.round(suma * 100) / 100}%: no pueden pasar del 100%.`;
   return null;
 }
+
+/**
+ * Compraventa (2026-12-02): el porcentaje que vendieron los vendedores se
+ * reparte en partes iguales entre los compradores, con dos decimales; el
+ * último absorbe el redondeo para que la suma dé exacto.
+ */
+export function repartirPorcentaje(total: number, compradores: number): number[] {
+  if (compradores < 1) return [];
+  const centavos = Math.round(total * 100);
+  const base = Math.floor(centavos / compradores);
+  return Array.from({ length: compradores }, (_, i) => (i === compradores - 1 ? centavos - base * (compradores - 1) : base) / 100);
+}

@@ -71,6 +71,7 @@ export const NAV_AREAS: NavArea[] = [
     tabs: [
       { slug: 'listado', label: 'Propiedades', route: '/propiedades' },
       { slug: 'ofertas', label: 'Ofertas', route: '/propiedades/ofertas' },
+      { slug: 'aumentos', label: 'Aumentos', route: '/propiedades/aumentos' },
       { slug: 'resumen', label: 'Resumen', route: '/propiedades/resumen' },
     ],
   },

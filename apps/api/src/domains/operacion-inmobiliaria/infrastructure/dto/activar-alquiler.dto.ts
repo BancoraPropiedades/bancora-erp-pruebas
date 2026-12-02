@@ -25,4 +25,18 @@ export class ActivarAlquilerDto {
   @Min(1)
   @Max(31)
   diaVencimiento!: number;
+
+  /** Cada cuántos meses aumenta (2026-12-02). Sin esto, no hay aumentos programados. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  frecuenciaAjusteMeses?: number;
+
+  /** Con índice "porcentaje_fijo": el porcentaje de cada aumento. */
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  @Max(1000)
+  porcentajeAjuste?: number;
 }
