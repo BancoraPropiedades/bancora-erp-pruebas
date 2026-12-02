@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { apiPatch } from '@/shared/lib/api/client';
+import { errorCuit, errorDni } from '@/shared/lib/documentos';
 import {
   CampoCumpleanos,
   cumpleanosDesde,
@@ -26,6 +27,8 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
   const [nombreCompleto, setNombreCompleto] = useState(contacto.nombreCompleto);
   const [email, setEmail] = useState(contacto.email ?? '');
   const [telefono, setTelefono] = useState(contacto.telefono ?? '');
+  const [dni, setDni] = useState(contacto.dni ?? '');
+  const [cuit, setCuit] = useState(contacto.cuit ?? '');
   const [direccionCalle, setDireccionCalle] = useState(contacto.direccionCalle ?? '');
   const [direccionAltura, setDireccionAltura] = useState(contacto.direccionAltura ?? '');
   const [direccionBarrio, setDireccionBarrio] = useState(contacto.direccionBarrio ?? '');
@@ -43,6 +46,9 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
         nombreCompleto,
         email: email || undefined,
         telefono: telefono || undefined,
+        // DNI y CUIT: vacío los borra (2026-12-02).
+        dni: dni.trim() || null,
+        cuit: cuit.trim() || null,
         direccionCalle: direccionCalle || undefined,
         direccionAltura: direccionAltura || undefined,
         direccionBarrio: direccionBarrio || undefined,
@@ -78,6 +84,28 @@ export function EditarContactoButton({ contacto }: { contacto: Contacto }) {
               <label>
                 Teléfono
                 <input value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+              </label>
+            </div>
+            <div className={styles.formGrid}>
+              <label>
+                DNI
+                <input
+                  inputMode="numeric"
+                  value={dni}
+                  onChange={(e) => setDni(e.target.value)}
+                  placeholder="30.123.456"
+                />
+                {errorDni(dni) && <span className={styles.error}>{errorDni(dni)}</span>}
+              </label>
+              <label>
+                CUIT / CUIL
+                <input
+                  inputMode="numeric"
+                  value={cuit}
+                  onChange={(e) => setCuit(e.target.value)}
+                  placeholder="20-30123456-1"
+                />
+                {errorCuit(cuit) && <span className={styles.error}>{errorCuit(cuit)}</span>}
               </label>
             </div>
             <div className={styles.formGrid}>

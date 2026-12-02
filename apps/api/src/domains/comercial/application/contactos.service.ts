@@ -17,6 +17,13 @@ import {
 } from '../infrastructure/dto/listar-contactos.query';
 import type { ActualizarContactoDto } from '../infrastructure/dto/actualizar-contacto.dto';
 import { errorFechaNacimiento } from '../domain/cumpleanos';
+import {
+  identidadPrincipal,
+  normalizarCuit,
+  normalizarDni,
+  soloDigitos,
+  type Identidad,
+} from '../domain/documentos';
 import { AsignacionesRolService } from './asignaciones-rol.service';
 
 const INCLUDE_ROLES_VIGENTES = {
@@ -75,6 +82,13 @@ export class ContactosService {
             OR: [
               { nombreCompleto: { contains: texto, mode: 'insensitive' } },
               { numeroDocumento: { contains: texto } },
+              // DNI y CUIT se guardan solo con dígitos: se buscan sin puntos ni guiones.
+              ...(texto.replace(/\D/g, '').length >= 4
+                ? [
+                    { dni: { contains: texto.replace(/\D/g, '') } },
+                    { cuit: { contains: texto.replace(/\D/g, '') } },
+                  ]
+                : []),
               { telefono: { contains: texto } },
               { email: { contains: texto, mode: 'insensitive' } },
             ],
@@ -135,17 +149,74 @@ export class ContactosService {
     }
   }
 
+  /** DNI y CUIT normalizados (solo dígitos) o 400 si están mal escritos; vacío = sin dato. */
+  private documentos(dni: string | null | undefined, cuit: string | null | undefined) {
+    const d = dni?.trim() ? normalizarDni(dni) : null;
+    if (dni?.trim() && !d) throw new BadRequestException('El DNI tiene que tener 7 u 8 números.');
+    const c = cuit?.trim() ? normalizarCuit(cuit) : null;
+    if (cuit?.trim() && !c)
+      throw new BadRequestException(
+        'El CUIT no es válido: revisá los 11 números (el último es el dígito verificador).',
+      );
+    return { dni: d, cuit: c };
+  }
+
+  /** Que el DNI o el CUIT no sean ya de otro contacto (con su nombre en el error). */
+  private async validarDocumentosLibres(
+    docs: { dni: string | null; cuit: string | null },
+    excluirId?: string,
+  ) {
+    for (const [campo, valor] of Object.entries(docs) as ['dni' | 'cuit', string | null][]) {
+      if (!valor) continue;
+      const otro = await this.prisma.contacto.findFirst({
+        where: { [campo]: valor, deletedAt: null, id: excluirId ? { not: excluirId } : undefined },
+        select: { id: true, nombreCompleto: true },
+      });
+      if (otro)
+        throw new ConflictException(
+          `Ese ${campo === 'dni' ? 'DNI' : 'CUIT'} ya es de ${otro.nombreCompleto} (id ${otro.id}).`,
+        );
+    }
+  }
+
   async crear(dto: CrearContactoDto, actorId: string) {
+    const docs = this.documentos(dto.dni, dto.cuit);
+    // Quien todavía manda el documento como tipo + número: si es un DNI o CUIT
+    // bien escrito, va también a su campo; si no, queda solo como principal (como antes).
+    if (!docs.dni && dto.tipoDocumentoCodigo === 'DNI' && dto.numeroDocumento)
+      docs.dni = normalizarDni(dto.numeroDocumento);
+    if (!docs.cuit && dto.tipoDocumentoCodigo === 'CUIT' && dto.numeroDocumento)
+      docs.cuit = normalizarCuit(dto.numeroDocumento);
+    let identidad: Identidad | null = identidadPrincipal({
+      ...docs,
+      esEmpresa: dto.tipoPersona === 'JURIDICA',
+    });
+    if (!identidad && dto.tipoDocumentoCodigo && dto.numeroDocumento?.trim()) {
+      identidad = {
+        tipoDocumentoCodigo: dto.tipoDocumentoCodigo,
+        numeroDocumento: dto.numeroDocumento.trim(),
+      };
+    }
+    if (!identidad && dto.telefono && soloDigitos(dto.telefono).length >= 6) {
+      identidad = { tipoDocumentoCodigo: 'SIN_DOC', numeroDocumento: soloDigitos(dto.telefono) };
+    }
+    if (!identidad)
+      throw new BadRequestException(
+        'Cargá el DNI, el CUIT, otro documento o al menos un teléfono.',
+      );
+    await this.validarDocumentosLibres(docs);
     const tipoDocumentoId = await this.catalogos.obtenerId(
       CATALOGO_TIPOS.TIPO_DOCUMENTO,
-      dto.tipoDocumentoCodigo,
+      identidad.tipoDocumentoCodigo,
     );
-    await this.validarUnicidad(tipoDocumentoId, dto.numeroDocumento);
+    await this.validarUnicidad(tipoDocumentoId, identidad.numeroDocumento);
     const contacto = await this.prisma.contacto.create({
       data: {
         tipoPersona: dto.tipoPersona,
         tipoDocumentoId,
-        numeroDocumento: dto.numeroDocumento,
+        numeroDocumento: identidad.numeroDocumento,
+        dni: docs.dni,
+        cuit: docs.cuit,
         nombreCompleto: dto.nombreCompleto,
         email: dto.email,
         telefono: dto.telefono,
@@ -166,8 +237,10 @@ export class ContactosService {
       entityId: contacto.id,
       after: {
         nombreCompleto: contacto.nombreCompleto,
-        tipoDocumento: dto.tipoDocumentoCodigo,
-        numeroDocumento: dto.numeroDocumento,
+        tipoDocumento: identidad.tipoDocumentoCodigo,
+        numeroDocumento: identidad.numeroDocumento,
+        dni: docs.dni,
+        cuit: docs.cuit,
       },
       occurredAt: new Date(),
     });
@@ -201,11 +274,48 @@ export class ContactosService {
     return { nacimientoDia: f.dia, nacimientoMes: f.mes, nacimientoAnio: f.anio };
   }
 
+  /**
+   * DNI/CUIT al editar: lo que no se manda no cambia. Si cambian, se
+   * recalcula la identificación principal; si se borran los dos y la
+   * principal era uno de ellos, pasa a "sin documentar" con el teléfono.
+   */
+  private async cambiosDeDocumentos(
+    actual: Awaited<ReturnType<ContactosService['obtener']>>,
+    dto: ActualizarContactoDto,
+  ) {
+    if (dto.dni === undefined && dto.cuit === undefined) return {};
+    const docs = this.documentos(
+      dto.dni === undefined ? actual.dni : dto.dni,
+      dto.cuit === undefined ? actual.cuit : dto.cuit,
+    );
+    await this.validarDocumentosLibres(docs, actual.id);
+    let identidad = identidadPrincipal({ ...docs, esEmpresa: actual.tipoPersona === 'JURIDICA' });
+    if (!identidad) {
+      const eraDniOCuit = ['DNI', 'CUIT'].includes(actual.tipoDocumento?.codigo ?? '');
+      if (!eraDniOCuit) return { dni: null, cuit: null };
+      const telefono = dto.telefono ?? actual.telefono;
+      if (!telefono || soloDigitos(telefono).length < 6) {
+        throw new BadRequestException(
+          'Sin DNI ni CUIT hace falta al menos un teléfono para identificarlo.',
+        );
+      }
+      identidad = { tipoDocumentoCodigo: 'SIN_DOC', numeroDocumento: soloDigitos(telefono) };
+    }
+    const tipoDocumentoId = await this.catalogos.obtenerId(
+      CATALOGO_TIPOS.TIPO_DOCUMENTO,
+      identidad.tipoDocumentoCodigo,
+    );
+    await this.validarUnicidad(tipoDocumentoId, identidad.numeroDocumento, actual.id);
+    return { ...docs, tipoDocumentoId, numeroDocumento: identidad.numeroDocumento };
+  }
+
   async actualizar(id: string, dto: ActualizarContactoDto, actorId: string) {
     const actual = await this.obtener(id);
+    const documentos = await this.cambiosDeDocumentos(actual, dto);
     const contacto = await this.prisma.contacto.update({
       where: { id },
       data: {
+        ...documentos,
         ...this.nacimiento(dto),
         nombreCompleto: dto.nombreCompleto,
         email: dto.email,
@@ -228,11 +338,15 @@ export class ContactosService {
         nombreCompleto: actual.nombreCompleto,
         email: actual.email,
         telefono: actual.telefono,
+        dni: actual.dni,
+        cuit: actual.cuit,
       },
       after: {
         nombreCompleto: contacto.nombreCompleto,
         email: contacto.email,
         telefono: contacto.telefono,
+        dni: contacto.dni,
+        cuit: contacto.cuit,
       },
       occurredAt: new Date(),
     });

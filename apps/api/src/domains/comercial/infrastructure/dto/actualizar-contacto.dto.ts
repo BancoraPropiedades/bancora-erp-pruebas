@@ -6,6 +6,17 @@ export class ActualizarContactoDto {
   @IsString()
   nombreCompleto?: string;
 
+  /** DNI y CUIT (2026-12-02): `null` o vacío lo borra; sin mandarlo, no cambia. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  dni?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  cuit?: string | null;
+
   @IsOptional()
   @IsEmail()
   email?: string;

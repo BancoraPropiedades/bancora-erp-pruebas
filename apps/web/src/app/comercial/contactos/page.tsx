@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { apiGetServidor } from '@/shared/lib/api/server';
 import type { CatalogoValor, Contacto } from '@/shared/lib/api/types';
 import { EtiquetaChip } from '@/features/etiquetas/EtiquetaChip';
+import { formatearCuit, formatearDni } from '@/shared/lib/documentos';
 import { DataTable } from '@/shared/ui';
 import { ContactosFiltros } from './ContactosFiltros';
 import { ImportarContactosButton } from './ImportarContactosButton';
@@ -94,7 +95,15 @@ export default async function ContactosPage({
                 <Link href={`/comercial/contactos/${contacto.id}`}>{contacto.nombreCompleto}</Link>
               </td>
               <td className={styles.tnum}>
-                {contacto.tipoDocumento?.etiqueta ?? '—'} {contacto.numeroDocumento}
+                {[
+                  contacto.dni && `DNI ${formatearDni(contacto.dni)}`,
+                  contacto.cuit && `CUIT ${formatearCuit(contacto.cuit)}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') ||
+                  (contacto.tipoDocumento?.codigo === 'SIN_DOC'
+                    ? '—'
+                    : `${contacto.tipoDocumento?.etiqueta ?? ''} ${contacto.numeroDocumento}`)}
               </td>
               <td className={styles.tnum}>{contacto.telefono ?? '—'}</td>
               <td>{contacto.email ?? '—'}</td>

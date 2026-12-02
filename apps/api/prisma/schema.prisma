@@ -201,6 +201,10 @@ model Contacto {
   tipoDocumento       CatalogoValor @relation("ContactoTipoDocumento", fields: [tipoDocumentoId], references: [id])
   numeroDocumento     String        @map("numero_documento")
   nombreCompleto      String        @map("nombre_completo")
+  /// DNI y CUIT, independientes (2026-12-02): se puede tener uno, otro o ambos. Solo dígitos.
+  /// La identificación principal (tipo + número) se deriva de ellos.
+  dni                 String?       @unique
+  cuit                String?       @unique
   email               String?
   telefono            String?
   direccionCalle      String?       @map("direccion_calle")
