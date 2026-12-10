@@ -225,19 +225,20 @@ model Contacto {
   createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  consultas              Consulta[]
-  conversaciones         Conversacion[]
-  asignacionesRol        AsignacionRol[]
-  titularidades          Titularidad[]
-  contratoPartes         ContratoParte[]
-  carteras               Cartera[]
-  movimientosFinancieros MovimientoFinanciero[]
-  tareas                 Tarea[]
-  eventosAgenda          EventoAgenda[]
-  liquidaciones          Liquidacion[]
-  interacciones          Interaccion[]
-  notasPersonales        NotaPersonal[]
-  cobrosProgramados      CobroProgramado[]
+  consultas                  Consulta[]
+  conversaciones             Conversacion[]
+  asignacionesRol            AsignacionRol[]
+  titularidades              Titularidad[]
+  contratoPartes             ContratoParte[]
+  carteras                   Cartera[]
+  movimientosFinancieros     MovimientoFinanciero[]
+  tareas                     Tarea[]
+  eventosAgenda              EventoAgenda[]
+  liquidaciones              Liquidacion[]
+  interacciones              Interaccion[]
+  notasPersonales            NotaPersonal[]
+  cobrosProgramados          CobroProgramado[]
+  comisionesComoBeneficiario ContratoComisionBeneficiario[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -756,6 +757,8 @@ model Contrato {
   tareas                 Tarea[]
   eventosAgenda          EventoAgenda[]
   cobrosProgramados      CobroProgramado[]
+  /// Quiénes se quedan con la comisión y en qué parte (2026-12-10).
+  comisionBeneficiarios  ContratoComisionBeneficiario[]
 
   @@index([propiedadId])
   @@index([tipoContrato, fechaInicio, fechaFin])
@@ -1824,4 +1827,20 @@ model IndiceValor {
 
   @@unique([indice, fecha])
   @@map("indices_valores")
+}
+
+/// Quién se queda con la comisión de un contrato (2026-12-10, pedido del
+/// usuario): uno o varios contactos con su porcentaje; entre todos suman 100.
+model ContratoComisionBeneficiario {
+  id         String   @id @default(uuid()) @db.Uuid
+  contratoId String   @map("contrato_id") @db.Uuid
+  contrato   Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  contactoId String   @map("contacto_id") @db.Uuid
+  contacto   Contacto @relation(fields: [contactoId], references: [id])
+  porcentaje Decimal  @db.Decimal(5, 2)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy  String?  @map("created_by") @db.Uuid
+
+  @@unique([contratoId, contactoId])
+  @@map("contrato_comision_beneficiarios")
 }

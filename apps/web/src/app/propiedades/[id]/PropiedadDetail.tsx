@@ -400,6 +400,16 @@ export function PropiedadDetail({
                     </dd>
                   </>
                 )}
+                {!!c.comisionBeneficiarios?.length && (
+                  <>
+                    <dt>Se queda la comisión</dt>
+                    <dd>
+                      {c.comisionBeneficiarios
+                        .map((b) => `${b.contacto.nombreCompleto} (${Number(b.porcentaje).toLocaleString('es-AR')} %)`)
+                        .join(' · ')}
+                    </dd>
+                  </>
+                )}
               </dl>
               <AgendaCobros cobros={c.cobrosProgramados ?? []} />
               {c.tipoContrato === 'LOCACION' && !c.alquiler && (

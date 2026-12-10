@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
@@ -13,7 +14,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { PagadorComision, TipoComision } from '@prisma/client';
-import { ContratoParteDto, DepositoPersonaDto } from './crear-contrato.dto';
+import { ComisionBeneficiarioDto, ContratoParteDto, DepositoPersonaDto } from './crear-contrato.dto';
 
 /**
  * Edición de un contrato (2026-12-02). Todo opcional: lo que no se manda no
@@ -67,6 +68,14 @@ export class EditarContratoDto {
   @IsOptional()
   @IsEnum(PagadorComision)
   comisionPagador?: PagadorComision;
+
+  /** Si viene, reemplaza la lista de quiénes se quedan con la comisión (vacía = nadie). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => ComisionBeneficiarioDto)
+  comisionBeneficiarios?: ComisionBeneficiarioDto[];
 
   /**
    * Si viene, reemplaza los depósitos: las cuotas todavía pendientes se
