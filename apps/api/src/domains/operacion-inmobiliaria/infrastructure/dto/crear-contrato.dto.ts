@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
@@ -30,6 +31,16 @@ export class ContratoParteDto {
  * paga y en cuántas cuotas mensuales desde el primer vencimiento. Genera la
  * agenda de cobros en Tesorería.
  */
+export class ComisionBeneficiarioDto {
+  @IsUUID()
+  contactoId!: string;
+
+  @IsNumber()
+  @Min(0.01)
+  @Max(100)
+  porcentaje!: number;
+}
+
 export class DepositoPersonaDto {
   @IsUUID()
   contactoId!: string;
@@ -120,6 +131,14 @@ export class CrearContratoDto {
   @IsOptional()
   @IsEnum(PagadorComision)
   comisionPagador?: PagadorComision;
+
+  /** Quiénes se quedan con la comisión y en qué parte (2026-12-10); entre todos, 100 %. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => ComisionBeneficiarioDto)
+  comisionBeneficiarios?: ComisionBeneficiarioDto[];
 
   /** Depósito en garantía por persona, en cuotas (2026-12-02). */
   @IsOptional()

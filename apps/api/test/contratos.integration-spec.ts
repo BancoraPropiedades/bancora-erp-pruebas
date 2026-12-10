@@ -295,4 +295,49 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
       expect(deposito.filter((x) => x.estado === 'ANULADO')).toHaveLength(3);
     });
   });
+
+  describe('Quién se queda con la comisión (2026-12-10)', () => {
+    let conBeneficiarios: string;
+    const base = () => ({
+      tipoContrato: 'LOCACION',
+      propiedadId,
+      fechaFirma: hoy,
+      comisionTipo: 'PORCENTAJE',
+      comisionPorcentaje: 8,
+      partes: [
+        { contactoId: c.duena, rolCodigo: 'propietario' },
+        { contactoId: c.inquilino2, rolCodigo: 'inquilino' },
+      ],
+    });
+
+    it('varias personas con su parte; tienen que sumar 100', async () => {
+      const mal = await agente
+        .post('/api/contratos')
+        .send({ ...base(), comisionBeneficiarios: [{ contactoId: c.otroDueno, porcentaje: 60 }, { contactoId: c.garante2, porcentaje: 30 }] });
+      expect(mal.status).toBe(400);
+      expect(mal.body.message).toContain('100');
+
+      const res = await agente
+        .post('/api/contratos')
+        .send({ ...base(), comisionBeneficiarios: [{ contactoId: c.otroDueno, porcentaje: 60 }, { contactoId: c.garante2, porcentaje: 40 }] });
+      expect(res.status).toBe(201);
+      conBeneficiarios = res.body.id;
+      const lista = res.body.comisionBeneficiarios as { contacto: { id: string }; porcentaje: string }[];
+      expect(lista.map((b) => [b.contacto.id, b.porcentaje])).toEqual([
+        [c.otroDueno, '60'],
+        [c.garante2, '40'],
+      ]);
+    });
+
+    it('editar reemplaza la lista; pasar a sin comisión la vacía', async () => {
+      const una = await agente
+        .patch(`/api/contratos/${conBeneficiarios}`)
+        .send({ comisionBeneficiarios: [{ contactoId: c.garante2, porcentaje: 100 }] });
+      expect(una.status).toBe(200);
+      expect(una.body.comisionBeneficiarios).toHaveLength(1);
+      const sin = await agente.patch(`/api/contratos/${conBeneficiarios}`).send({ comisionTipo: 'NINGUNA' });
+      expect(sin.status).toBe(200);
+      expect(sin.body.comisionBeneficiarios).toHaveLength(0);
+    });
+  });
 });

@@ -18,6 +18,13 @@ export interface Comision {
   monto: string;
   moneda: string;
   pagador: PagadorComision;
+  /** Quiénes se quedan con la comisión y en qué parte (2026-12-10). */
+  beneficiarios: Beneficiario[];
+}
+
+export interface Beneficiario {
+  contactoId: string;
+  porcentaje: string;
 }
 
 export const comisionInicial: Comision = {
@@ -26,28 +33,57 @@ export const comisionInicial: Comision = {
   monto: '',
   moneda: 'ARS',
   pagador: 'INQUILINO',
+  beneficiarios: [],
 };
+
+/** Reparte 100 % en partes iguales (dos decimales; el último absorbe el redondeo). */
+function repartirIgual(lista: Beneficiario[]): Beneficiario[] {
+  if (!lista.length) return lista;
+  const base = Math.floor(10000 / lista.length);
+  return lista.map((b, i) => ({
+    ...b,
+    porcentaje: String((i === lista.length - 1 ? 10000 - base * (lista.length - 1) : base) / 100),
+  }));
+}
+
+const sumaPartes = (lista: Beneficiario[]) =>
+  Math.round(lista.reduce((s, b) => s + (Number(b.porcentaje) || 0), 0) * 100) / 100;
+
+/** Lista completa: todos con persona elegida y sumando 100 (o nadie). */
+const beneficiariosCompletos = (lista: Beneficiario[]) =>
+  !lista.length || (lista.every((b) => b.contactoId && Number(b.porcentaje) > 0) && sumaPartes(lista) === 100);
+
+const beneficiariosParaApi = (lista: Beneficiario[]) =>
+  lista.map((b) => ({ contactoId: b.contactoId, porcentaje: Number(b.porcentaje) }));
 
 /** Para la API (alta o edición de contrato). */
 export function comisionParaApi(c: Comision) {
+  const comisionBeneficiarios = beneficiariosParaApi(c.beneficiarios);
   if (c.tipo === 'PORCENTAJE')
-    return { comisionTipo: c.tipo, comisionPorcentaje: Number(c.porcentaje) };
+    return { comisionTipo: c.tipo, comisionPorcentaje: Number(c.porcentaje), comisionBeneficiarios };
   if (c.tipo === 'FIJA')
-    return { comisionTipo: c.tipo, comisionMonto: Number(c.monto), comisionMonedaCodigo: c.moneda };
+    return {
+      comisionTipo: c.tipo,
+      comisionMonto: Number(c.monto),
+      comisionMonedaCodigo: c.moneda,
+      comisionBeneficiarios,
+    };
   if (c.tipo === 'UNICA')
     return {
       comisionTipo: c.tipo,
       comisionMonto: Number(c.monto),
       comisionMonedaCodigo: c.moneda,
       comisionPagador: c.pagador,
+      comisionBeneficiarios,
     };
   return { comisionTipo: c.tipo };
 }
 
 export const comisionCompleta = (c: Comision) =>
   c.tipo === 'NINGUNA' ||
-  (c.tipo === 'PORCENTAJE' && Number(c.porcentaje) > 0 && Number(c.porcentaje) <= 100) ||
-  ((c.tipo === 'FIJA' || c.tipo === 'UNICA') && Number(c.monto) > 0);
+  (beneficiariosCompletos(c.beneficiarios) &&
+    ((c.tipo === 'PORCENTAJE' && Number(c.porcentaje) > 0 && Number(c.porcentaje) <= 100) ||
+      ((c.tipo === 'FIJA' || c.tipo === 'UNICA') && Number(c.monto) > 0)));
 
 const MODOS: { tipo: TipoComision; etiqueta: string }[] = [
   { tipo: 'PORCENTAJE', etiqueta: 'Porcentaje' },
@@ -138,6 +174,85 @@ export function ComisionCampos({
           </select>
         </label>
       )}
+      {value.tipo !== 'NINGUNA' && (
+        <BeneficiariosCampos
+          value={value.beneficiarios}
+          onChange={(beneficiarios) => onChange({ ...value, beneficiarios })}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Quién se queda con la comisión (2026-12-10, pedido del usuario): uno o
+ * varios contactos con su parte. Al sumar o sacar a alguien se reparte en
+ * partes iguales; después cada parte se puede corregir a mano.
+ */
+function BeneficiariosCampos({
+  value,
+  onChange,
+}: {
+  value: Beneficiario[];
+  onChange: (lista: Beneficiario[]) => void;
+}) {
+  const suma = sumaPartes(value);
+  const cambiar = (i: number, cambio: Partial<Beneficiario>) =>
+    onChange(value.map((b, j) => (j === i ? { ...b, ...cambio } : b)));
+  return (
+    <div className={styles.beneficiarios}>
+      <span className={styles.formSectionTitle}>Quién se queda con la comisión</span>
+      {value.length === 0 && (
+        <p className={styles.ayudaSuave}>
+          Opcional: las personas (agentes, colegas) que se reparten la comisión, cada una con su parte.
+        </p>
+      )}
+      {value.map((b, i) => (
+        <div key={i} className={styles.beneficiarioFila}>
+          <ContactoSelector
+            value={b.contactoId}
+            onChange={(contactoId) => cambiar(i, { contactoId })}
+            excluirIds={value.filter((_, j) => j !== i && value[j]!.contactoId).map((x) => x.contactoId)}
+            textoQuitar="Cambiar"
+          />
+          <span className={styles.parteComision}>
+            <input
+              type="number"
+              min="0.01"
+              max="100"
+              step="0.01"
+              inputMode="decimal"
+              aria-label="Parte de la comisión (%)"
+              value={b.porcentaje}
+              onChange={(e) => cambiar(i, { porcentaje: e.target.value })}
+            />
+            %
+          </span>
+          <button
+            type="button"
+            className={styles.parteQuitar}
+            aria-label="Sacar"
+            onClick={() => onChange(repartirIgual(value.filter((_, j) => j !== i)))}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      {value.length > 0 && suma !== 100 && (
+        <p className={styles.error}>
+          Las partes suman {suma.toLocaleString('es-AR')} %: tienen que sumar 100 %.
+        </p>
+      )}
+      <div>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={value.some((b) => !b.contactoId) || value.length >= 10}
+          onClick={() => onChange(repartirIgual([...value, { contactoId: '', porcentaje: '' }]))}
+        >
+          + Agregar persona
+        </Button>
+      </div>
     </div>
   );
 }

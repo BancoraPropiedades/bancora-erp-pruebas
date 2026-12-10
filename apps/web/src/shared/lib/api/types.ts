@@ -466,6 +466,12 @@ export interface Contrato {
   comisionMoneda?: CatalogoValor | null;
   /** Con comisión única: quién la paga. */
   comisionPagador?: 'INQUILINO' | 'PROPIETARIO' | null;
+  /** Quiénes se quedan con la comisión y en qué parte (2026-12-10). */
+  comisionBeneficiarios?: {
+    id: string;
+    porcentaje: string;
+    contacto: { id: string; nombreCompleto: string };
+  }[];
   /** Agenda de cobros del contrato: depósito por persona en cuotas y comisión única (2026-12-02). */
   cobrosProgramados?: CobroProgramado[];
   partes: ContratoParte[];

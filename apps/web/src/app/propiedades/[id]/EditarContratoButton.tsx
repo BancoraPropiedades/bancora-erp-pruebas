@@ -79,6 +79,10 @@ export function EditarContratoButton({ contrato }: { contrato: Contrato }) {
       monto: contrato.comisionMonto ? String(Number(contrato.comisionMonto)) : '',
       moneda: contrato.comisionMoneda?.codigo ?? 'ARS',
       pagador: contrato.comisionPagador ?? 'INQUILINO',
+      beneficiarios: (contrato.comisionBeneficiarios ?? []).map((b) => ({
+        contactoId: b.contacto.id,
+        porcentaje: String(Number(b.porcentaje)),
+      })),
     });
     setError(null);
   }, [abierto, contrato, rolContraparte, depositosIniciales]);

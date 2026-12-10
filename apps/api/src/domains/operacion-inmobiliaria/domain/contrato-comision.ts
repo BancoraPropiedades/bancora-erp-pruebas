@@ -71,3 +71,21 @@ export function resolverComision(p: ComisionPedida, esLocacion: boolean): Comisi
     comisionPagador: null,
   };
 }
+
+/**
+ * Quién se queda con la comisión (2026-12-10, pedido del usuario): uno o
+ * varios contactos, cada uno con su parte. Sin nadie cargado no se asigna.
+ * Devuelve el error a mostrar, o null si está bien.
+ */
+export function errorBeneficiarios(lista: { contactoId: string; porcentaje: number }[]): string | null {
+  if (!lista.length) return null;
+  if (new Set(lista.map((b) => b.contactoId)).size !== lista.length) {
+    return 'Una misma persona está dos veces entre quienes se quedan con la comisión.';
+  }
+  if (lista.some((b) => !(b.porcentaje > 0) || b.porcentaje > 100)) {
+    return 'La parte de cada persona en la comisión tiene que estar entre 0,01 % y 100 %.';
+  }
+  const suma = Math.round(lista.reduce((s, b) => s + b.porcentaje, 0) * 100) / 100;
+  if (suma !== 100) return `Las partes de la comisión tienen que sumar 100 % (ahora suman ${suma.toLocaleString('es-AR')} %).`;
+  return null;
+}

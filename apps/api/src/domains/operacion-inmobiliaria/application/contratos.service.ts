@@ -12,9 +12,20 @@ import { armarCuotas } from '@domains/financiero/domain/cuotas';
 import type { EditarContratoDto } from '../infrastructure/dto/editar-contrato.dto';
 import {
   ComisionInvalidaError,
+  errorBeneficiarios,
   resolverComision,
   type ComisionPedida,
 } from '../domain/contrato-comision';
+
+/**
+ * Alta y edición de contrato hacen muchas consultas dentro de una sola
+ * transacción (partes, etiquetas, depósitos, comisión, titularidad). En
+ * producción la API (Render) y la base (Supabase, São Paulo) están lejos y
+ * Prisma corta una transacción a los 5 s por defecto: eso daba "Internal
+ * server error" al cargar contratos (2026-12-10). Más margen, y además todo
+ * lo que no necesita la transacción se resuelve antes de abrirla.
+ */
+const TX_LARGA = { timeout: 20_000, maxWait: 10_000 };
 
 const INCLUDE_CONTRATO = {
   propiedad: { include: { tipoPropiedad: true } },
@@ -22,6 +33,10 @@ const INCLUDE_CONTRATO = {
   eventos: { include: { tipoEvento: true }, orderBy: { fecha: 'desc' as const } },
   depositoMoneda: true,
   comisionMoneda: true,
+  comisionBeneficiarios: {
+    include: { contacto: { select: { id: true, nombreCompleto: true } } },
+    orderBy: { porcentaje: 'desc' as const },
+  },
   cobrosProgramados: {
     include: {
       concepto: true,
@@ -188,42 +203,38 @@ export class ContratosService {
       depositos: DepositoPersonaDto[];
       comision: { tipo: string; monto: number | null; monedaId: string | null; pagadorId: string | null; vencimiento: Date } | null;
     },
+    ids: Awaited<ReturnType<ContratosService['idsCobros']>>,
     actorId: string,
   ) {
-    const concepto = (codigo: string) => this.catalogos.obtenerId(CATALOGO_TIPOS.CONCEPTO_COBRANZA, codigo);
-    const deposito = entrada.depositos.length ? await concepto('deposito_garantia') : null;
-    for (const d of entrada.depositos) {
-      const monedaId = await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, d.monedaCodigo);
-      const metodoPagoId = d.metodoPagoCodigo ? await this.catalogos.obtenerId(CATALOGO_TIPOS.METODO_PAGO, d.metodoPagoCodigo) : null;
+    const filas = entrada.depositos.flatMap((d) => {
       let cuotas;
       try {
         cuotas = armarCuotas(d.importe, d.cuotas, d.primerVencimiento.slice(0, 10));
       } catch (error) {
         throw new BadRequestException(error instanceof Error ? error.message : 'Cuotas del depósito inválidas.');
       }
-      await tx.cobroProgramado.createMany({
-        data: cuotas.map((q) => ({
-          contratoId,
-          contactoId: d.contactoId,
-          conceptoId: deposito!,
-          cuota: q.cuota,
-          cuotas: q.cuotas,
-          importe: q.importe,
-          monedaId,
-          metodoPagoId,
-          vencimiento: new Date(`${q.vencimiento}T00:00:00Z`),
-          createdBy: actorId,
-          updatedBy: actorId,
-        })),
-      });
-    }
+      return cuotas.map((q) => ({
+        contratoId,
+        contactoId: d.contactoId,
+        conceptoId: ids.deposito!,
+        cuota: q.cuota,
+        cuotas: q.cuotas,
+        importe: q.importe,
+        monedaId: ids.moneda.get(d.monedaCodigo)!,
+        metodoPagoId: d.metodoPagoCodigo ? ids.metodo.get(d.metodoPagoCodigo)! : null,
+        vencimiento: new Date(`${q.vencimiento}T00:00:00Z`),
+        createdBy: actorId,
+        updatedBy: actorId,
+      }));
+    });
+    if (filas.length) await tx.cobroProgramado.createMany({ data: filas });
     const c = entrada.comision;
-    if (c && c.tipo === 'UNICA' && c.monto && c.monedaId && c.pagadorId) {
+    if (c && c.tipo === 'UNICA' && c.monto && c.monedaId && c.pagadorId && ids.comision) {
       await tx.cobroProgramado.create({
         data: {
           contratoId,
           contactoId: c.pagadorId,
-          conceptoId: await concepto('comision'),
+          conceptoId: ids.comision,
           cuota: 1,
           cuotas: 1,
           importe: c.monto,
@@ -234,6 +245,32 @@ export class ContratosService {
         },
       });
     }
+  }
+
+  /** Ids de catálogo que usa la agenda de cobros: se buscan antes de abrir la transacción. */
+  private async idsCobros(depositos: DepositoPersonaDto[], conComisionUnica: boolean) {
+    const id = (tipo: string, codigo: string) => this.catalogos.obtenerId(tipo, codigo);
+    const monedas = [...new Set(depositos.map((d) => d.monedaCodigo))];
+    const metodos = [...new Set(depositos.flatMap((d) => (d.metodoPagoCodigo ? [d.metodoPagoCodigo] : [])))];
+    const [deposito, comision, monedaIds, metodoIds] = await Promise.all([
+      depositos.length ? id(CATALOGO_TIPOS.CONCEPTO_COBRANZA, 'deposito_garantia') : null,
+      conComisionUnica ? id(CATALOGO_TIPOS.CONCEPTO_COBRANZA, 'comision') : null,
+      Promise.all(monedas.map(async (codigo) => [codigo, await id(CATALOGO_TIPOS.MONEDA, codigo)] as const)),
+      Promise.all(metodos.map(async (codigo) => [codigo, await id(CATALOGO_TIPOS.METODO_PAGO, codigo)] as const)),
+    ]);
+    return { deposito, comision, moneda: new Map(monedaIds), metodo: new Map(metodoIds) };
+  }
+
+  /** Quiénes se quedan con la comisión (2026-12-10): partes que suman 100 % y contactos que existen. */
+  private async validarBeneficiarios(lista: { contactoId: string; porcentaje: number }[] | undefined) {
+    if (!lista?.length) return [];
+    const error = errorBeneficiarios(lista);
+    if (error) throw new BadRequestException(error);
+    const existen = await this.prisma.contacto.count({
+      where: { id: { in: lista.map((b) => b.contactoId) }, deletedAt: null },
+    });
+    if (existen !== lista.length) throw new BadRequestException('Alguna de las personas de la comisión no existe.');
+    return lista;
   }
 
   /** Total del depósito para el resumen del contrato: suma si todo está en una moneda; si no, nada. */
@@ -270,27 +307,28 @@ export class ContratosService {
     desde: Date,
     actorId: string,
   ) {
-    for (const parte of partes) {
-      const etiqueta = await tx.catalogoValor.findFirst({
-        where: { codigo: parte.rolCodigo, catalogoTipo: { codigo: CATALOGO_TIPOS.ROL_CONTACTO } },
-        select: { id: true },
+    if (!partes.length) return;
+    const etiquetas = await tx.catalogoValor.findMany({
+      where: { codigo: { in: [...new Set(partes.map((p) => p.rolCodigo))] }, catalogoTipo: { codigo: CATALOGO_TIPOS.ROL_CONTACTO } },
+      select: { id: true, codigo: true },
+    });
+    const idPorCodigo = new Map(etiquetas.map((e) => [e.codigo, e.id]));
+    const pares = partes.flatMap((p) => {
+      const rolId = idPorCodigo.get(p.rolCodigo);
+      return rolId ? [{ contactoId: p.contactoId, rolId }] : [];
+    });
+    if (!pares.length) return;
+    const yaTienen = await tx.asignacionRol.findMany({
+      where: { vigenteHasta: null, OR: pares },
+      select: { contactoId: true, rolId: true },
+    });
+    const clave = (p: { contactoId: string; rolId: string }) => `${p.contactoId}:${p.rolId}`;
+    const tienen = new Set(yaTienen.map(clave));
+    const nuevas = [...new Map(pares.filter((p) => !tienen.has(clave(p))).map((p) => [clave(p), p])).values()];
+    if (nuevas.length) {
+      await tx.asignacionRol.createMany({
+        data: nuevas.map((p) => ({ ...p, vigenteDesde: desde, createdBy: actorId, updatedBy: actorId })),
       });
-      if (!etiqueta) continue;
-      const yaLaTiene = await tx.asignacionRol.findFirst({
-        where: { contactoId: parte.contactoId, rolId: etiqueta.id, vigenteHasta: null },
-        select: { id: true },
-      });
-      if (!yaLaTiene) {
-        await tx.asignacionRol.create({
-          data: {
-            contactoId: parte.contactoId,
-            rolId: etiqueta.id,
-            vigenteDesde: desde,
-            createdBy: actorId,
-            updatedBy: actorId,
-          },
-        });
-      }
     }
   }
 
@@ -306,6 +344,7 @@ export class ContratosService {
     propiedadId: string,
     partes: { contactoId: string; rolCodigo: string }[],
     fecha: Date,
+    rolPropietarioId: string,
     actorId: string,
   ) {
     const vendedores = partes.filter((p) => p.rolCodigo === ROL_EN_CONTRATO.VENDEDOR).map((p) => p.contactoId);
@@ -323,7 +362,6 @@ export class ContratosService {
       });
     }
     const partesNuevas = repartirPorcentaje(total, compradores.length);
-    const rolPropietarioId = await this.catalogos.obtenerId(CATALOGO_TIPOS.ROL_CONTACTO, ROL_CONTACTO.PROPIETARIO);
     for (const [i, contactoId] of compradores.entries()) {
       await tx.titularidad.create({
         data: { propiedadId, contactoId, porcentaje: partesNuevas[i]!, vigenteDesde: fecha, createdBy: actorId, updatedBy: actorId },
@@ -377,8 +415,14 @@ export class ContratosService {
     const depositoMonedaId = depositoMonedaCodigo
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, depositoMonedaCodigo)
       : undefined;
+    const beneficiarios = comision.comisionTipo === 'NINGUNA' ? [] : await this.validarBeneficiarios(dto.comisionBeneficiarios);
+    const ids = await this.idsCobros(depositos, comision.comisionTipo === 'UNICA');
+    const rolPropietarioId =
+      dto.tipoContrato === TipoContrato.VENTA
+        ? await this.catalogos.obtenerId(CATALOGO_TIPOS.ROL_CONTACTO, ROL_CONTACTO.PROPIETARIO)
+        : null;
 
-    const contrato = await this.prisma.$transaction(async (tx) => {
+    const contratoId = await this.prisma.$transaction(async (tx) => {
       const creado = await tx.contrato.create({
         data: {
           tipoContrato: dto.tipoContrato,
@@ -391,6 +435,9 @@ export class ContratosService {
           ...comision,
           createdBy: actorId,
           updatedBy: actorId,
+          comisionBeneficiarios: {
+            create: beneficiarios.map((b) => ({ contactoId: b.contactoId, porcentaje: b.porcentaje, createdBy: actorId })),
+          },
           partes: {
             create: rolesIds.map((r) => ({
               contactoId: r.contactoId,
@@ -399,11 +446,11 @@ export class ContratosService {
             })),
           },
         },
-        include: INCLUDE_CONTRATO,
+        select: { id: true },
       });
       await this.etiquetarPartes(tx, rolesIds, fechaInicio ?? fechaFirma, actorId);
       if (dto.tipoContrato === TipoContrato.VENTA) {
-        await this.transferirTitularidad(tx, dto.propiedadId, rolesIds, fechaInicio ?? fechaFirma, actorId);
+        await this.transferirTitularidad(tx, dto.propiedadId, rolesIds, fechaInicio ?? fechaFirma, rolPropietarioId!, actorId);
       }
       await this.programarCobros(
         tx,
@@ -418,10 +465,12 @@ export class ContratosService {
             vencimiento: fechaFirma,
           },
         },
+        ids,
         actorId,
       );
-      return tx.contrato.findUniqueOrThrow({ where: { id: creado.id }, include: INCLUDE_CONTRATO });
-    });
+      return creado.id;
+    }, TX_LARGA);
+    const contrato = await this.prisma.contrato.findUniqueOrThrow({ where: { id: contratoId }, include: INCLUDE_CONTRATO });
 
     this.audit.record({
       actorId,
@@ -469,6 +518,21 @@ export class ContratosService {
     const tocaComision =
       dto.comisionTipo !== undefined || dto.comisionPorcentaje !== undefined || dto.comisionMonto !== undefined || dto.comisionPagador !== undefined;
     const comision = tocaComision ? await this.datosComision(dto, esLocacion) : {};
+    // Sin comisión no queda nadie asignado; si no, la lista que llega reemplaza a la anterior.
+    const beneficiarios =
+      tocaComision && (comision as { comisionTipo?: string }).comisionTipo === 'NINGUNA'
+        ? []
+        : dto.comisionBeneficiarios !== undefined
+          ? await this.validarBeneficiarios(dto.comisionBeneficiarios)
+          : undefined;
+    const totalDeposito = dto.depositos ? this.totalDeposito(dto.depositos) : null;
+    const totalDepositoMonedaId = totalDeposito
+      ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, totalDeposito.monedaCodigo)
+      : null;
+    const ids = await this.idsCobros(
+      dto.depositos ?? [],
+      tocaComision && (comision as { comisionTipo?: string }).comisionTipo === 'UNICA',
+    );
 
     let deposito:
       { depositoImporte: number | null; depositoMonedaId: string | null } | Record<string, never> =
@@ -537,11 +601,7 @@ export class ContratosService {
       if (dto.depositos) {
         this.validarDepositos(dto.depositos, partesFinales);
         await anular('deposito_garantia');
-        const total = this.totalDeposito(dto.depositos);
-        depositoResumen = {
-          depositoImporte: total?.importe ?? null,
-          depositoMonedaId: total ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, total.monedaCodigo) : null,
-        };
+        depositoResumen = { depositoImporte: totalDeposito?.importe ?? null, depositoMonedaId: totalDepositoMonedaId };
       }
       if (tocaComision) await anular('comision');
       const c = comision as Partial<Awaited<ReturnType<ContratosService['datosComision']>>>;
@@ -561,14 +621,23 @@ export class ContratosService {
                 }
               : null,
         },
+        ids,
         actorId,
       );
+      if (beneficiarios !== undefined) {
+        await tx.contratoComisionBeneficiario.deleteMany({ where: { contratoId: id } });
+        if (beneficiarios.length) {
+          await tx.contratoComisionBeneficiario.createMany({
+            data: beneficiarios.map((b) => ({ contratoId: id, contactoId: b.contactoId, porcentaje: b.porcentaje, createdBy: actorId })),
+          });
+        }
+      }
       return tx.contrato.update({
         where: { id },
         data: { fechaFirma, fechaInicio, fechaFin, ...deposito, ...depositoResumen, ...comision, updatedBy: actorId },
         include: INCLUDE_CONTRATO,
       });
-    });
+    }, TX_LARGA);
 
     this.audit.record({
       actorId,
