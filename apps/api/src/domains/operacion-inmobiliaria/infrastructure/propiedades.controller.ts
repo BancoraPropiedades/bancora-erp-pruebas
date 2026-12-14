@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUserId } from '@infrastructure/auth/current-user.decorator';
 import { AccessRole } from '@infrastructure/permissions/access-role.enum';
 import { Roles } from '@infrastructure/permissions/roles.decorator';
 import { PropiedadesService } from '../application/propiedades.service';
 import { ActualizarPropiedadDto } from './dto/actualizar-propiedad.dto';
+import { CaracteristicaPropiedadDto } from './dto/caracteristica-propiedad.dto';
 import { CambiarEstadoPropiedadDto } from './dto/cambiar-estado-propiedad.dto';
 import { CrearPropiedadDto } from './dto/crear-propiedad.dto';
 import { ListarPropiedadesQuery } from './dto/listar-propiedades.query';
@@ -27,6 +28,12 @@ export class PropiedadesController {
   @Get('barrios')
   barrios() {
     return this.propiedades.barrios();
+  }
+
+  /** Etiquetas ya usadas, para sugerirlas. Antes de `:id`. */
+  @Get('etiquetas')
+  etiquetas() {
+    return this.propiedades.etiquetasUsadas();
   }
 
   /** Propiedades vinculadas a un Contacto (titular, contratos, consultas). Antes de `:id`. */
@@ -66,6 +73,35 @@ export class PropiedadesController {
     @CurrentUserId() actorId: string,
   ) {
     return this.propiedades.cambiarEstado(id, dto.estado, dto.nota, actorId);
+  }
+
+  /** Agrega una característica (2026-12-14); si el nombre no existe en el catálogo, lo crea. */
+  @Post(':id/caracteristicas')
+  agregarCaracteristica(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CaracteristicaPropiedadDto,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.propiedades.guardarCaracteristica(id, null, dto, actorId);
+  }
+
+  @Patch(':id/caracteristicas/:caracteristicaId')
+  editarCaracteristica(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('caracteristicaId', ParseUUIDPipe) caracteristicaId: string,
+    @Body() dto: CaracteristicaPropiedadDto,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.propiedades.guardarCaracteristica(id, caracteristicaId, dto, actorId);
+  }
+
+  @Delete(':id/caracteristicas/:caracteristicaId')
+  quitarCaracteristica(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('caracteristicaId', ParseUUIDPipe) caracteristicaId: string,
+    @CurrentUserId() actorId: string,
+  ) {
+    return this.propiedades.quitarCaracteristica(id, caracteristicaId, actorId);
   }
 
   @Patch(':id')

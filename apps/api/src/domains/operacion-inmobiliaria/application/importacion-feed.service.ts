@@ -271,6 +271,7 @@ export class ImportacionFeedService {
           data: {
             ...m.datos,
             tipoPropiedadId,
+            pagaExpensas: m.datos.expensasMonto ? true : null,
             expensasMonedaId,
             referenciaExterna: m.referenciaExterna,
             caracteristicas: { create: caracteristicaIds.map((caracteristicaId) => ({ caracteristicaId, createdBy: actorId })) },

@@ -316,6 +316,13 @@ export type EstadoPropiedad = 'DISPONIBLE' | 'RESERVADA' | 'ALQUILADA' | 'VENDID
 export interface Propiedad {
   id: string;
   tipoPropiedad: CatalogoValor;
+  /** Cómo la llama el equipo (2026-12-14), ej. "Nuba". */
+  tituloInterno?: string | null;
+  /** Etiquetas libres para buscarla (2026-12-14). */
+  etiquetas?: string[];
+  calefaccion?: string | null;
+  /** Nulo: sin dato. */
+  pagaExpensas?: boolean | null;
   direccionCalle: string;
   direccionAltura: string;
   direccionBarrio: string | null;
@@ -345,7 +352,7 @@ export interface Propiedad {
   createdAt: string;
   ofertas?: Oferta[];
   /** Características físicas del inmueble (2026-10-10); las comerciales están en cada Oferta. */
-  caracteristicas?: { caracteristica: CatalogoValor }[];
+  caracteristicas?: { caracteristica: CatalogoValor; valor?: string | null }[];
   /** Solo la portada (primera foto); la galería completa se pide con `GET /propiedades/:id/imagenes`. */
   imagenes?: { id: string }[];
   _count?: { ofertas: number; imagenes?: number };

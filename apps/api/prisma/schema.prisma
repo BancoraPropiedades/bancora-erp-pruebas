@@ -426,6 +426,10 @@ model Propiedad {
   id                  String          @id @default(uuid()) @db.Uuid
   tipoPropiedadId     String          @map("tipo_propiedad_id") @db.Uuid
   tipoPropiedad       CatalogoValor   @relation("PropiedadTipo", fields: [tipoPropiedadId], references: [id])
+  /// Cómo la llama el equipo (2026-12-14), ej. "Nuba". Se busca igual que la dirección.
+  tituloInterno       String?         @map("titulo_interno")
+  /// Etiquetas libres para encontrarla (2026-12-14), ej. "mono ana", "24 de septiembre".
+  etiquetas           String[]        @default([])
   direccionCalle      String          @map("direccion_calle")
   direccionAltura     String          @map("direccion_altura")
   direccionBarrio     String?         @map("direccion_barrio")
@@ -441,6 +445,10 @@ model Propiedad {
   /// opcionales — un terreno no tiene unidad, expensas ni llaves. Unidad =
   /// piso/departamento ("3° B"), aparte de calle/altura.
   direccionUnidad     String?         @map("direccion_unidad")
+  /// Texto libre con sugerencias (2026-12-14): "Gas natural", "Losa radiante"…
+  calefaccion         String?
+  /// Nulo = sin dato. En `false` no hay monto de expensas (se valida en Aplicación).
+  pagaExpensas        Boolean?        @map("paga_expensas")
   expensasMonto       Decimal?        @map("expensas_monto") @db.Decimal(14, 2)
   expensasMonedaId    String?         @map("expensas_moneda_id") @db.Uuid
   expensasMoneda      CatalogoValor?  @relation("PropiedadExpensasMoneda", fields: [expensasMonedaId], references: [id])
@@ -630,6 +638,8 @@ model PropiedadCaracteristica {
   propiedad        Propiedad     @relation(fields: [propiedadId], references: [id], onDelete: Cascade)
   caracteristicaId String        @map("caracteristica_id") @db.Uuid
   caracteristica   CatalogoValor @relation("PropiedadCaracteristicaValor", fields: [caracteristicaId], references: [id])
+  /// Detalle opcional (2026-12-14): "Pileta" → "climatizada".
+  valor            String?
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy        String?       @map("created_by") @db.Uuid
 

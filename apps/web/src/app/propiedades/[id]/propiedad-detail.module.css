@@ -65,10 +65,6 @@
   font-size: 0.92rem;
   line-height: 1.7;
 }
-.direccionCompleta {
-  font-size: 0.92rem;
-  margin: 0 0 0.9rem;
-}
 .mapEmbed {
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -238,28 +234,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
-}
-.portadaResumen {
-  display: block;
-  width: 100%;
-  max-height: 340px;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--hairline);
-  background: var(--bg-sunken);
-}
-.portadaPie {
-  margin-top: 0.4rem;
-  font-size: 0.8rem;
-  color: var(--text-faint);
-}
-.portadaBoton {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
 }
 .headerAcciones {
   display: flex;
@@ -725,4 +699,142 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.4rem;
+}
+
+/* Ficha única con edición en el lugar (2026-12-14). */
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.7rem 0.9rem;
+  align-items: start;
+}
+.camposColumna {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.campoAncho {
+  grid-column: 1 / -1;
+}
+.ubicacion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+@media (min-width: 900px) {
+  .ubicacion {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+}
+.condiciones {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+.identificacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+  margin-top: 0.6rem;
+}
+.tituloInterno {
+  width: 15rem;
+  max-width: 100%;
+}
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  max-width: 100%;
+  padding: 0.15rem 0.2rem 0.15rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+.chip[data-editando='true'] {
+  border-color: var(--accent-strong);
+}
+.chipTexto {
+  padding: 0.1rem 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.chipTexto:hover {
+  text-decoration: underline dotted;
+}
+.chipQuitar {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text-dim);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.chipQuitar:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.chipNuevo,
+.caracteristicaForm input {
+  min-height: 2.1rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+}
+.chipNuevo {
+  width: 9rem;
+}
+.chipNuevo:hover,
+.caracteristicaForm input:hover {
+  border-color: var(--border-strong);
+}
+.caracteristicaForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.8rem 0;
+}
+.caracteristicaForm input {
+  flex: 1 1 11rem;
+  max-width: 20rem;
+}
+@media (max-width: 640px) {
+  .header {
+    flex-direction: column;
+  }
+  .tituloInterno {
+    width: 100%;
+  }
+  .chipNuevo,
+  .caracteristicaForm input {
+    min-height: 2.6rem;
+    font-size: 1rem;
+  }
+  .chipQuitar {
+    width: 2.2rem;
+    height: 2.2rem;
+  }
 }

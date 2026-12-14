@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayUnique, IsArray, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 
 /**
  * Alta de Propiedad (docs/02_DATABASE_DESIGN.md §6, ampliada 2026-09-30 con
@@ -10,6 +10,31 @@ import { ArrayMaxSize, ArrayUnique, IsArray, IsInt, IsNumber, IsOptional, IsStri
 export class CrearPropiedadDto {
   @IsString()
   tipoPropiedadCodigo!: string;
+
+  /** Cómo la llama el equipo, ej. "Nuba" (2026-12-14). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  tituloInterno?: string | null;
+
+  /** Etiquetas para buscarla (2026-12-14). Si viene, reemplaza la lista. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  etiquetas?: string[];
+
+  /** Texto libre con sugerencias: "Gas natural", "Losa radiante"… */
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  calefaccion?: string | null;
+
+  /** `false` vacía el monto de expensas; cargar un monto la pone en `true`. */
+  @IsOptional()
+  @IsBoolean()
+  pagaExpensas?: boolean | null;
 
   @IsString()
   @MinLength(1)

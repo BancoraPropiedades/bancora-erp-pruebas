@@ -9,12 +9,15 @@ import { Badge, Button, Card } from '@/shared/ui';
 import styles from './propiedad-detail.module.css';
 
 const MAX_FOTOS = 40;
+/** Cuántas se ven en el Resumen sin desplegar. */
+const A_LA_VISTA = 6;
 
 /**
  * Galería de fotos de la Propiedad (2026-10-01): subir varias a la vez (se
  * achican en el navegador antes de subir), elegir portada (la primera),
  * reordenar y eliminar. Al cambiar la galería se refresca la ficha para que
- * la portada del resumen y del listado quede al día.
+ * la portada del listado quede al día. Desde 2026-12-14 vive en el Resumen:
+ * muestra las primeras y, al desplegarla, el resto con sus acciones.
  */
 export function GaleriaPropiedad({ propiedadId }: { propiedadId: string }) {
   const router = useRouter();
@@ -23,6 +26,7 @@ export function GaleriaPropiedad({ propiedadId }: { propiedadId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [subiendo, setSubiendo] = useState<{ actual: number; total: number } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [desplegada, setDesplegada] = useState(false);
 
   const cargar = useCallback(() => {
     apiGet<PropiedadImagen[]>(`/propiedades/${propiedadId}/imagenes`)
@@ -99,13 +103,22 @@ export function GaleriaPropiedad({ propiedadId }: { propiedadId: string }) {
   }
 
   return (
-    <Card>
+    <Card className={styles.full}>
       <div className={styles.sectionHeader}>
         <span className={styles.rowTitle}>
           {fotos === null ? 'Cargando fotos…' : `${fotos.length} ${fotos.length === 1 ? 'foto' : 'fotos'}`}
-          {fotos && fotos.length > 1 ? ' — la primera es la portada' : ''}
+          {desplegada && fotos && fotos.length > 1 ? ' — la primera es la portada' : ''}
         </span>
-        <div>
+        <div className={styles.headerAcciones}>
+          {fotos && fotos.length > 0 && (
+            <Button variant="ghost" aria-expanded={desplegada} onClick={() => setDesplegada((v) => !v)}>
+              {desplegada
+                ? 'Listo'
+                : fotos.length > A_LA_VISTA
+                  ? `Ver las ${fotos.length} y ordenar`
+                  : 'Ordenar o eliminar'}
+            </Button>
+          )}
           <input
             ref={inputRef}
             type="file"
@@ -128,7 +141,7 @@ export function GaleriaPropiedad({ propiedadId }: { propiedadId: string }) {
 
       {fotos && fotos.length > 0 && (
         <ul className={styles.galeria}>
-          {fotos.map((foto, i) => (
+          {(desplegada ? fotos : fotos.slice(0, A_LA_VISTA)).map((foto, i) => (
             <li key={foto.id} className={styles.foto}>
               <a href={urlFotoPropiedad(propiedadId, foto.id)} target="_blank" rel="noopener noreferrer" title="Ver en tamaño completo">
                 {/* eslint-disable-next-line @next/next/no-img-element -- la API sirve la foto ya optimizada y con sesión */}
@@ -139,7 +152,7 @@ export function GaleriaPropiedad({ propiedadId }: { propiedadId: string }) {
                   <Badge variant="success">Portada</Badge>
                 </span>
               )}
-              <div className={styles.fotoAcciones}>
+              {desplegada && (<div className={styles.fotoAcciones}>
                 <Button variant="ghost" size="sm" disabled={ocupado || i === 0} onClick={() => mover(i, i - 1)} aria-label="Mover antes">
                   ←
                 </Button>
@@ -154,7 +167,7 @@ export function GaleriaPropiedad({ propiedadId }: { propiedadId: string }) {
                 <Button variant="ghost" size="sm" disabled={ocupado} onClick={() => void eliminar(foto)}>
                   Eliminar
                 </Button>
-              </div>
+              </div>)}
             </li>
           ))}
         </ul>

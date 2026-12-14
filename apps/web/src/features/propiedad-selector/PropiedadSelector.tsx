@@ -14,7 +14,7 @@ export function etiquetaPropiedad(
 }
 
 /**
- * Selector de Propiedad con búsqueda por calle, barrio o zona (2026-10-07):
+ * Selector de Propiedad con búsqueda por dirección, título interno, etiqueta, barrio o zona (2026-10-07):
  * reemplaza a los `<select>` que cargaban todas las Propiedades. Ofrece
  * "+ Crear nueva propiedad" (alta rápida en línea, ver `ComboboxConAlta`);
  * `permitirAlta={false}` la quita donde una Propiedad nueva no sirve (p. ej.
@@ -23,7 +23,7 @@ export function etiquetaPropiedad(
 export function PropiedadSelector({
   value,
   onChange,
-  placeholder = 'Buscar por calle, barrio o zona…',
+  placeholder = 'Buscar por dirección, título o etiqueta…',
   textoQuitar = 'Cambiar',
   permitirAlta = true,
 }: {
@@ -46,7 +46,7 @@ export function PropiedadSelector({
       getId={(p) => p.id}
       getEtiqueta={etiquetaPropiedad}
       getDetalle={(p) =>
-        [p.tipoPropiedad?.etiqueta, p.direccionBarrio ?? p.direccionZona]
+        [p.tituloInterno, p.etiquetas?.join(', '), p.tipoPropiedad?.etiqueta, p.direccionBarrio ?? p.direccionZona]
           .filter(Boolean)
           .join(' · ')
       }

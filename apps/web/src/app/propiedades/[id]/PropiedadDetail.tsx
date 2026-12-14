@@ -1,26 +1,26 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { CampoDirecto } from '@/features/edicion-directa/CampoDirecto';
+import { apiPatch } from '@/shared/lib/api/client';
 import type { CobroProgramado, Contrato, Propiedad, Titularidad } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { varianteEstado } from '@/shared/lib/estado-variant';
-import { urlFotoPropiedad } from '@/shared/lib/fotos';
 import { Badge, Card, Tabs } from '@/shared/ui';
-import { NuevaOfertaButton } from '../ofertas/OfertaFormButton';
-import { EditarPropiedadButton } from '../PropiedadFormButton';
 import { ActivarAlquilerButton } from './ActivarAlquilerButton';
 import { EliminarAlquilerButton } from './EliminarAlquilerButton';
 import { ConfigurarAumentosButton, ProximoAumento, textoFrecuencia } from './AumentosAlquiler';
 import { BitacoraPropiedad } from './BitacoraPropiedad';
-import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
 import { DocumentosPropiedad } from './DocumentosPropiedad';
 import { GastosPropiedad } from './GastosPropiedad';
 import { LiquidacionesPropiedad } from './LiquidacionesPropiedad';
 import { NotasPersonales } from '@/features/notas-personales/NotasPersonales';
 import { ArchivarPropiedadButton } from './ArchivarPropiedadButton';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
-import { GaleriaPropiedad } from './GaleriaPropiedad';
+import { EtiquetasPropiedad } from './EtiquetasPropiedad';
+import { ResumenPropiedad } from './ResumenPropiedad';
 import { EditarContratoButton } from './EditarContratoButton';
 import { EditarPropietariosButton } from './EditarPropietariosButton';
 import { NuevoContratoButton } from './NuevoContratoButton';
@@ -30,9 +30,6 @@ import styles from './propiedad-detail.module.css';
 
 const TABS = [
   { key: 'resumen', label: 'Resumen' },
-  { key: 'galeria', label: 'Galería' },
-  { key: 'caracteristicas', label: 'Características' },
-  { key: 'ubicacion', label: 'Ubicación' },
   { key: 'propietarios', label: 'Propietarios e inquilinos' },
   { key: 'contratos', label: 'Contratos' },
   { key: 'alquiler', label: 'Alquiler' },
@@ -53,12 +50,12 @@ export function PropiedadDetail({
   contratos: Contrato[];
   tabInicial?: string;
 }) {
-  const [tab, setTab] = useState<string>(tabInicial ?? 'resumen');
+  const router = useRouter();
+  // Los enlaces viejos a Galería, Características o Ubicación caen en el Resumen, que ahora las incluye.
+  const [tab, setTab] = useState<string>(
+    tabInicial && TABS.some((t) => t.key === tabInicial) ? tabInicial : 'resumen',
+  );
   const direccion = `${propiedad.direccionCalle} ${propiedad.direccionAltura}`;
-  const esTerreno = propiedad.tipoPropiedad.codigo === 'terreno';
-  const portadaId = propiedad.imagenes?.[0]?.id;
-  const cantidadFotos = propiedad._count?.imagenes ?? 0;
-  const ofertas = propiedad.ofertas ?? [];
   const titularesVigentes = titularidades.filter((t) => !t.vigenteHasta);
   const { actuales: ocupantesActuales, anteriores: ocupantesAnteriores } = inquilinosDe(contratos);
   const inquilinosActuales = ocupantesActuales.filter((o) => o.rolCodigo === 'inquilino');
@@ -86,6 +83,20 @@ export function PropiedadDetail({
               ? ` · ${propiedad.direccionZona}`
               : ''}
           </p>
+          <div className={styles.identificacion}>
+            <CampoDirecto
+              etiqueta="Título interno"
+              className={styles.tituloInterno}
+              placeholder="Ej. Nuba"
+              maxLength={120}
+              valor={propiedad.tituloInterno}
+              onGuardar={async (tituloInterno) => {
+                await apiPatch(`/propiedades/${propiedad.id}`, { tituloInterno });
+                router.refresh();
+              }}
+            />
+            <EtiquetasPropiedad propiedad={propiedad} />
+          </div>
           {(titularesVigentes.length > 0 || inquilinosActuales.length > 0) && (
             <p className={styles.personasLinea}>
               {titularesVigentes.length > 0 && (
@@ -122,7 +133,6 @@ export function PropiedadDetail({
         <div className={styles.headerAcciones}>
           <ArchivarPropiedadButton propiedad={propiedad} />
           <EstadoPropiedadSelector propiedad={propiedad} />
-          <EditarPropiedadButton propiedad={propiedad} />
         </div>
       </div>
       {propiedad.archivadaAt && (
@@ -134,134 +144,7 @@ export function PropiedadDetail({
 
       <Tabs tabs={[...TABS]} active={tab} onChange={setTab} />
 
-      {tab === 'resumen' && (
-        <div className={styles.grid}>
-          {portadaId && (
-            <Card className={styles.full}>
-              <button
-                type="button"
-                className={styles.portadaBoton}
-                onClick={() => setTab('galeria')}
-                title="Ver galería"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element -- la API sirve la foto ya optimizada y con sesión */}
-                <img
-                  src={urlFotoPropiedad(propiedad.id, portadaId)}
-                  alt={`Portada de ${direccion}`}
-                  className={styles.portadaResumen}
-                />
-              </button>
-              <p className={styles.portadaPie}>
-                {cantidadFotos > 1 ? `${cantidadFotos} fotos — ` : ''}tocá la imagen para ver la
-                galería
-              </p>
-            </Card>
-          )}
-          <Card title="Composición">
-            <dl className={styles.dl}>
-              <dt>Dormitorios</dt>
-              <dd>{propiedad.dormitorios ?? '—'}</dd>
-              <dt>Baños</dt>
-              <dd>{propiedad.banos ?? '—'}</dd>
-              <dt>Ambientes</dt>
-              <dd>{propiedad.ambientes ?? '—'}</dd>
-              <dt>Cocheras</dt>
-              <dd>{propiedad.cocheras ?? '—'}</dd>
-              <dt>m² cubiertos</dt>
-              <dd>{propiedad.m2Cubiertos ?? '—'}</dd>
-              <dt>m² totales</dt>
-              <dd>{propiedad.m2Totales ?? '—'}</dd>
-            </dl>
-          </Card>
-          <Card title={`Ofertas (${ofertas.length})`}>
-            <div className={styles.sectionHeader}>
-              <span />
-              <NuevaOfertaButton propiedadId={propiedad.id} esTerreno={esTerreno} />
-            </div>
-            <ul className={styles.list}>
-              {ofertas.map((oferta) => (
-                <li key={oferta.id} className={styles.row}>
-                  <Link href={`/propiedades/ofertas/${oferta.id}`} className={styles.rowTitle}>
-                    {oferta.operacion.etiqueta} — {formatMonto(oferta.precio, oferta.moneda.codigo)}
-                  </Link>
-                  <Badge
-                    variant={
-                      oferta.vigenteHasta
-                        ? 'neutral'
-                        : varianteEstado(oferta.estadoPublicacion.codigo)
-                    }
-                  >
-                    {oferta.vigenteHasta ? 'Finalizada' : oferta.estadoPublicacion.etiqueta}
-                  </Badge>
-                </li>
-              ))}
-              {ofertas.length === 0 && (
-                <li className={styles.empty}>Sin Ofertas registradas sobre esta Propiedad.</li>
-              )}
-            </ul>
-          </Card>
-          {!esTerreno && (
-            <Card title="Gastos y servicios">
-              <dl className={styles.dl}>
-                <dt>Expensas</dt>
-                <dd>
-                  {propiedad.expensasMonto
-                    ? formatMonto(propiedad.expensasMonto, propiedad.expensasMoneda?.codigo)
-                    : '—'}
-                </dd>
-                <dt>Servicios</dt>
-                <dd>{propiedad.servicios ?? '—'}</dd>
-              </dl>
-            </Card>
-          )}
-          {!esTerreno && (
-            <Card title="Acceso">
-              <dl className={styles.dl}>
-                <dt>Llaves</dt>
-                <dd>{propiedad.ubicacionLlaves ?? '—'}</dd>
-                <dt>Cómo entrar</dt>
-                <dd className={styles.descripcion}>{propiedad.instruccionesAcceso ?? '—'}</dd>
-              </dl>
-            </Card>
-          )}
-          {propiedad.descripcion && (
-            <Card title="Descripción" className={styles.full}>
-              <p className={styles.descripcion}>{propiedad.descripcion}</p>
-            </Card>
-          )}
-          {propiedad.notasInternas && (
-            <Card title="Notas internas" className={styles.full}>
-              <p className={styles.descripcion}>{propiedad.notasInternas}</p>
-            </Card>
-          )}
-        </div>
-      )}
-
-      {tab === 'galeria' && <GaleriaPropiedad propiedadId={propiedad.id} />}
-
-      {tab === 'caracteristicas' && <CaracteristicasPropiedad propiedad={propiedad} />}
-
-      {tab === 'ubicacion' && (
-        <Card>
-          <p className={styles.direccionCompleta}>
-            <b>{direccion}</b>
-            {propiedad.direccionBarrio ? `, ${propiedad.direccionBarrio}` : ''} — San Carlos de
-            Bariloche, Río Negro
-          </p>
-          <div className={styles.mapEmbed}>
-            <iframe
-              title={`Mapa de ${direccion}`}
-              src={`https://www.google.com/maps?q=${encodeURIComponent(
-                propiedad.latitud && propiedad.longitud
-                  ? `${propiedad.latitud},${propiedad.longitud}`
-                  : `${direccion}, ${propiedad.direccionBarrio ?? propiedad.direccionZona ?? ''}, San Carlos de Bariloche, Argentina`,
-              )}&output=embed`}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-          </div>
-        </Card>
-      )}
+      {tab === 'resumen' && <ResumenPropiedad propiedad={propiedad} />}
 
       {tab === 'propietarios' && (
         <div className={styles.personas}>

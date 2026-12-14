@@ -31,7 +31,7 @@ export default async function PropiedadDetailPage({
 
   return (
     <div>
-      <AnotarReciente href={`/propiedades/${id}`} titulo={[propiedad?.direccionCalle, propiedad?.direccionAltura].filter(Boolean).join(' ') || 'Propiedad'} tipo="propiedad" />
+      <AnotarReciente href={`/propiedades/${id}`} titulo={[propiedad.tituloInterno, `${propiedad.direccionCalle} ${propiedad.direccionAltura}`].filter(Boolean).join(' · ')} tipo="propiedad" />
       <p className={styles.breadcrumb}>
         <Link href="/propiedades">← Propiedades</Link>
       </p>

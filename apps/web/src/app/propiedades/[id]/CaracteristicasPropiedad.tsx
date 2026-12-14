@@ -1,126 +1,192 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
-import { apiGet, apiPatch } from '@/shared/lib/api/client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Propiedad } from '@/shared/lib/api/types';
 import { esCaracteristicaComercial } from '@/shared/lib/caracteristicas';
-import { Badge, Button, Card } from '@/shared/ui';
+import { Button, Card } from '@/shared/ui';
 import styles from './propiedad-detail.module.css';
 
+const MAX_RAPIDAS = 12;
+type Cargada = NonNullable<Propiedad['caracteristicas']>[number];
+
 /**
- * Pestaña Características (2026-10-10): las físicas del inmueble se marcan y
- * guardan acá; las comerciales (amoblado, acepta mascotas, apto crédito) se
- * muestran por Oferta y se editan desde cada Oferta.
+ * Características del inmueble, libres (2026-12-14, pedido del usuario): se
+ * agregan con un toque las que ya existen en el sistema, o se escribe una
+ * nueva con un detalle opcional ("Pileta" / "climatizada"). Las de cada
+ * operación (amoblado, mascotas, apto crédito) siguen en la Oferta.
  */
 export function CaracteristicasPropiedad({ propiedad }: { propiedad: Propiedad }) {
   const router = useRouter();
+  const ruta = `/propiedades/${propiedad.id}/caracteristicas`;
   const [catalogo, setCatalogo] = useState<CatalogoValor[]>([]);
-  const guardadas = useMemo(
-    () => (propiedad.caracteristicas ?? []).map((c) => c.caracteristica.codigo),
-    [propiedad.caracteristicas],
-  );
-  const [seleccion, setSeleccion] = useState<string[]>(guardadas);
-  const [enviando, setEnviando] = useState(false);
+  const [lista, setLista] = useState<Cargada[]>(propiedad.caracteristicas ?? []);
+  const [editando, setEditando] = useState<string | null>(null);
+  const [nombre, setNombre] = useState('');
+  const [valor, setValor] = useState('');
+  const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [guardado, setGuardado] = useState(false);
+  const nombreRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const cargarCatalogo = useCallback(() => {
     apiGet<CatalogoValor[]>('/catalogos/caracteristica_propiedad')
-      .then((lista) => setCatalogo(lista.filter((c) => !esCaracteristicaComercial(c.codigo))))
-      .catch(() => setCatalogo([]));
+      .then((todas) => setCatalogo(todas.filter((c) => !esCaracteristicaComercial(c.codigo))))
+      .catch(() => undefined);
   }, []);
+  useEffect(cargarCatalogo, [cargarCatalogo]);
+  useEffect(() => setLista(propiedad.caracteristicas ?? []), [propiedad.caracteristicas]);
 
-  useEffect(() => setSeleccion(guardadas), [guardadas]);
-
-  const cambios =
-    seleccion.length !== guardadas.length || seleccion.some((codigo) => !guardadas.includes(codigo));
-
-  function alternar(codigo: string) {
-    setGuardado(false);
-    setSeleccion((prev) => (prev.includes(codigo) ? prev.filter((c) => c !== codigo) : [...prev, codigo]));
+  function limpiar() {
+    setEditando(null);
+    setNombre('');
+    setValor('');
+    setError(null);
   }
 
-  async function guardar() {
-    setEnviando(true);
+  async function hacer(accion: () => Promise<Propiedad>): Promise<boolean> {
+    if (ocupado) return false;
+    setOcupado(true);
     setError(null);
     try {
-      await apiPatch(`/propiedades/${propiedad.id}`, { caracteristicasCodigos: seleccion });
-      setGuardado(true);
+      const p = await accion();
+      setLista(p.caracteristicas ?? []);
+      cargarCatalogo();
       router.refresh();
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudieron guardar las características.');
+      setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+      return false;
     } finally {
-      setEnviando(false);
+      setOcupado(false);
     }
   }
 
-  const ofertasVigentes = (propiedad.ofertas ?? []).filter((o) => !o.vigenteHasta);
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!nombre.trim()) return setError('Escribí el nombre de la característica.');
+    const cuerpo = { nombre: nombre.trim(), valor: valor.trim() || null };
+    const ok = await hacer(() =>
+      editando
+        ? apiPatch<Propiedad>(`${ruta}/${editando}`, cuerpo)
+        : apiPost<Propiedad>(ruta, cuerpo),
+    );
+    if (!ok) return;
+    limpiar();
+    nombreRef.current?.focus();
+  }
+
+  function editar(c: Cargada) {
+    setEditando(c.caracteristica.id);
+    setNombre(c.caracteristica.etiqueta);
+    setValor(c.valor ?? '');
+    setError(null);
+    nombreRef.current?.focus();
+  }
+
+  const usadas = new Set(lista.map((c) => c.caracteristica.codigo));
+  const disponibles = catalogo.filter((c) => !usadas.has(c.codigo));
 
   return (
-    <div className={styles.grid}>
-      <Card title="Del inmueble" className={styles.full}>
-        <div className={styles.caracteristicas}>
-          {catalogo.map((c) => {
-            const activa = seleccion.includes(c.codigo);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                className={styles.caracteristica}
-                data-activa={activa ? 'true' : 'false'}
-                aria-pressed={activa}
-                onClick={() => alternar(c.codigo)}
-              >
-                <span aria-hidden>{activa ? '✓' : '+'}</span>
-                {c.etiqueta}
-              </button>
-            );
-          })}
-        </div>
-        <div className={styles.bitacoraAcciones}>
-          <span className={styles.ayudaNota}>
-            {guardado && !cambios ? 'Guardado.' : 'Tocá para marcar o desmarcar; después guardá.'}
+    <Card title="Características" className={styles.full}>
+      <div className={styles.etiquetas}>
+        {lista.map((c) => (
+          <span
+            key={c.caracteristica.id}
+            className={styles.chip}
+            data-editando={editando === c.caracteristica.id ? 'true' : undefined}
+          >
+            <button
+              type="button"
+              className={styles.chipTexto}
+              title="Editar"
+              onClick={() => editar(c)}
+            >
+              {c.caracteristica.etiqueta}
+              {c.valor && <b>: {c.valor}</b>}
+            </button>
+            <button
+              type="button"
+              className={styles.chipQuitar}
+              aria-label={`Sacar ${c.caracteristica.etiqueta}`}
+              disabled={ocupado}
+              onClick={() => {
+                if (editando === c.caracteristica.id) limpiar();
+                void hacer(() => apiDelete<Propiedad>(`${ruta}/${c.caracteristica.id}`));
+              }}
+            >
+              ×
+            </button>
           </span>
-          <Button variant="primary" size="sm" disabled={!cambios || enviando} onClick={guardar}>
-            {enviando ? 'Guardando…' : 'Guardar características'}
-          </Button>
-        </div>
-        {error && <p className={styles.errorNota}>{error}</p>}
-      </Card>
-
-      <Card title="Servicios">
-        <p className={styles.descripcion}>{propiedad.servicios ?? 'Sin servicios cargados. Se editan desde “Editar”.'}</p>
-      </Card>
-
-      <Card title="Condiciones de cada operación">
-        {ofertasVigentes.length === 0 ? (
-          <p className={styles.empty}>Sin Ofertas vigentes.</p>
-        ) : (
-          <ul className={styles.list}>
-            {ofertasVigentes.map((o) => (
-              <li key={o.id} className={styles.row}>
-                <Link href={`/propiedades/ofertas/${o.id}`} className={styles.rowTitle}>
-                  {o.operacion.etiqueta}
-                </Link>
-                <span className={styles.rowMeta}>
-                  {o.caracteristicas?.length ? (
-                    o.caracteristicas.map((c) => (
-                      <Badge key={c.caracteristica.codigo} variant="neutral">
-                        {c.caracteristica.codigo === 'amoblado' ? 'Con muebles' : c.caracteristica.etiqueta}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className={styles.ayudaNota}>Sin condiciones marcadas</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+        ))}
+        {lista.length === 0 && (
+          <span className={styles.empty}>Todavía no hay características.</span>
         )}
-        <p className={styles.ayudaNota}>Amoblado, acepta mascotas y apto crédito se editan desde cada Oferta.</p>
-      </Card>
-    </div>
+      </div>
+
+      <form
+        className={styles.caracteristicaForm}
+        onSubmit={(e) => void guardar(e)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') limpiar();
+        }}
+      >
+        <input
+          ref={nombreRef}
+          value={nombre}
+          maxLength={60}
+          onChange={(e) => setNombre(e.target.value)}
+          placeholder="Característica, ej. Jardín"
+          aria-label="Característica"
+          autoComplete="off"
+          list="caracteristicas-propiedad"
+        />
+        <input
+          value={valor}
+          maxLength={200}
+          onChange={(e) => setValor(e.target.value)}
+          placeholder="Detalle (opcional), ej. 40 m²"
+          aria-label="Detalle"
+          autoComplete="off"
+        />
+        <datalist id="caracteristicas-propiedad">
+          {disponibles.map((c) => (
+            <option key={c.id} value={c.etiqueta} />
+          ))}
+        </datalist>
+        <Button type="submit" size="sm" variant="primary" disabled={ocupado}>
+          {editando ? 'Guardar' : 'Agregar'}
+        </Button>
+        {editando && (
+          <Button type="button" size="sm" variant="ghost" onClick={limpiar}>
+            Cancelar
+          </Button>
+        )}
+      </form>
+      {error && (
+        <p className={styles.errorNota} role="alert">
+          {error}
+        </p>
+      )}
+
+      {!editando && disponibles.length > 0 && (
+        <div className={styles.caracteristicas}>
+          {disponibles.slice(0, MAX_RAPIDAS).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={styles.caracteristica}
+              disabled={ocupado}
+              onClick={() =>
+                void hacer(() => apiPost<Propiedad>(ruta, { nombre: c.etiqueta, valor: null }))
+              }
+            >
+              <span aria-hidden>+</span>
+              {c.etiqueta}
+            </button>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
