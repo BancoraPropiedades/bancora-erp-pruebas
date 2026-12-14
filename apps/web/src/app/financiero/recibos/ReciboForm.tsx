@@ -291,6 +291,12 @@ export function ReciboForm({
                 : 'Sin contrato en esta propiedad: agregá los conceptos a mano.'}
             </p>
           )}
+          {contrato?.enCurso && contrato.tipoContrato === 'LOCACION' && !contrato.conAlquiler && (
+            <p className={financiero.ayuda}>
+              El alquiler del mes no aparece porque falta activarlo con su monto.{' '}
+              <Link href={`/propiedades/${propiedadId}`}>Activalo en la ficha, pestaña Alquiler</Link>.
+            </p>
+          )}
           <ul className={styles.sugerencias}>
             {contrato?.items.map((s) => {
               const agregado = yaEsta(s);
