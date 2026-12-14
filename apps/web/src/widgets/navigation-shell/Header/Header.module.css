@@ -40,8 +40,15 @@
 .spacer {
   flex: 1;
 }
+/* En el celular ese lugar lo usa el buscador. */
+@media (max-width: 780px) {
+  .spacer {
+    display: none;
+  }
+}
 
 .actions {
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 0.35rem;

@@ -11,6 +11,8 @@
 
 .hoja {
   position: relative;
+  /* La marca de agua girada es más ancha que la hoja: sin esto la página se corría de costado. */
+  overflow: clip;
   max-width: 210mm;
   margin: 0 auto;
   padding: 18mm 16mm;
@@ -148,6 +150,28 @@
 }
 .pie p {
   margin: 0.2rem 0;
+}
+
+/* En el celular: márgenes chicos y todo apilado (no afecta al papel). */
+@media screen and (max-width: 600px) {
+  .hoja {
+    padding: 1.4rem 1.1rem;
+  }
+  .encabezado {
+    flex-wrap: wrap;
+  }
+  .logo {
+    height: 11mm;
+  }
+  .datos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .totales {
+    width: 100%;
+  }
+  .marcaAgua {
+    font-size: 36pt;
+  }
 }
 
 /* Al imprimir: `imprimir-global.css` oculta el resto de la app (CSS Modules no admite selectores globales). */
