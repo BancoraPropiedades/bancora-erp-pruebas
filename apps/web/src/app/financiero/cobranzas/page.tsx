@@ -5,7 +5,7 @@ import { CreditCardIcon } from '@/shared/lib/icons';
 import { apiGet } from '@/shared/lib/api/client';
 import type { Cobranza } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
-import { DataTable, dataTable, EmptyState } from '@/shared/ui';
+import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
 import { NuevaCobranzaButton } from './NuevaCobranzaButton';
 import styles from '../financiero.module.css';
 
@@ -69,7 +69,10 @@ export default function CobranzasPage() {
                 <td>{formatDia(cobranza.fechaCobro)}</td>
                 <td>{formatDia(cobranza.periodoDevengado)}</td>
                 <td>{cobranza.contrato ? `Contrato ${cobranza.contrato.id.slice(0, 8)}` : cobranza.alquiler ? `Alquiler ${cobranza.alquiler.id.slice(0, 8)}` : '—'}</td>
-                <td>{cobranza.concepto.etiqueta}</td>
+                <td>
+                  {cobranza.concepto.etiqueta}{' '}
+                  {cobranza.anuladaAt && <Badge variant="danger">anulada</Badge>}
+                </td>
                 <td>{cobranza.metodoPago.etiqueta}</td>
                 <td className={dataTable.numerico}>{formatMonto(cobranza.importe, cobranza.moneda.codigo)}</td>
               </tr>

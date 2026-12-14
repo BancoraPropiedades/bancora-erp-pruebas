@@ -565,6 +565,73 @@ export interface CobroProgramado {
   honorarioId?: string | null;
 }
 
+export type EstadoRecibo = 'BORRADOR' | 'EMITIDO' | 'COBRADO' | 'ANULADO';
+
+export interface ReciboItem {
+  id: string;
+  concepto: CatalogoValor;
+  descripcion: string | null;
+  periodo: string;
+  importe: string;
+  cobroProgramado: { id: string; cuota: number; cuotas: number; estado: string } | null;
+}
+
+interface ReciboBase {
+  id: string;
+  /** Nulo mientras es borrador. */
+  numero: number | null;
+  estado: EstadoRecibo;
+  fecha: string;
+  propiedad: { id: string; direccionCalle: string; direccionAltura: string; direccionUnidad: string | null } | null;
+  pagadorNombre: string;
+  moneda: CatalogoValor;
+  total: string;
+}
+
+/** Recibo en el listado (2026-12-14). */
+export interface ReciboResumen extends ReciboBase {
+  items: { concepto: { etiqueta: string } }[];
+}
+
+export interface Recibo extends ReciboBase {
+  contacto: { id: string; nombreCompleto: string; dni: string | null; cuit: string | null; telefono: string | null } | null;
+  contrato: { id: string; tipoContrato: 'VENTA' | 'LOCACION' } | null;
+  metodoPago: CatalogoValor | null;
+  cartera: { id: string; nombre: string } | null;
+  observaciones: string | null;
+  fechaCobro: string | null;
+  anuladoAt: string | null;
+  motivoAnulacion: string | null;
+  items: ReciboItem[];
+}
+
+/** Algo que se puede cobrar: alquiler del mes, expensas o una cuota pendiente. */
+export interface SugerenciaRecibo {
+  conceptoCodigo: string;
+  descripcion: string | null;
+  periodo: string;
+  importe: number;
+  monedaCodigo: string;
+  contactoId: string | null;
+  cobroProgramadoId: string | null;
+  vencimiento: string | null;
+  /** Número del recibo emitido y sin cobrar que ya lo incluye. */
+  enRecibo: number | null;
+}
+
+export interface SugerenciasRecibo {
+  mes: string;
+  contratos: {
+    id: string;
+    tipoContrato: 'VENTA' | 'LOCACION';
+    fechaFirma: string;
+    enCurso: boolean;
+    conAlquiler: boolean;
+    pagadores: { id: string; nombre: string; rol: string }[];
+    items: SugerenciaRecibo[];
+  }[];
+}
+
 export interface Cartera {
   id: string;
   ambito: AmbitoCartera;
@@ -628,6 +695,8 @@ export interface Cobranza {
   ajustaCobranzaId: string | null;
   ajustaCobranza: Cobranza | null;
   correcciones: Cobranza[];
+  /** Se anuló con su recibo. */
+  anuladaAt?: string | null;
   responsableId: string;
   createdAt: string;
 }

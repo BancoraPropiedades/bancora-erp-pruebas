@@ -147,6 +147,7 @@ export class CobranzasService {
     if (!original) {
       throw new NotFoundException(`Cobranza ${cobranzaOriginalId} no existe — no se puede corregir algo que no existe.`);
     }
+    if (original.anuladaAt) throw new BadRequestException('Esa cobranza está anulada: no se puede corregir.');
 
     if (idempotencyKey) {
       const existente = await this.prisma.cobranza.findUnique({ where: { idempotencyKey }, include: INCLUDE_COBRANZA });

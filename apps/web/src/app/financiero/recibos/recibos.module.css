@@ -1,0 +1,98 @@
+/* Recibos (2026-12-14). La hoja impresa usa los estilos de la liquidación. */
+.barra {
+  flex-wrap: wrap;
+}
+.grupo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ancho {
+  max-width: 210mm;
+  margin: 0 auto 1rem;
+}
+.observaciones {
+  margin: 8mm 0 0;
+  white-space: pre-line;
+}
+@media print {
+  .ancho {
+    display: none;
+  }
+}
+
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 900px;
+}
+.sugerencias {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sugerencia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 0.88rem;
+}
+.sugerencia small,
+.item small {
+  display: block;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+}
+.item {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  padding: 0.8rem 2.2rem 0.8rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.item small {
+  grid-column: 1 / -1;
+}
+.quitar {
+  position: absolute;
+  top: 0.6rem;
+  right: 0;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  font-size: 1.1rem;
+}
+.quitar:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-top: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.total strong {
+  font-size: 1.3rem;
+}
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+@media (min-width: 720px) {
+  .item {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

@@ -49,6 +49,13 @@ export function formatMonto(
   return monedaCodigo ? `${monedaCodigo} ${formateado}` : formateado;
 }
 
+/** Como `formatMonto` pero con los centavos, si los hay: para comprobantes. */
+export function formatMontoExacto(monto: string | number, monedaCodigo: string): string {
+  const numero = Number(monto);
+  const decimales = Math.round(numero * 100) % 100 === 0 ? 0 : 2;
+  return `${monedaCodigo} ${new Intl.NumberFormat('es-AR', { minimumFractionDigits: decimales, maximumFractionDigits: decimales }).format(numero)}`;
+}
+
 /** Fecha de "hoy" en huso horario Argentina, como YYYY-MM-DD — para comparar contra campos `@db.Date` (ej. `proximaAccionFecha`) sin desfasajes por el huso del servidor. */
 export function hoyISOArgentina(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ_ARGENTINA }).format(new Date());
