@@ -24,6 +24,15 @@ export const direccionRecibo = (p: Recibo['propiedad']) =>
 export const detalleItem = (i: Pick<ReciboItem, 'descripcion' | 'periodo' | 'concepto'>) =>
   `${i.descripcion ?? i.concepto.etiqueta}, ${nombrePeriodo(i.periodo).toLowerCase()}`;
 
+/** Como va en el comprobante: "Otro: copia de llaves", sin repetir el concepto si la descripción ya lo dice. */
+export const conceptoItem = (i: Pick<ReciboItem, 'descripcion' | 'concepto'>) =>
+  i.descripcion?.startsWith(i.concepto.etiqueta)
+    ? i.descripcion
+    : [i.concepto.etiqueta, i.descripcion].filter(Boolean).join(': ');
+
+export const documentoPagador = ({ contacto }: Pick<Recibo, 'contacto'>) =>
+  contacto?.cuit ? `CUIT ${contacto.cuit}` : contacto?.dni ? `DNI ${contacto.dni}` : null;
+
 /** Para pegar en WhatsApp. */
 export function textoRecibo(r: Recibo): string {
   const m = r.moneda.codigo;

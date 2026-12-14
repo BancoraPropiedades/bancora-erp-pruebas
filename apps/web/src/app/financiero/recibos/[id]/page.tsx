@@ -7,7 +7,15 @@ import { apiDelete, apiGet, apiPost } from '@/shared/lib/api/client';
 import type { Recibo } from '@/shared/lib/api/types';
 import { formatDia, formatMontoExacto } from '@/shared/lib/format';
 import { nombrePeriodo } from '@/shared/lib/liquidaciones';
-import { direccionRecibo, ESTADO_RECIBO, numeroRecibo, textoRecibo } from '@/shared/lib/recibos';
+import { archivoRecibo, descargar, puedeCompartirPdf } from '@/shared/lib/recibo-pdf';
+import {
+  conceptoItem,
+  direccionRecibo,
+  documentoPagador,
+  ESTADO_RECIBO,
+  numeroRecibo,
+  textoRecibo,
+} from '@/shared/lib/recibos';
 import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter } from '@/shared/ui';
 import financiero from '../../financiero.module.css';
 import hoja from '../../liquidaciones/[id]/imprimir/imprimir.module.css';
@@ -27,6 +35,10 @@ export default function ReciboPage() {
   const [motivo, setMotivo] = useState('');
   const [copiado, setCopiado] = useState(false);
   const [textoManual, setTextoManual] = useState<string | null>(null);
+  const [comparte, setComparte] = useState(false);
+
+  // Recién en el navegador se sabe si el dispositivo comparte archivos.
+  useEffect(() => setComparte(puedeCompartirPdf()), []);
 
   useEffect(() => {
     apiGet<Recibo>(`/financiero/recibos/${id}`)
@@ -50,12 +62,18 @@ export default function ReciboPage() {
 
   const m = recibo.moneda.codigo;
   const direccion = direccionRecibo(recibo.propiedad);
-  const documento = recibo.contacto?.cuit
-    ? `CUIT ${recibo.contacto.cuit}`
-    : recibo.contacto?.dni
-      ? `DNI ${recibo.contacto.dni}`
-      : null;
+  const documento = documentoPagador(recibo);
   const { etiqueta, variante } = ESTADO_RECIBO[recibo.estado];
+
+  async function compartir() {
+    const archivo = await archivoRecibo(recibo!);
+    try {
+      await navigator.share({ files: [archivo], title: archivo.name });
+    } catch (err) {
+      // Cerró el menú sin elegir a quién: no es un error. Si el sistema no lo dejó, se descarga.
+      if (!(err instanceof DOMException && err.name === 'AbortError')) descargar(archivo);
+    }
+  }
 
   async function copiar() {
     const texto = textoRecibo(recibo!);
@@ -126,8 +144,20 @@ export default function ReciboPage() {
                 {copiado ? 'Copiado ✓' : 'Copiar para WhatsApp'}
               </Button>
               <Button size="sm" onClick={() => window.print()}>
-                Imprimir / PDF
+                Imprimir
               </Button>
+              <Button
+                size="sm"
+                disabled={ocupado}
+                onClick={() => void hacer(async () => descargar(await archivoRecibo(recibo)))}
+              >
+                Descargar PDF
+              </Button>
+              {comparte && (
+                <Button size="sm" disabled={ocupado} onClick={() => void hacer(compartir)}>
+                  Compartir PDF
+                </Button>
+              )}
             </>
           )}
           {(recibo.estado === 'BORRADOR' || recibo.estado === 'EMITIDO') && (
@@ -195,9 +225,7 @@ export default function ReciboPage() {
             {recibo.items.map((i) => (
               <tr key={i.id}>
                 <td>
-                  {i.descripcion && i.descripcion.startsWith(i.concepto.etiqueta)
-                    ? i.descripcion
-                    : [i.concepto.etiqueta, i.descripcion].filter(Boolean).join(': ')}
+                  {conceptoItem(i)}
                 </td>
                 <td>{nombrePeriodo(i.periodo)}</td>
                 <td className={hoja.num}>{formatMontoExacto(i.importe, m)}</td>
