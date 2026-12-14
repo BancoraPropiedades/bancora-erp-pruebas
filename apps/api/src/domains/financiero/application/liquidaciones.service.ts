@@ -24,6 +24,8 @@ const CATEGORIA_PAGO_LIQUIDACION = 'liquidacion_propietario';
  * (se devuelve al inquilino) y la comisión de Bancora. No entran en la liquidación.
  */
 const NO_LIQUIDABLES: Prisma.CobranzaWhereInput = {
+  // Anulada con su recibo (2026-12-14): esa plata se devolvió.
+  anuladaAt: null,
   concepto: { codigo: { notIn: ['deposito_garantia', 'comision'] } },
 };
 

@@ -159,6 +159,9 @@ model CatalogoValor {
   contratosPorMonedaDeposito       Contrato[]                   @relation("ContratoDepositoMoneda")
   contratosPorMonedaComision       Contrato[]                   @relation("ContratoComisionMoneda")
   honorariosPorMoneda              ContratoHonorario[]
+  recibosPorMoneda                 Recibo[]                     @relation("ReciboMoneda")
+  recibosPorMetodoPago             Recibo[]                     @relation("ReciboMetodoPago")
+  reciboItemsPorConcepto           ReciboItem[]
   cobrosProgramadosPorConcepto     CobroProgramado[]            @relation("CobroProgramadoConcepto")
   cobrosProgramadosPorMoneda       CobroProgramado[]            @relation("CobroProgramadoMoneda")
   cobrosProgramadosPorMetodoPago   CobroProgramado[]            @relation("CobroProgramadoMetodoPago")
@@ -241,6 +244,7 @@ model Contacto {
   cobrosProgramados          CobroProgramado[]
   comisionesComoBeneficiario ContratoComisionBeneficiario[]
   honorariosDeContrato       ContratoHonorario[]
+  recibos                    Recibo[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -480,6 +484,7 @@ model Propiedad {
   ofertas                Oferta[]
   imagenes               PropiedadImagen[]
   serviciosCuentas       PropiedadServicio[]
+  recibos                Recibo[]
   notas                  PropiedadNota[]
   interacciones          Interaccion[]
   notasPersonales        NotaPersonal[]
@@ -810,6 +815,7 @@ model Contrato {
   comisionBeneficiarios  ContratoComisionBeneficiario[]
   /// Comisión de la operación: a quién se le cobra y cómo (2026-12-14).
   honorarios             ContratoHonorario[]
+  recibos                Recibo[]
 
   @@index([propiedadId])
   @@index([tipoContrato, fechaInicio, fechaFin])
@@ -950,6 +956,7 @@ model Cartera {
 
   movimientosOrigen  MovimientoFinanciero[] @relation("MovimientoCarteraOrigen")
   movimientosDestino MovimientoFinanciero[] @relation("MovimientoCarteraDestino")
+  recibos            Recibo[]
 
   @@index([ambito, contactoId])
   @@index([estado])
@@ -1015,6 +1022,7 @@ model MovimientoFinanciero {
   gasto              Gasto?                   @relation(fields: [gastoId], references: [id])
   /// Liquidación al propietario que este egreso pagó (la FK vive en liquidaciones.movimiento_id).
   liquidacion        Liquidacion?
+  reciboItem         ReciboItem?
   /// Idempotencia (spec técnica sección H) — NULL no colisiona con otro NULL en un UNIQUE de Postgres.
   idempotencyKey     String?                  @unique @map("idempotency_key")
   /// "Ninguna operación financiera sin responsable identificado" (docs/00_6_DATA_PHILOSOPHY.md §8.3).
@@ -1070,11 +1078,14 @@ model Cobranza {
   /// Idempotencia — mismo mecanismo que MovimientoFinanciero (spec técnica Slice 1, sección H).
   idempotencyKey   String?       @unique @map("idempotency_key")
   responsableId    String        @map("responsable_id") @db.Uuid
+  /// Se anuló con su recibo (2026-12-14): la plata salió con un movimiento inverso y no va a liquidaciones.
+  anuladaAt        DateTime?     @map("anulada_at") @db.Timestamptz(6)
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy        String?       @map("created_by") @db.Uuid
 
   movimientos     MovimientoFinanciero[]
   cobroProgramado CobroProgramado?
+  reciboItem      ReciboItem?
   liquidaciones   LiquidacionCobranza[]
 
   @@index([alquilerId, periodoDevengado])
@@ -1854,6 +1865,7 @@ model CobroProgramado {
   /// Con concepto `comision`: de qué honorario es la cuota (2026-12-14).
   honorarioId  String?               @map("honorario_id") @db.Uuid
   honorario    ContratoHonorario?    @relation(fields: [honorarioId], references: [id])
+  reciboItems  ReciboItem[]
   createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy    String?               @map("created_by") @db.Uuid
   updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1925,4 +1937,80 @@ model ContratoComisionBeneficiario {
 
   @@unique([contratoId, contactoId])
   @@map("contrato_comision_beneficiarios")
+}
+
+enum EstadoRecibo {
+  BORRADOR
+  EMITIDO
+  COBRADO
+  ANULADO
+
+  @@map("estado_recibo")
+}
+
+/// Recibo de Tesorería (2026-12-14). Comprobante interno, no factura.
+model Recibo {
+  id              String         @id @default(uuid()) @db.Uuid
+  /// Correlativo; se asigna al emitir (nulo en los borradores).
+  numero          Int?           @unique
+  estado          EstadoRecibo   @default(BORRADOR)
+  fecha           DateTime       @db.Date
+  propiedadId     String?        @map("propiedad_id") @db.Uuid
+  propiedad       Propiedad?     @relation(fields: [propiedadId], references: [id], onDelete: Restrict)
+  contratoId      String?        @map("contrato_id") @db.Uuid
+  contrato        Contrato?      @relation(fields: [contratoId], references: [id], onDelete: Restrict)
+  contactoId      String?        @map("contacto_id") @db.Uuid
+  contacto        Contacto?      @relation(fields: [contactoId], references: [id], onDelete: Restrict)
+  /// Copia del nombre del contacto, o el de un tercero que no es contacto.
+  pagadorNombre   String         @map("pagador_nombre")
+  monedaId        String         @map("moneda_id") @db.Uuid
+  moneda          CatalogoValor  @relation("ReciboMoneda", fields: [monedaId], references: [id])
+  metodoPagoId    String?        @map("metodo_pago_id") @db.Uuid
+  metodoPago      CatalogoValor? @relation("ReciboMetodoPago", fields: [metodoPagoId], references: [id], onDelete: Restrict)
+  carteraId       String?        @map("cartera_id") @db.Uuid
+  cartera         Cartera?       @relation(fields: [carteraId], references: [id], onDelete: Restrict)
+  total           Decimal        @db.Decimal(14, 2)
+  observaciones   String?
+  emitidoAt       DateTime?      @map("emitido_at") @db.Timestamptz(6)
+  fechaCobro      DateTime?      @map("fecha_cobro") @db.Date
+  anuladoAt       DateTime?      @map("anulado_at") @db.Timestamptz(6)
+  motivoAnulacion String?        @map("motivo_anulacion")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy       String?        @map("created_by") @db.Uuid
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy       String?        @map("updated_by") @db.Uuid
+
+  items ReciboItem[]
+
+  @@index([estado, fecha])
+  @@index([propiedadId])
+  @@index([contratoId])
+  @@index([contactoId])
+  @@map("recibos")
+}
+
+model ReciboItem {
+  id                String                @id @default(uuid()) @db.Uuid
+  reciboId          String                @map("recibo_id") @db.Uuid
+  recibo            Recibo                @relation(fields: [reciboId], references: [id], onDelete: Cascade)
+  orden             Int
+  /// Catálogo `concepto_cobranza`.
+  conceptoId        String                @map("concepto_id") @db.Uuid
+  concepto          CatalogoValor         @relation(fields: [conceptoId], references: [id])
+  descripcion       String?
+  /// Primer día del mes al que corresponde.
+  periodo           DateTime              @db.Date
+  importe           Decimal               @db.Decimal(14, 2)
+  /// La cuota de "Por cobrar" que salda.
+  cobroProgramadoId String?               @map("cobro_programado_id") @db.Uuid
+  cobroProgramado   CobroProgramado?      @relation(fields: [cobroProgramadoId], references: [id])
+  /// Al cobrarse: la cobranza (si hay contrato) y el ingreso en la caja.
+  cobranzaId        String?               @unique @map("cobranza_id") @db.Uuid
+  cobranza          Cobranza?             @relation(fields: [cobranzaId], references: [id])
+  movimientoId      String?               @unique @map("movimiento_id") @db.Uuid
+  movimiento        MovimientoFinanciero? @relation(fields: [movimientoId], references: [id])
+
+  @@index([reciboId])
+  @@index([cobroProgramadoId])
+  @@map("recibo_items")
 }

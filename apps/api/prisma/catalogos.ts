@@ -179,6 +179,8 @@ export const CATALOGOS: Record<string, { codigo: string; etiqueta: string }[]> =
     // 2026-12-02: no van a la liquidación del propietario (no son alquiler).
     { codigo: 'deposito_garantia', etiqueta: 'Depósito en garantía' },
     { codigo: 'comision', etiqueta: 'Comisión / honorarios' },
+    // 2026-12-14 (Recibos): como las expensas, se rinde al propietario en la liquidación.
+    { codigo: 'servicios', etiqueta: 'Servicios' },
   ],
   metodo_pago: [
     { codigo: 'efectivo', etiqueta: 'Efectivo' },
