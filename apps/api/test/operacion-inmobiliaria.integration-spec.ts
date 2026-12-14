@@ -431,6 +431,80 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
     });
   });
 
+  describe('Ficha única: título interno, etiquetas, expensas y características libres (2026-12-14)', () => {
+    type Car = { valor: string | null; caracteristica: { id: string; codigo: string; etiqueta: string } };
+    const nuba = `Nuba ${RUN}`;
+    let id: string;
+
+    beforeAll(async () => {
+      const res = await agente.post('/api/propiedades').send({
+        tipoPropiedadCodigo: 'departamento',
+        direccionCalle: `${RUN} Ficha`,
+        direccionAltura: '77',
+        tituloInterno: nuba,
+      });
+      expect(res.status).toBe(201);
+      id = res.body.id;
+    });
+
+    it('se encuentra por título interno, por etiqueta y por calle con altura', async () => {
+      const res = await agente
+        .patch(`/api/propiedades/${id}`)
+        .send({ etiquetas: [`Moño Ána ${RUN}`, `mono ana ${RUN}`, ' '], calefaccion: 'Losa radiante' });
+      expect(res.status).toBe(200);
+      expect(res.body.etiquetas).toEqual([`Moño Ána ${RUN}`]);
+      expect(res.body.calefaccion).toBe('Losa radiante');
+      for (const q of [nuba.toUpperCase(), `mono ana ${RUN}`, `${RUN} ficha 77`]) {
+        const lista = await agente.get(`/api/propiedades?q=${encodeURIComponent(q)}`);
+        expect(lista.body.map((p: { id: string }) => p.id)).toEqual([id]);
+      }
+      const usadas = await agente.get('/api/propiedades/etiquetas');
+      expect(usadas.status).toBe(200);
+      expect(usadas.body).toContain(`Moño Ána ${RUN}`);
+    });
+
+    it('cargar un monto marca que paga expensas; "no paga" lo vacía', async () => {
+      const con = await agente.patch(`/api/propiedades/${id}`).send({ expensasMonto: 90000, expensasMonedaCodigo: 'ARS' });
+      expect(con.body.pagaExpensas).toBe(true);
+      const sin = await agente.patch(`/api/propiedades/${id}`).send({ pagaExpensas: false });
+      expect(sin.status).toBe(200);
+      expect(sin.body.pagaExpensas).toBe(false);
+      expect(sin.body.expensasMonto).toBeNull();
+      expect(sin.body.expensasMoneda).toBeNull();
+    });
+
+    it('crea, reutiliza, edita y quita características', async () => {
+      const ruta = `/api/propiedades/${id}/caracteristicas`;
+      const nueva = await agente.post(ruta).send({ nombre: `Jardín ${RUN}`, valor: '40 m²' });
+      expect(nueva.status).toBe(201);
+      const creada = (nueva.body.caracteristicas as Car[])[0]!;
+      expect(creada.caracteristica.etiqueta).toBe(`Jardín ${RUN}`);
+      expect(creada.valor).toBe('40 m²');
+
+      expect((await agente.post(ruta).send({ nombre: `jardin ${RUN}` })).status).toBe(409);
+      expect((await agente.post(ruta).send({ nombre: 'Amoblado' })).status).toBe(400);
+
+      // "parrilla" ya está en el catálogo: se reutiliza, y la libre que quedó sin uso sale.
+      const editada = await agente.patch(`${ruta}/${creada.caracteristica.id}`).send({ nombre: 'parrilla', valor: 'techada' });
+      expect(editada.status).toBe(200);
+      const parrilla = (editada.body.caracteristicas as Car[])[0]!;
+      expect([parrilla.caracteristica.codigo, parrilla.valor]).toEqual(['parrilla', 'techada']);
+      expect(await prisma.catalogoValor.count({ where: { id: creada.caracteristica.id } })).toBe(0);
+
+      // Reemplazar el conjunto no pisa el valor de las que siguen.
+      const conjunto = await agente.patch(`/api/propiedades/${id}`).send({ caracteristicasCodigos: ['parrilla', 'pileta'] });
+      expect((conjunto.body.caracteristicas as Car[]).map((c) => [c.caracteristica.codigo, c.valor])).toEqual([
+        ['pileta', null],
+        ['parrilla', 'techada'],
+      ]);
+
+      const quitada = await agente.delete(`${ruta}/${parrilla.caracteristica.id}`);
+      expect(quitada.status).toBe(200);
+      expect(quitada.body.caracteristicas).toHaveLength(1);
+      expect(await prisma.catalogoValor.count({ where: { id: parrilla.caracteristica.id } })).toBe(1);
+    });
+  });
+
   describe('Bitácora de la Propiedad', () => {
     let id: string;
 

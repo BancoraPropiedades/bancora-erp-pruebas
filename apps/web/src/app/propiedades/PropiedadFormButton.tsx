@@ -3,12 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAperturaRemota, type TipoNuevo } from '@/features/nuevo/nuevo';
-import { apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
+import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { CatalogoValor, Propiedad } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
 import styles from './[id]/propiedad-detail.module.css';
 
 type Campos = {
+  tituloInterno: string;
   tipoPropiedadCodigo: string;
   direccionCalle: string;
   direccionAltura: string;
@@ -31,6 +32,7 @@ type Campos = {
 };
 
 const VACIO: Campos = {
+  tituloInterno: '',
   tipoPropiedadCodigo: '',
   direccionCalle: '',
   direccionAltura: '',
@@ -77,31 +79,6 @@ const ETIQUETA_NUMERICA: Partial<Record<keyof Campos, string>> = {
   expensasMonto: 'Expensas',
 };
 const DECIMALES: (keyof Campos)[] = ['m2Cubiertos', 'm2Totales', 'expensasMonto'];
-
-function desdePropiedad(p: Propiedad): Campos {
-  const texto = (v: string | number | null | undefined) => (v === null || v === undefined ? '' : String(v));
-  return {
-    tipoPropiedadCodigo: p.tipoPropiedad.codigo,
-    direccionCalle: p.direccionCalle,
-    direccionAltura: p.direccionAltura,
-    direccionUnidad: texto(p.direccionUnidad),
-    direccionBarrio: texto(p.direccionBarrio),
-    direccionZona: texto(p.direccionZona),
-    ambientes: texto(p.ambientes),
-    dormitorios: texto(p.dormitorios),
-    banos: texto(p.banos),
-    cocheras: texto(p.cocheras),
-    m2Cubiertos: texto(p.m2Cubiertos),
-    m2Totales: texto(p.m2Totales),
-    expensasMonto: texto(p.expensasMonto),
-    expensasMonedaCodigo: p.expensasMoneda?.codigo ?? 'ARS',
-    servicios: texto(p.servicios),
-    ubicacionLlaves: texto(p.ubicacionLlaves),
-    instruccionesAcceso: texto(p.instruccionesAcceso),
-    descripcion: texto(p.descripcion),
-    notasInternas: texto(p.notasInternas),
-  };
-}
 
 /** Valida en el navegador lo mismo que la API, para avisar antes de enviar. Devuelve el cuerpo listo o un error. */
 function armarCuerpo(c: Campos): { cuerpo: Record<string, unknown> } | { error: string } {
@@ -206,6 +183,16 @@ function PropiedadFormDialog({
                     </option>
                   ))}
                 </select>
+              </label>
+
+              <label>
+                Título interno (opcional)
+                <input
+                  value={c.tituloInterno}
+                  maxLength={120}
+                  onChange={set('tituloInterno')}
+                  placeholder="Cómo la llaman ustedes, ej. Nuba"
+                />
               </label>
 
               <div className={styles.formSection}>
@@ -339,7 +326,10 @@ function PropiedadFormDialog({
   );
 }
 
-/** Alta de Propiedad — al guardar lleva a la ficha nueva (ahí se cargan titulares, ofertas y contratos). */
+/**
+ * Alta de Propiedad — al guardar lleva a la ficha nueva, donde se completa
+ * todo lo demás editando en el lugar (2026-12-14: ya no hay modal de edición).
+ */
 export function NuevaPropiedadButton() {
   const router = useRouter();
   return (
@@ -352,23 +342,6 @@ export function NuevaPropiedadButton() {
       onGuardar={async (cuerpo) => {
         const creada = await apiPost<Propiedad>('/propiedades', cuerpo);
         router.push(`/propiedades/${creada.id}`);
-      }}
-    />
-  );
-}
-
-/** Edición de Propiedad desde su ficha. */
-export function EditarPropiedadButton({ propiedad }: { propiedad: Propiedad }) {
-  const router = useRouter();
-  return (
-    <PropiedadFormDialog
-      titulo="Editar propiedad"
-      textoGuardar="Guardar cambios"
-      inicial={desdePropiedad(propiedad)}
-      trigger={<Button variant="ghost">Editar</Button>}
-      onGuardar={async (cuerpo) => {
-        await apiPatch<Propiedad>(`/propiedades/${propiedad.id}`, cuerpo);
-        router.refresh();
       }}
     />
   );

@@ -1,10 +1,13 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { type EstadoPropiedad, Prisma } from '@prisma/client';
 import { AuditService } from '@infrastructure/audit/audit.service';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
+import { escaparLike, normalizarTexto, propiedadCoincide } from '@infrastructure/persistence/texto-busqueda';
 import { CatalogosService } from '@domains/plataforma/application/catalogos.service';
 import { CATALOGO_TIPOS } from '@domains/plataforma/domain/catalogo-tipos.const';
 import { esCaracteristicaComercial } from '../domain/caracteristicas';
+import { claveTexto, codigoCaracteristicaLibre, limpiarEtiquetas, PREFIJO_CARACTERISTICA_LIBRE } from '../domain/etiquetas';
+import type { CaracteristicaPropiedadDto } from '../infrastructure/dto/caracteristica-propiedad.dto';
 import type { ActualizarPropiedadDto } from '../infrastructure/dto/actualizar-propiedad.dto';
 import type { CrearPropiedadDto } from '../infrastructure/dto/crear-propiedad.dto';
 import type { ListarPropiedadesQuery } from '../infrastructure/dto/listar-propiedades.query';
@@ -23,6 +26,9 @@ const INCLUDE_DETALLE = {
 
 /** Campos de texto/número que se copian tal cual del DTO (los de catálogo se resuelven aparte). */
 const CAMPOS_DIRECTOS = [
+  'tituloInterno',
+  'calefaccion',
+  'pagaExpensas',
   'direccionCalle',
   'direccionAltura',
   'direccionUnidad',
@@ -59,7 +65,7 @@ export class PropiedadesService {
     private readonly audit: AuditService,
   ) {}
 
-  listar({ q, estado, tipo, operacion, barrio, precioMin, precioMax, moneda, archivadas }: ListarPropiedadesQuery = {}) {
+  async listar({ q, estado, tipo, operacion, barrio, precioMin, precioMax, moneda, archivadas }: ListarPropiedadesQuery = {}) {
     const filtraPrecio = precioMin !== undefined || precioMax !== undefined;
     if (filtraPrecio && !moneda) {
       throw new BadRequestException('Para filtrar por precio indicá la moneda (USD o ARS).');
@@ -79,6 +85,12 @@ export class PropiedadesService {
             },
           }
         : undefined;
+    const texto = q ? normalizarTexto(q) : '';
+    const coinciden = texto
+      ? await this.prisma.$queryRaw<{ id: string }[]>`
+          SELECT p.id FROM propiedades p
+          WHERE p.deleted_at IS NULL AND ${propiedadCoincide(`%${escaparLike(texto)}%`)}`
+      : null;
     return this.prisma.propiedad.findMany({
       where: {
         deletedAt: null,
@@ -87,15 +99,7 @@ export class PropiedadesService {
         ...(tipo ? { tipoPropiedad: { codigo: tipo } } : {}),
         ...(barrio ? { direccionBarrio: { equals: barrio, mode: 'insensitive' as const } } : {}),
         ...(oferta ? { ofertas: oferta } : {}),
-        ...(q
-          ? {
-              OR: [
-                { direccionCalle: { contains: q, mode: 'insensitive' as const } },
-                { direccionBarrio: { contains: q, mode: 'insensitive' as const } },
-                { direccionZona: { contains: q, mode: 'insensitive' as const } },
-              ],
-            }
-          : {}),
+        ...(coinciden ? { id: { in: coinciden.map((p) => p.id) } } : {}),
       },
       include: {
         tipoPropiedad: true,
@@ -120,6 +124,113 @@ export class PropiedadesService {
       orderBy: { direccionBarrio: 'asc' },
     });
     return grupos.map((g) => ({ barrio: g.direccionBarrio!, cantidad: g._count._all }));
+  }
+
+  /** Etiquetas ya usadas (sin repetir), las más usadas primero — sugerencias al etiquetar. */
+  async etiquetasUsadas(): Promise<string[]> {
+    const filas = await this.prisma.$queryRaw<{ etiqueta: string }[]>`
+      SELECT min(e.texto) AS etiqueta
+      FROM propiedades p, unnest(p.etiquetas) AS e(texto)
+      WHERE p.deleted_at IS NULL
+      GROUP BY lower(e.texto)
+      ORDER BY count(*) DESC, 1
+      LIMIT 200`;
+    return filas.map((f) => f.etiqueta);
+  }
+
+  /**
+   * Agrega o edita una característica de la Propiedad (2026-12-14, pedido del
+   * usuario: características libres). El nombre se busca en el catálogo sin
+   * distinguir acentos ni mayúsculas; si no está, se crea ahí para poder
+   * reutilizarlo en otras propiedades. `anteriorId`: la que se está editando.
+   */
+  async guardarCaracteristica(id: string, anteriorId: string | null, dto: CaracteristicaPropiedadDto, actorId: string) {
+    const actual = await this.obtener(id);
+    if (anteriorId && !actual.caracteristicas.some((c) => c.caracteristicaId === anteriorId)) {
+      throw new NotFoundException('La propiedad ya no tiene esa característica: recargá la página.');
+    }
+    const nombre = dto.nombre.replace(/\s+/g, ' ').trim();
+    const caracteristicaId = await this.caracteristicaPorNombre(nombre);
+    if (caracteristicaId !== anteriorId && actual.caracteristicas.some((c) => c.caracteristicaId === caracteristicaId)) {
+      throw new ConflictException(`"${nombre}" ya está cargada en esta propiedad.`);
+    }
+    const valor = dto.valor?.trim() || null;
+    if (anteriorId) {
+      await this.prisma.propiedadCaracteristica.update({
+        where: { propiedadId_caracteristicaId: { propiedadId: id, caracteristicaId: anteriorId } },
+        data: { caracteristicaId, valor },
+      });
+      if (anteriorId !== caracteristicaId) await this.borrarLibreSinUso(anteriorId);
+    } else {
+      await this.prisma.propiedadCaracteristica.create({ data: { propiedadId: id, caracteristicaId, valor, createdBy: actorId } });
+    }
+    this.auditarCaracteristica(id, actorId, anteriorId, { nombre, valor });
+    return this.obtener(id);
+  }
+
+  async quitarCaracteristica(id: string, caracteristicaId: string, actorId: string) {
+    await this.obtener(id);
+    const { count } = await this.prisma.propiedadCaracteristica.deleteMany({ where: { propiedadId: id, caracteristicaId } });
+    if (count) {
+      await this.borrarLibreSinUso(caracteristicaId);
+      this.auditarCaracteristica(id, actorId, caracteristicaId, null);
+    }
+    return this.obtener(id);
+  }
+
+  private auditarCaracteristica(
+    id: string,
+    actorId: string,
+    caracteristicaId: string | null,
+    after: { nombre: string; valor: string | null } | null,
+  ) {
+    this.audit.record({
+      actorId,
+      actorType: 'user',
+      action: 'propiedad.caracteristica_cambiada',
+      entityType: 'Propiedad',
+      entityId: id,
+      before: caracteristicaId ? { caracteristicaId } : undefined,
+      after: after ?? undefined,
+      occurredAt: new Date(),
+    });
+  }
+
+  private async caracteristicaPorNombre(nombre: string): Promise<string> {
+    const clave = claveTexto(nombre);
+    const tipo = await this.prisma.catalogoTipo.findUniqueOrThrow({
+      where: { codigo: CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD },
+      include: { valores: true },
+    });
+    const existente = tipo.valores.find((v) => claveTexto(v.etiqueta) === clave);
+    if (existente) {
+      if (esCaracteristicaComercial(existente.codigo)) {
+        throw new BadRequestException(`"${existente.etiqueta}" depende de cada operación: cargalo en la Oferta, no en la Propiedad.`);
+      }
+      return existente.id;
+    }
+    const codigo = codigoCaracteristicaLibre(nombre);
+    if (!codigo) throw new BadRequestException('El nombre de la característica tiene que tener letras o números.');
+    // upsert: dos personas pueden crear la misma a la vez.
+    const creada = await this.prisma.catalogoValor.upsert({
+      where: { catalogoTipoId_codigo: { catalogoTipoId: tipo.id, codigo } },
+      update: {},
+      create: { catalogoTipoId: tipo.id, codigo, etiqueta: nombre },
+    });
+    return creada.id;
+  }
+
+  /** Una característica creada por el equipo que ya no usa nadie sale del catálogo (ej. un nombre mal escrito). */
+  private async borrarLibreSinUso(caracteristicaId: string) {
+    await this.prisma.catalogoValor.deleteMany({
+      where: {
+        id: caracteristicaId,
+        codigo: { startsWith: PREFIJO_CARACTERISTICA_LIBRE },
+        propiedadCaracteristicas: { none: {} },
+        ofertaCaracteristicas: { none: {} },
+        consultaCaracteristicas: { none: {} },
+      },
+    });
   }
 
   /**
@@ -305,6 +416,17 @@ export class PropiedadesService {
       if (valor !== undefined) datos[campo] = typeof valor === 'string' ? valor.trim() || null : valor;
     }
 
+    if (dto.etiquetas !== undefined) datos.etiquetas = limpiarEtiquetas(dto.etiquetas ?? []);
+
+    // "No paga expensas" y un monto cargado se contradicen: manda lo último que se tocó.
+    if (dto.pagaExpensas === false) {
+      if (dto.expensasMonto) throw new BadRequestException('Si no paga expensas, no puede tener un monto.');
+      dto = { ...dto, expensasMonto: null, expensasMonedaCodigo: null };
+      datos.expensasMonto = null;
+    } else if (dto.expensasMonto) {
+      datos.pagaExpensas = true;
+    }
+
     if (dto.tipoPropiedadCodigo) {
       datos.tipoPropiedadId = await this.catalogos.obtenerId(CATALOGO_TIPOS.TIPO_PROPIEDAD, dto.tipoPropiedadCodigo);
     }
@@ -332,8 +454,10 @@ export class PropiedadesService {
         dto.caracteristicasCodigos.map((c) => this.catalogos.obtenerId(CATALOGO_TIPOS.CARACTERISTICA_PROPIEDAD, c)),
       );
       const nuevas = ids.map((caracteristicaId) => ({ caracteristicaId, createdBy: actorId }));
-      // En un alta se crean; en una edición se reemplaza el conjunto entero.
-      datos.caracteristicas = actual ? { deleteMany: {}, create: nuevas } : { create: nuevas };
+      // En un alta se crean; en una edición queda exactamente este conjunto (las que siguen conservan su valor).
+      datos.caracteristicas = actual
+        ? { deleteMany: { caracteristicaId: { notIn: ids } }, createMany: { data: nuevas, skipDuplicates: true } }
+        : { create: nuevas };
     }
 
     return datos;

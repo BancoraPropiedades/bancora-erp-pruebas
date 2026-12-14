@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@infrastructure/persistence/prisma.service';
+import { col, escaparLike, norm, normalizarTexto, propiedadCoincide } from '@infrastructure/persistence/texto-busqueda';
 
 export type GrupoBusqueda =
   'contactos' | 'propiedades' | 'consultas' | 'tareas' | 'eventos' | 'interacciones' | 'notas';
@@ -15,25 +16,6 @@ export interface ResultadoBusqueda {
 
 const POR_GRUPO = 6;
 const MIN_CARACTERES = 2;
-
-/**
- * Normaliza para comparar sin mayúsculas ni acentos ("Lucía" = "lucia").
- * Postgres sin la extensión unaccent: se traducen a mano las vocales
- * acentuadas y la ñ.
- */
-function norm(columna: Prisma.Sql): Prisma.Sql {
-  return Prisma.sql`translate(lower(coalesce(${columna}, '')), 'áéíóúüàèìòùâêîôûñ', 'aeiouuaeiouaeioun')`;
-}
-const col = (nombre: string) => Prisma.raw(nombre);
-
-/** Lo tipeado se busca tal cual: %, _ y \ dejan de ser comodines de LIKE. */
-function escaparLike(texto: string): string {
-  return texto.replace(/[\\%_]/g, (caracter) => '\\' + caracter);
-}
-
-function normalizarTexto(texto: string): string {
-  return texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-}
 
 /**
  * Buscador general del encabezado (2026-11-17, pedido del usuario): todo lo
@@ -75,6 +57,8 @@ export class BusquedaService {
         this.prisma.$queryRaw<
           {
             id: string;
+            titulo_interno: string | null;
+            etiquetas: string[];
             direccion_calle: string;
             direccion_altura: string;
             direccion_unidad: string | null;
@@ -83,15 +67,10 @@ export class BusquedaService {
             archivada_at: Date | null;
           }[]
         >`
-        SELECT p.id, p.direccion_calle, p.direccion_altura, p.direccion_unidad, p.direccion_barrio, p.estado, p.archivada_at
+        SELECT p.id, p.titulo_interno, p.etiquetas, p.direccion_calle, p.direccion_altura, p.direccion_unidad, p.direccion_barrio, p.estado, p.archivada_at
         FROM propiedades p
-        WHERE p.deleted_at IS NULL AND (
-          ${norm(Prisma.sql`p.direccion_calle || ' ' || p.direccion_altura`)} LIKE ${contiene}
-          OR ${norm(col('p.direccion_barrio'))} LIKE ${contiene}
-          OR ${norm(col('p.direccion_zona'))} LIKE ${contiene}
-          OR EXISTS (SELECT 1 FROM ofertas o WHERE o.propiedad_id = p.id AND lower(coalesce(o.codigo_referencia, '')) LIKE ${contiene})
-        )
-        ORDER BY (p.archivada_at IS NOT NULL), (${norm(col('p.direccion_calle'))} LIKE ${empieza}) DESC, p.direccion_calle
+        WHERE p.deleted_at IS NULL AND ${propiedadCoincide(contiene)}
+        ORDER BY (p.archivada_at IS NOT NULL), (${norm(col('p.titulo_interno'))} LIKE ${empieza} OR ${norm(col('p.direccion_calle'))} LIKE ${empieza}) DESC, p.direccion_calle
         LIMIT ${POR_GRUPO}`,
         this.prisma.$queryRaw<
           {
@@ -203,6 +182,8 @@ export class BusquedaService {
         grupo: 'propiedades' as const,
         titulo: `${p.direccion_calle} ${p.direccion_altura}${p.direccion_unidad ? `, ${p.direccion_unidad}` : ''}`,
         detalle: [
+          p.titulo_interno,
+          p.etiquetas.join(', '),
           p.direccion_barrio,
           ESTADO_PROPIEDAD[p.estado] ?? p.estado,
           p.archivada_at ? 'Archivada' : null,

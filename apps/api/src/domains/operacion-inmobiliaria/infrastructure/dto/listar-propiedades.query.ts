@@ -8,7 +8,7 @@ import { IsEnum, IsIn, IsNumber, IsOptional, IsString, MaxLength, Min } from 'cl
  * indicada — nunca se mezclan pesos con dólares, por eso exige `moneda`.
  */
 export class ListarPropiedadesQuery {
-  /** Texto libre: calle, barrio o zona. */
+  /** Texto libre: dirección, título interno, etiqueta, barrio, zona o código. */
   @IsOptional()
   @IsString()
   @MaxLength(120)

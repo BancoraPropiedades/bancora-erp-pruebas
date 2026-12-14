@@ -88,7 +88,7 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
       <form className={styles.filtros}>
         <label className={styles.filtroBusqueda}>
           Buscar
-          <input type="search" name="q" defaultValue={filtros.q ?? ''} placeholder="Calle, barrio o zona…" />
+          <input type="search" name="q" defaultValue={filtros.q ?? ''} placeholder="Dirección, título, etiqueta, barrio o código…" />
         </label>
         <label>
           Tipo
@@ -231,8 +231,21 @@ export default async function PropiedadesPage({ searchParams }: { searchParams: 
                     {propiedad.direccionCalle} {propiedad.direccionAltura}
                     {propiedad.direccionUnidad ? `, ${propiedad.direccionUnidad}` : ''}
                   </Link>
-                  {(propiedad.direccionBarrio ?? propiedad.direccionZona) && (
-                    <span className={dataTable.secundario}>{propiedad.direccionBarrio ?? propiedad.direccionZona}</span>
+                  {(propiedad.tituloInterno || propiedad.direccionBarrio || propiedad.direccionZona) && (
+                    <span className={dataTable.secundario}>
+                      {[propiedad.tituloInterno, propiedad.direccionBarrio ?? propiedad.direccionZona]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  )}
+                  {!!propiedad.etiquetas?.length && (
+                    <span className={styles.etiquetasFila}>
+                      {propiedad.etiquetas.map((e) => (
+                        <Link key={e} href={`/propiedades?q=${encodeURIComponent(e)}`} title={`Ver las que tienen «${e}»`}>
+                          {e}
+                        </Link>
+                      ))}
+                    </span>
                   )}
                 </td>
                 <td>{propiedad.tipoPropiedad.etiqueta}</td>
