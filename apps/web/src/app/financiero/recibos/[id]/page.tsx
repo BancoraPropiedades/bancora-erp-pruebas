@@ -5,9 +5,9 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { apiDelete, apiGet, apiPost } from '@/shared/lib/api/client';
 import type { Recibo } from '@/shared/lib/api/types';
-import { formatDia, formatMontoExacto } from '@/shared/lib/format';
+import { formatDia, formatFecha, formatMontoExacto } from '@/shared/lib/format';
 import { nombrePeriodo } from '@/shared/lib/liquidaciones';
-import { archivoRecibo, descargar, puedeCompartirPdf } from '@/shared/lib/recibo-pdf';
+import { archivoRecibo } from '@/shared/lib/recibo-pdf';
 import {
   conceptoItem,
   direccionRecibo,
@@ -20,6 +20,7 @@ import { Badge, Button, Dialog, DialogBody, DialogContent, DialogFooter } from '
 import financiero from '../../financiero.module.css';
 import hoja from '../../liquidaciones/[id]/imprimir/imprimir.module.css';
 import '../../liquidaciones/[id]/imprimir/imprimir-global.css';
+import { BotonesPdf } from '../../BotonesPdf';
 import { CobrarReciboDialog } from '../CobrarReciboDialog';
 import styles from '../recibos.module.css';
 
@@ -35,10 +36,6 @@ export default function ReciboPage() {
   const [motivo, setMotivo] = useState('');
   const [copiado, setCopiado] = useState(false);
   const [textoManual, setTextoManual] = useState<string | null>(null);
-  const [comparte, setComparte] = useState(false);
-
-  // Recién en el navegador se sabe si el dispositivo comparte archivos.
-  useEffect(() => setComparte(puedeCompartirPdf()), []);
 
   useEffect(() => {
     apiGet<Recibo>(`/financiero/recibos/${id}`)
@@ -64,16 +61,6 @@ export default function ReciboPage() {
   const direccion = direccionRecibo(recibo.propiedad);
   const documento = documentoPagador(recibo);
   const { etiqueta, variante } = ESTADO_RECIBO[recibo.estado];
-
-  async function compartir() {
-    const archivo = await archivoRecibo(recibo!);
-    try {
-      await navigator.share({ files: [archivo], title: archivo.name });
-    } catch (err) {
-      // Cerró el menú sin elegir a quién: no es un error. Si el sistema no lo dejó, se descarga.
-      if (!(err instanceof DOMException && err.name === 'AbortError')) descargar(archivo);
-    }
-  }
 
   async function copiar() {
     const texto = textoRecibo(recibo!);
@@ -146,18 +133,7 @@ export default function ReciboPage() {
               <Button size="sm" onClick={() => window.print()}>
                 Imprimir
               </Button>
-              <Button
-                size="sm"
-                disabled={ocupado}
-                onClick={() => void hacer(async () => descargar(await archivoRecibo(recibo)))}
-              >
-                Descargar PDF
-              </Button>
-              {comparte && (
-                <Button size="sm" disabled={ocupado} onClick={() => void hacer(compartir)}>
-                  Compartir PDF
-                </Button>
-              )}
+              <BotonesPdf size="sm" generar={() => archivoRecibo(recibo)} />
             </>
           )}
           {(recibo.estado === 'BORRADOR' || recibo.estado === 'EMITIDO') && (
@@ -243,7 +219,7 @@ export default function ReciboPage() {
         <footer className={hoja.pie}>
           {recibo.estado === 'ANULADO' && (
             <p>
-              Anulado el {formatDia(recibo.anuladoAt)}: {recibo.motivoAnulacion}
+              Anulado el {formatFecha(recibo.anuladoAt)}: {recibo.motivoAnulacion}
             </p>
           )}
           <p>Bancora Propiedades · San Carlos de Bariloche · Documento no válido como factura</p>

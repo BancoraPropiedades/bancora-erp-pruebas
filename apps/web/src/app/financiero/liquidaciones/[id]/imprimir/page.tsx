@@ -5,15 +5,17 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { apiGet } from '@/shared/lib/api/client';
 import type { LiquidacionDetalle } from '@/shared/lib/api/types';
-import { formatDia, formatMonto } from '@/shared/lib/format';
+import { formatDia, formatFecha, formatMontoExacto } from '@/shared/lib/format';
+import { archivoLiquidacion } from '@/shared/lib/liquidacion-pdf';
 import { ETIQUETA_PAGADOR, nombrePeriodo } from '@/shared/lib/liquidaciones';
 import { Button } from '@/shared/ui';
+import { BotonesPdf } from '../../../BotonesPdf';
 import styles from './imprimir.module.css';
 import './imprimir-global.css';
 
 /**
- * Hoja de la Liquidación para el propietario (2026-10-10): se imprime o se
- * guarda como PDF desde el navegador ("Imprimir" → "Guardar como PDF"). Al
+ * Hoja de la Liquidación para el propietario (2026-10-10): se imprime, o se
+ * descarga o comparte como PDF (2026-12-14, `liquidacion-pdf.ts`). Al
  * imprimir se oculta todo el resto de la app (ver `imprimir-global.css`).
  */
 export default function ImprimirLiquidacionPage() {
@@ -42,9 +44,12 @@ export default function ImprimirLiquidacionPage() {
     <div>
       <div className={styles.barra}>
         <Link href={`/financiero/liquidaciones/${liq.id}`}>← Volver a la liquidación</Link>
-        <Button variant="primary" onClick={() => window.print()}>
-          Imprimir / Guardar PDF
-        </Button>
+        <span className={styles.acciones}>
+          <BotonesPdf size="sm" generar={() => archivoLiquidacion(liq)} />
+          <Button size="sm" onClick={() => window.print()}>
+            Imprimir
+          </Button>
+        </span>
       </div>
 
       <article className={`${styles.hoja} hoja-liquidacion`}>
@@ -96,8 +101,8 @@ export default function ImprimirLiquidacionPage() {
               <tr key={c.id}>
                 <td>{formatDia(c.fechaCobro)}</td>
                 <td>{c.concepto}</td>
-                <td className={styles.num}>{formatMonto(c.importe, c.monedaCodigo)}</td>
-                <td className={styles.num}>{c.importeImputado ? formatMonto(c.importeImputado, m) : '—'}</td>
+                <td className={styles.num}>{formatMontoExacto(c.importe, c.monedaCodigo)}</td>
+                <td className={styles.num}>{c.importeImputado ? formatMontoExacto(c.importeImputado, m) : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -125,8 +130,8 @@ export default function ImprimirLiquidacionPage() {
                 <td>{formatDia(g.fecha)}</td>
                 <td>{g.concepto}</td>
                 <td>{ETIQUETA_PAGADOR[g.pagador]}</td>
-                <td className={styles.num}>{formatMonto(g.importe, g.monedaCodigo)}</td>
-                <td className={styles.num}>{g.importeImputado ? formatMonto(g.importeImputado, m) : '—'}</td>
+                <td className={styles.num}>{formatMontoExacto(g.importe, g.monedaCodigo)}</td>
+                <td className={styles.num}>{g.importeImputado ? formatMontoExacto(g.importeImputado, m) : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -141,19 +146,19 @@ export default function ImprimirLiquidacionPage() {
         <section className={styles.totales}>
           <div>
             <span>Total cobrado</span>
-            <span>{formatMonto(liq.totalBruto, m)}</span>
+            <span>{formatMontoExacto(liq.totalBruto, m)}</span>
           </div>
           <div>
             <span>Gastos</span>
-            <span>− {formatMonto(liq.totalGastos, m)}</span>
+            <span>− {formatMontoExacto(liq.totalGastos, m)}</span>
           </div>
           <div>
             <span>Honorarios de administración{liq.comisionPorcentajeAplicada ? ` (${Number(liq.comisionPorcentajeAplicada)}%)` : ''}</span>
-            <span>− {formatMonto(liq.comision, m)}</span>
+            <span>− {formatMontoExacto(liq.comision, m)}</span>
           </div>
           <div className={styles.neto}>
             <span>{Number(liq.totalNeto) >= 0 ? 'Neto a rendir' : 'Saldo a favor de Bancora'}</span>
-            <span>{formatMonto(liq.totalNeto, m)}</span>
+            <span>{formatMontoExacto(liq.totalNeto, m)}</span>
           </div>
         </section>
 
@@ -161,7 +166,7 @@ export default function ImprimirLiquidacionPage() {
           {liq.tipoCambio && <p>Importes convertidos a {m} con un tipo de cambio de {Number(liq.tipoCambio)} pesos por dólar.</p>}
           <p>
             Bancora Propiedades · San Carlos de Bariloche
-            {liq.cerradaAt ? ` · Liquidación cerrada el ${formatDia(liq.cerradaAt)}` : ' · Borrador sujeto a cambios'}
+            {liq.cerradaAt ? ` · Liquidación cerrada el ${formatFecha(liq.cerradaAt)}` : ' · Borrador sujeto a cambios'}
             {liq.movimiento ? ` · Pagada el ${formatDia(liq.movimiento.fecha)}` : ''}
           </p>
         </footer>

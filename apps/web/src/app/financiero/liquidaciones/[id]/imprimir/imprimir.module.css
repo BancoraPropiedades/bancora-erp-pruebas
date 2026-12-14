@@ -8,6 +8,13 @@
   margin: 0 auto 1rem;
   font-size: 0.86rem;
 }
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+}
 
 .hoja {
   position: relative;

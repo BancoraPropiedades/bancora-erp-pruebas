@@ -7,6 +7,7 @@ import { apiDelete, apiGet, apiPatch, apiPost } from '@/shared/lib/api/client';
 import type { LiquidacionDetalle } from '@/shared/lib/api/types';
 import { formatDia, formatFechaHora, formatMonto } from '@/shared/lib/format';
 import { ChevronLeftIcon } from '@/shared/lib/icons';
+import { archivoLiquidacion } from '@/shared/lib/liquidacion-pdf';
 import { ESTADO_LIQUIDACION, ETIQUETA_PAGADOR, nombrePeriodo } from '@/shared/lib/liquidaciones';
 import {
   Badge,
@@ -21,6 +22,7 @@ import {
   DialogTrigger,
 } from '@/shared/ui';
 import styles from '../../financiero.module.css';
+import { BotonesPdf } from '../../BotonesPdf';
 import { PagarLiquidacion } from './PagarLiquidacion';
 
 /**
@@ -88,9 +90,10 @@ export default function LiquidacionPage() {
           </p>
         </div>
         <div className={styles.headerActions}>
-          <Button asChild variant={liq.estado === 'PAGADA' ? 'primary' : 'ghost'}>
-            <Link href={`/financiero/liquidaciones/${liq.id}/imprimir`}>{borrador ? 'Vista previa' : 'Imprimir / PDF'}</Link>
+          <Button asChild variant="ghost">
+            <Link href={`/financiero/liquidaciones/${liq.id}/imprimir`}>{borrador ? 'Vista previa' : 'Imprimir'}</Link>
           </Button>
+          {!borrador && <BotonesPdf generar={() => archivoLiquidacion(liq)} />}
           {cerrada && <PagarLiquidacion liq={liq} onPagada={cargar} />}
         </div>
       </div>
