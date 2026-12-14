@@ -477,6 +477,7 @@ model Propiedad {
 
   ofertas                Oferta[]
   imagenes               PropiedadImagen[]
+  serviciosCuentas       PropiedadServicio[]
   notas                  PropiedadNota[]
   interacciones          Interaccion[]
   notasPersonales        NotaPersonal[]
@@ -516,6 +517,30 @@ model PropiedadImagen {
 
   @@index([propiedadId, orden])
   @@map("propiedad_imagenes")
+}
+
+/// Servicio de la Propiedad con su cuenta (2026-12-14, pedido del usuario):
+/// luz, gas, agua, internet, municipal… para pasarle los números al cliente.
+/// Distinto de `Propiedad.servicios`, que es texto libre.
+model PropiedadServicio {
+  id            String    @id @default(uuid()) @db.Uuid
+  propiedadId   String    @map("propiedad_id") @db.Uuid
+  propiedad     Propiedad @relation(fields: [propiedadId], references: [id], onDelete: Cascade)
+  servicio      String
+  empresa       String?
+  /// Número de cuenta, cliente o medidor.
+  numeroCuenta  String?   @map("numero_cuenta")
+  /// A nombre de quién está (texto: puede ser alguien que no es Contacto).
+  titular       String?
+  /// Internas: no salen en el detalle que se copia para el cliente.
+  observaciones String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy     String?   @map("created_by") @db.Uuid
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy     String?   @map("updated_by") @db.Uuid
+
+  @@index([propiedadId])
+  @@map("propiedad_servicios")
 }
 
 enum TipoNotaPropiedad {

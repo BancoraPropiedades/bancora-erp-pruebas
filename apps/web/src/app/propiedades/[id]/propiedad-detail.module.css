@@ -838,3 +838,43 @@
     height: 2.2rem;
   }
 }
+
+/* Servicios y cuentas (2026-12-14): una fila por servicio; en el celular, cada uno apilado. */
+.servicios {
+  list-style: none;
+  margin: 0 0 0.9rem;
+  padding: 0;
+}
+.servicio {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.servicio > .parteQuitar {
+  position: absolute;
+  top: 0.4rem;
+  right: 0;
+}
+@media (min-width: 640px) {
+  .servicio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-right: 2.5rem;
+  }
+}
+@media (min-width: 1100px) {
+  .servicio {
+    grid-template-columns:
+      minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr)
+      minmax(0, 1.4fr);
+  }
+}
+.serviciosPie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}

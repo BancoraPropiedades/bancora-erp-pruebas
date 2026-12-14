@@ -144,7 +144,17 @@ export function PropiedadDetail({
 
       <Tabs tabs={[...TABS]} active={tab} onChange={setTab} />
 
-      {tab === 'resumen' && <ResumenPropiedad propiedad={propiedad} />}
+      {tab === 'resumen' && (
+        <ResumenPropiedad
+          propiedad={propiedad}
+          personas={[
+            ...new Set([
+              ...titularesVigentes.map((t) => t.contacto.nombreCompleto),
+              ...inquilinosActuales.map((o) => o.contacto.nombreCompleto),
+            ]),
+          ]}
+        />
+      )}
 
       {tab === 'propietarios' && (
         <div className={styles.personas}>

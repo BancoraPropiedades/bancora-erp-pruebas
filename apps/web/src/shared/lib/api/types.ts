@@ -338,6 +338,7 @@ export interface Propiedad {
   expensasMonto: string | null;
   expensasMoneda?: CatalogoValor | null;
   servicios: string | null;
+  serviciosCuentas?: PropiedadServicio[];
   ubicacionLlaves: string | null;
   instruccionesAcceso: string | null;
   notasInternas: string | null;
@@ -356,6 +357,16 @@ export interface Propiedad {
   /** Solo la portada (primera foto); la galería completa se pide con `GET /propiedades/:id/imagenes`. */
   imagenes?: { id: string }[];
   _count?: { ofertas: number; imagenes?: number };
+}
+
+/** Servicio con su cuenta (2026-12-14). */
+export interface PropiedadServicio {
+  id: string;
+  servicio: string;
+  empresa: string | null;
+  numeroCuenta: string | null;
+  titular: string | null;
+  observaciones: string | null;
 }
 
 export interface PropiedadImagen {

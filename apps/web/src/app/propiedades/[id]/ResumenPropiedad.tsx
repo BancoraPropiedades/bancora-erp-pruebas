@@ -12,6 +12,7 @@ import { Badge, Card } from '@/shared/ui';
 import { NuevaOfertaButton } from '../ofertas/OfertaFormButton';
 import { CaracteristicasPropiedad } from './CaracteristicasPropiedad';
 import { GaleriaPropiedad } from './GaleriaPropiedad';
+import { ServiciosPropiedad } from './ServiciosPropiedad';
 import styles from './propiedad-detail.module.css';
 
 const CALEFACCION = [
@@ -31,7 +32,14 @@ const CALEFACCION = [
  * pedido del usuario): fotos, datos, gastos, características, acceso y
  * ubicación. Cada dato se edita en el lugar y se guarda solo.
  */
-export function ResumenPropiedad({ propiedad: p }: { propiedad: Propiedad }) {
+export function ResumenPropiedad({
+  propiedad: p,
+  personas,
+}: {
+  propiedad: Propiedad;
+  /** Propietarios e inquilinos actuales. */
+  personas: string[];
+}) {
   const router = useRouter();
   const [tipos, setTipos] = useState<CatalogoValor[]>([p.tipoPropiedad]);
   const esTerreno = p.tipoPropiedad.codigo === 'terreno';
@@ -115,7 +123,7 @@ export function ResumenPropiedad({ propiedad: p }: { propiedad: Propiedad }) {
       </Card>
 
       {!esTerreno && (
-        <Card title="Expensas y servicios">
+        <Card title="Expensas">
           <div className={styles.campos}>
             <CampoDirecto
               etiqueta="¿Paga expensas?"
@@ -153,7 +161,7 @@ export function ResumenPropiedad({ propiedad: p }: { propiedad: Propiedad }) {
               />
             )}
             <CampoDirecto
-              etiqueta="Servicios"
+              etiqueta="Servicios disponibles"
               className={styles.campoAncho}
               valor={p.servicios}
               maxLength={1000}
@@ -200,6 +208,8 @@ export function ResumenPropiedad({ propiedad: p }: { propiedad: Propiedad }) {
           )}
         </ul>
       </Card>
+
+      <ServiciosPropiedad propiedad={p} personas={personas} />
 
       <CaracteristicasPropiedad propiedad={p} />
 

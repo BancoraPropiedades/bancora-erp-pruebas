@@ -505,6 +505,34 @@ describe('Operación Inmobiliaria — Propiedades y Ofertas (integración HTTP r
     });
   });
 
+  describe('Servicios y cuentas (2026-12-14)', () => {
+    it('se cargan de a poco, se leen con la ficha y se sacan', async () => {
+      const alta = await agente
+        .post('/api/propiedades')
+        .send({ tipoPropiedadCodigo: 'casa', direccionCalle: `${RUN} Servicios`, direccionAltura: '5' });
+      const ruta = `/api/propiedades/${alta.body.id}/servicios`;
+
+      expect((await agente.post(ruta).send({ servicio: '  ' })).status).toBe(400);
+      const luz = await agente.post(ruta).send({ servicio: 'Luz' });
+      expect(luz.status).toBe(201);
+      await agente.post(ruta).send({ servicio: 'Gas', empresa: 'Camuzzi' });
+
+      const editado = await agente.patch(`${ruta}/${luz.body.id}`).send({ numeroCuenta: ' 123-456 ', titular: 'Juana' });
+      expect(editado.status).toBe(200);
+      expect(editado.body).toMatchObject({ servicio: 'Luz', numeroCuenta: '123-456', titular: 'Juana', empresa: null });
+      expect((await agente.patch(`${ruta}/${luz.body.id}`).send({ servicio: null })).status).toBe(400);
+
+      const ficha = await agente.get(`/api/propiedades/${alta.body.id}`);
+      expect(ficha.body.serviciosCuentas.map((s: { servicio: string }) => s.servicio)).toEqual(['Luz', 'Gas']);
+
+      // Desde otra propiedad no se toca.
+      const ajena = `/api/propiedades/${propiedad.id}/servicios/${luz.body.id}`;
+      expect((await agente.delete(ajena)).status).toBe(404);
+      expect((await agente.delete(`${ruta}/${luz.body.id}`)).status).toBe(204);
+      expect((await agente.delete(`${ruta}/${luz.body.id}`)).status).toBe(404);
+    });
+  });
+
   describe('Bitácora de la Propiedad', () => {
     let id: string;
 
