@@ -145,9 +145,19 @@ export default function PorCobrarPage() {
                   <td className={dataTable.numerico}>{formatMonto(c.importe, c.moneda.codigo)}</td>
                   <td>
                     {c.estado === 'PENDIENTE' ? (
-                      <Button size="sm" variant="primary" onClick={() => setCobrando(c)}>
-                        Registrar cobro
-                      </Button>
+                      <>
+                        <Button size="sm" variant="primary" onClick={() => setCobrando(c)}>
+                          Registrar cobro
+                        </Button>
+                        {c.contrato.propiedad && (
+                          <Link
+                            className={dataTable.secundario}
+                            href={`/financiero/recibos/nuevo?propiedad=${c.contrato.propiedad.id}&cobro=${c.id}`}
+                          >
+                            Hacer recibo
+                          </Link>
+                        )}
+                      </>
                     ) : c.estado === 'COBRADO' ? (
                       <Badge variant="success">
                         Cobrado {c.cobranza ? formatDia(c.cobranza.fechaCobro) : ''}

@@ -30,6 +30,11 @@ export interface ComboboxConAltaProps<T> {
   getEtiqueta: (item: T) => string;
   /** Línea secundaria de cada opción (documento, teléfono, barrio…). */
   getDetalle?: (item: T) => string | null;
+  /**
+   * Trae un ítem por id (2026-12-14): al editar, el formulario suele tener
+   * solo el id. Sin esto, lo ya elegido se veía como un campo vacío.
+   */
+  cargar?: (id: string) => Promise<T>;
   /** Ítem ya elegido al abrir un formulario de edición. */
   inicial?: T | null;
   placeholder?: string;
@@ -57,6 +62,7 @@ export function ComboboxConAlta<T>({
   getId,
   getEtiqueta,
   getDetalle,
+  cargar,
   inicial = null,
   placeholder = 'Buscar…',
   excluirIds = [],
@@ -76,11 +82,28 @@ export function ComboboxConAlta<T>({
   const [activo, setActivo] = useState(0);
   const [altaAbierta, setAltaAbierta] = useState(false);
   const [textoAlta, setTextoAlta] = useState('');
+  const [noCargo, setNoCargo] = useState(false);
 
   // El formulario reseteó el valor (ej. después de guardar): limpiar la selección.
   useEffect(() => {
     if (!value) setSeleccionado(null);
   }, [value]);
+
+  // El valor vino de afuera (edición, sugerencia, fila que cambió de lugar): buscar su nombre.
+  const desactualizado = !!value && !!cargar && (!seleccionado || getId(seleccionado) !== value);
+  useEffect(() => {
+    if (!desactualizado || !cargar) return;
+    let vigente = true;
+    setNoCargo(false);
+    cargar(value)
+      .then((item) => vigente && setSeleccionado(item))
+      .catch(() => vigente && setNoCargo(true));
+    return () => {
+      vigente = false;
+    };
+    // `cargar` es una función nueva en cada render: solo importa qué id hay que traer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, desactualizado]);
 
   // Búsqueda con espera, para no pedir a la API en cada tecla.
   useEffect(() => {
@@ -167,11 +190,17 @@ export function ComboboxConAlta<T>({
     </Dialog>
   );
 
-  if (value && seleccionado) {
+  if (value && (seleccionado || desactualizado)) {
     return (
       <div className={styles.selector}>
         <div className={styles.seleccionado}>
-          <span>{getEtiqueta(seleccionado)}</span>
+          <span>
+            {seleccionado && !desactualizado
+              ? getEtiqueta(seleccionado)
+              : noCargo
+                ? 'Elegido (no se pudo cargar el nombre)'
+                : 'Cargando…'}
+          </span>
           <button type="button" className={styles.cambiar} onClick={quitar}>
             {textoQuitar}
           </button>

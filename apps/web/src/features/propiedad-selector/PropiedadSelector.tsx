@@ -43,6 +43,7 @@ export function PropiedadSelector({
       buscar={(texto) =>
         apiGet<Propiedad[]>(texto ? `/propiedades?q=${encodeURIComponent(texto)}` : '/propiedades')
       }
+      cargar={(id) => apiGet<Propiedad>(`/propiedades/${id}`)}
       getId={(p) => p.id}
       getEtiqueta={etiquetaPropiedad}
       getDetalle={(p) =>

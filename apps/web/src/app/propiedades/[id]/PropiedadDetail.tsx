@@ -16,6 +16,7 @@ import { BitacoraPropiedad } from './BitacoraPropiedad';
 import { DocumentosPropiedad } from './DocumentosPropiedad';
 import { GastosPropiedad } from './GastosPropiedad';
 import { LiquidacionesPropiedad } from './LiquidacionesPropiedad';
+import { RecibosPropiedad } from './RecibosPropiedad';
 import { NotasPersonales } from '@/features/notas-personales/NotasPersonales';
 import { ArchivarPropiedadButton } from './ArchivarPropiedadButton';
 import { EstadoPropiedadSelector } from './EstadoPropiedadSelector';
@@ -432,6 +433,8 @@ export function PropiedadDetail({
           )}
         </Card>
       )}
+
+      {tab === 'alquiler' && <RecibosPropiedad propiedadId={propiedad.id} />}
 
       {/* La key recarga la bitácora cuando cambia el estado desde el encabezado. */}
       {tab === 'gastos' && <GastosPropiedad propiedadId={propiedad.id} etiqueta={direccion} />}

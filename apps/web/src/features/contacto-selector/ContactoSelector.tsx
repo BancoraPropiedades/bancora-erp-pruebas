@@ -43,6 +43,7 @@ export function ContactoSelector({
         if (texto) params.set('q', texto);
         return apiGet<Contacto[]>(`/contactos?${params.toString()}`);
       }}
+      cargar={(id) => apiGet<Contacto>(`/contactos/${id}`)}
       getId={(c) => c.id}
       getEtiqueta={(c) => c.nombreCompleto}
       getDetalle={(c) =>
