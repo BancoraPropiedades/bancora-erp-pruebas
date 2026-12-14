@@ -23,6 +23,8 @@ import { PropiedadesController } from './infrastructure/propiedades.controller';
 import { PropiedadNotasController } from './infrastructure/propiedad-notas.controller';
 import { PropiedadDocumentosController } from './infrastructure/propiedad-documentos.controller';
 import { PropiedadDocumentosService } from './application/propiedad-documentos.service';
+import { PropiedadServiciosController } from './infrastructure/propiedad-servicios.controller';
+import { PropiedadServiciosService } from './application/propiedad-servicios.service';
 import { PropiedadNotasService } from './application/propiedad-notas.service';
 import { TitularidadesController } from './infrastructure/titularidades.controller';
 
@@ -49,12 +51,13 @@ import { TitularidadesController } from './infrastructure/titularidades.controll
   providers: [
     PropiedadNotasService,
     PropiedadDocumentosService,
+    PropiedadServiciosService,
     { provide: GLASSPROP_FEED_CLIENT, useClass: HttpGlasspropFeedClient },
     ImportacionFeedService,
     DiferenciasWebService,
     PropiedadesService,
     PropiedadImagenesService, OfertasService, TitularidadesService, ContratosService, AlquileresService, IndicesService, AjustesAlquilerService],
-  controllers: [PropiedadesController, PropiedadNotasController, PropiedadDocumentosController, PropiedadImagenesController, ImportacionFeedController, OfertasController, TitularidadesController, ContratosController, AjustesAlquilerController],
+  controllers: [PropiedadesController, PropiedadNotasController, PropiedadDocumentosController, PropiedadServiciosController, PropiedadImagenesController, ImportacionFeedController, OfertasController, TitularidadesController, ContratosController, AjustesAlquilerController],
   exports: [PropiedadesService, OfertasService, TitularidadesService, ContratosService, AlquileresService, AjustesAlquilerService],
 })
 export class OperacionInmobiliariaModule {}

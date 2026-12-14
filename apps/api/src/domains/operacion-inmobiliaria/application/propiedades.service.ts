@@ -20,6 +20,7 @@ const INCLUDE_DETALLE = {
   expensasMoneda: true,
   imagenes: INCLUDE_PORTADA,
   _count: { select: { imagenes: true } },
+  serviciosCuentas: { orderBy: { createdAt: 'asc' } },
   ofertas: { include: { operacion: true, moneda: true, estadoPublicacion: true, caracteristicas: { include: { caracteristica: true } } } },
   caracteristicas: { include: { caracteristica: true }, orderBy: { caracteristica: { orden: 'asc' } } },
 } as const;
