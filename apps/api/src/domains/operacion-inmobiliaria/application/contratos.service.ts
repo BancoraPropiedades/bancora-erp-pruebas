@@ -7,7 +7,7 @@ import { CATALOGO_TIPOS, ROL_CONTACTO, ROL_EN_CONTRATO } from '@domains/platafor
 import { repartirPorcentaje } from '../domain/propietarios';
 import { calcularEstadoContrato, validarPartesMinimas } from '../domain/contrato-estado';
 import { TitularidadesService } from './titularidades.service';
-import type { ContratoParteDto, CrearContratoDto, DepositoPersonaDto } from '../infrastructure/dto/crear-contrato.dto';
+import type { ContratoParteDto, CrearContratoDto, DepositoPersonaDto, HonorarioDto } from '../infrastructure/dto/crear-contrato.dto';
 import { armarCuotas } from '@domains/financiero/domain/cuotas';
 import type { EditarContratoDto } from '../infrastructure/dto/editar-contrato.dto';
 import {
@@ -16,6 +16,7 @@ import {
   resolverComision,
   type ComisionPedida,
 } from '../domain/contrato-comision';
+import { HonorarioInvalidoError, resolverHonorario } from '../domain/contrato-honorarios';
 
 /**
  * Alta y edición de contrato hacen muchas consultas dentro de una sola
@@ -36,6 +37,10 @@ const INCLUDE_CONTRATO = {
   comisionBeneficiarios: {
     include: { contacto: { select: { id: true, nombreCompleto: true } } },
     orderBy: { porcentaje: 'desc' as const },
+  },
+  honorarios: {
+    include: { moneda: true, contacto: { select: { id: true, nombreCompleto: true } } },
+    orderBy: { createdAt: 'asc' as const },
   },
   cobrosProgramados: {
     include: {
@@ -102,18 +107,21 @@ export class ContratosService {
 
   /**
    * Valida las partes de un contrato y resuelve sus roles. Reglas:
-   * - Locación: al menos un Propietario y un Inquilino (venta: Vendedor y Comprador).
+   * - Puede estar incompleto (2026-12-14): las partes se cargan en cualquier
+   *   orden. Solo con el Alquiler ya activo hacen falta Propietario e Inquilino.
    * - Cada Propietario (o Vendedor) tiene que ser titular de la propiedad
    *   (2026-12-02, error de "Morel 8035, 2"): vale si lo es hoy o lo era al
    *   inicio del contrato — antes se exigía a la fecha de firma, y un
    *   propietario cargado hoy en el panel bloqueaba un contrato firmado antes.
-   *   El error dice los nombres, no los ids.
+   *   El error dice los nombres, no los ids. Los que ya estaban en el contrato
+   *   no se vuelven a revisar: tras una venta, el vendedor ya no es titular.
    */
   private async validarPartes(
     propiedadId: string,
     tipoContrato: TipoContrato,
     partes: ContratoParteDto[],
     fechaReferencia: Date,
+    previo?: { partes: { contactoId: string; rolCodigo: string }[]; conAlquiler: boolean },
   ) {
     const contactoIds = [...new Set(partes.map((p) => p.contactoId))];
     const contactos = await this.prisma.contacto.findMany({
@@ -140,11 +148,14 @@ export class ContratosService {
       })),
     );
 
-    const validacionPartes = validarPartesMinimas(
-      tipoContrato,
-      rolesIds.map((r) => r.rolCodigo),
-    );
-    if (!validacionPartes.valido) throw new BadRequestException(validacionPartes.motivo);
+    if (previo?.conAlquiler) {
+      const validacionPartes = validarPartesMinimas(
+        tipoContrato,
+        rolesIds.map((r) => r.rolCodigo),
+      );
+      if (!validacionPartes.valido)
+        throw new BadRequestException(`El alquiler de este contrato está activo. ${validacionPartes.motivo}`);
+    }
 
     const rolPropietarioCodigo =
       tipoContrato === TipoContrato.LOCACION
@@ -152,6 +163,7 @@ export class ContratosService {
         : ROL_EN_CONTRATO.VENDEDOR;
     const propietarios = rolesIds
       .filter((r) => r.rolCodigo === rolPropietarioCodigo)
+      .filter((r) => !previo?.partes.some((p) => p.contactoId === r.contactoId && p.rolCodigo === r.rolCodigo))
       .map((r) => r.contactoId);
     if (propietarios.length > 0) {
       const [aLaFecha, hoy] = await Promise.all([
@@ -186,27 +198,22 @@ export class ContratosService {
       comisionMonedaId: comision.comisionMonedaCodigo
         ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, comision.comisionMonedaCodigo)
         : null,
-      comisionPagador: comision.comisionPagador,
     };
   }
 
   /**
    * Agenda de cobros del contrato (2026-12-02): el depósito de cada persona
-   * en sus cuotas y la comisión única. Cada cuota es un `CobroProgramado`
-   * que Tesorería salda al registrar la cobranza. Devuelve el total del
-   * depósito (si todo está en una misma moneda) para el resumen del contrato.
+   * en sus cuotas. Cada cuota es un `CobroProgramado` que Tesorería salda
+   * al registrar la cobranza.
    */
-  private async programarCobros(
+  private async programarDepositos(
     tx: Prisma.TransactionClient,
     contratoId: string,
-    entrada: {
-      depositos: DepositoPersonaDto[];
-      comision: { tipo: string; monto: number | null; monedaId: string | null; pagadorId: string | null; vencimiento: Date } | null;
-    },
-    ids: Awaited<ReturnType<ContratosService['idsCobros']>>,
+    depositos: DepositoPersonaDto[],
+    ids: Awaited<ReturnType<ContratosService['idsDepositos']>>,
     actorId: string,
   ) {
-    const filas = entrada.depositos.flatMap((d) => {
+    const filas = depositos.flatMap((d) => {
       let cuotas;
       try {
         cuotas = armarCuotas(d.importe, d.cuotas, d.primerVencimiento.slice(0, 10));
@@ -228,37 +235,150 @@ export class ContratosService {
       }));
     });
     if (filas.length) await tx.cobroProgramado.createMany({ data: filas });
-    const c = entrada.comision;
-    if (c && c.tipo === 'UNICA' && c.monto && c.monedaId && c.pagadorId && ids.comision) {
-      await tx.cobroProgramado.create({
-        data: {
-          contratoId,
-          contactoId: c.pagadorId,
-          conceptoId: ids.comision,
-          cuota: 1,
-          cuotas: 1,
-          importe: c.monto,
-          monedaId: c.monedaId,
-          vencimiento: c.vencimiento,
-          createdBy: actorId,
-          updatedBy: actorId,
-        },
-      });
-    }
   }
 
-  /** Ids de catálogo que usa la agenda de cobros: se buscan antes de abrir la transacción. */
-  private async idsCobros(depositos: DepositoPersonaDto[], conComisionUnica: boolean) {
+  /**
+   * Comisión de la operación (2026-12-14): valida y calcula cada honorario
+   * antes de abrir la transacción. Paga alguien que es parte del contrato;
+   * los que ya estaban valen aunque esa persona haya salido después (puede
+   * tener cuotas cobradas, que no se tocan).
+   */
+  private async prepararHonorarios(
+    lista: HonorarioDto[],
+    partes: { contactoId: string }[],
+    previos: { id: string; contactoId: string }[] = [],
+  ) {
+    if (!lista.length) return [];
+    const nuevos = lista.filter((h) => !previos.some((p) => p.id === h.id && p.contactoId === h.contactoId));
+    this.validarPagadores(nuevos.map((h) => h.contactoId), partes);
+    const [conceptoId, ...monedas] = await Promise.all([
+      this.catalogos.obtenerId(CATALOGO_TIPOS.CONCEPTO_COBRANZA, 'comision'),
+      ...lista.map((h) => this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, h.monedaCodigo)),
+    ]);
+    return lista.map((h, i) => {
+      try {
+        const { agenda, ...montos } = resolverHonorario(h);
+        return {
+          idPrevio: h.id,
+          conceptoId: conceptoId,
+          agenda,
+          datos: {
+            ...montos,
+            contactoId: h.contactoId,
+            detalle: h.detalle?.trim() || null,
+            monedaId: monedas[i]!,
+            cuotas: h.cuotas,
+            primerVencimiento: new Date(`${h.primerVencimiento.slice(0, 10)}T00:00:00Z`),
+          },
+        };
+      } catch (error) {
+        if (error instanceof HonorarioInvalidoError) throw new BadRequestException(error.message);
+        throw error;
+      }
+    });
+  }
+
+  private validarPagadores(pagadores: string[], partes: { contactoId: string }[]) {
+    const ids = new Set(partes.map((p) => p.contactoId));
+    if (pagadores.some((id) => !ids.has(id)))
+      throw new BadRequestException('La comisión de la operación la tiene que pagar alguien que es parte del contrato.');
+  }
+
+  /** Guarda cada honorario con sus cuotas en la agenda de cobros. */
+  private async programarHonorarios(
+    tx: Prisma.TransactionClient,
+    contratoId: string,
+    honorarios: Awaited<ReturnType<ContratosService['prepararHonorarios']>>,
+    actorId: string,
+  ) {
+    const cuotas: Prisma.CobroProgramadoCreateManyInput[] = [];
+    for (const h of honorarios) {
+      const { id } = await tx.contratoHonorario.create({
+        data: { ...h.datos, contratoId, createdBy: actorId },
+        select: { id: true },
+      });
+      for (const q of h.agenda) {
+        cuotas.push({
+          contratoId,
+          honorarioId: id,
+          contactoId: h.datos.contactoId,
+          conceptoId: h.conceptoId,
+          cuota: q.cuota,
+          cuotas: q.cuotas,
+          importe: q.importe,
+          monedaId: h.datos.monedaId,
+          vencimiento: new Date(`${q.vencimiento}T00:00:00Z`),
+          createdBy: actorId,
+          updatedBy: actorId,
+        });
+      }
+    }
+    if (cuotas.length) await tx.cobroProgramado.createMany({ data: cuotas });
+  }
+
+  /**
+   * Reemplaza los honorarios del contrato. El que no cambió conserva sus
+   * cuotas; el que cambió o se sacó anula las pendientes. Con una cuota ya
+   * cobrada no se puede: reprogramarla sería cobrar dos veces.
+   */
+  private async reemplazarHonorarios(
+    tx: Prisma.TransactionClient,
+    contratoId: string,
+    nuevos: Awaited<ReturnType<ContratosService['prepararHonorarios']>>,
+    actorId: string,
+  ) {
+    const actuales = await tx.contratoHonorario.findMany({
+      where: { contratoId },
+      include: { contacto: { select: { nombreCompleto: true } }, cobros: { where: { estado: 'COBRADO' }, select: { id: true } } },
+    });
+    const num = (v: Prisma.Decimal | number | null) => (v === null ? null : Number(v));
+    const iguales = new Set<string>();
+    for (const n of nuevos) {
+      if (!n.idPrevio) continue;
+      const a = actuales.find((x) => x.id === n.idPrevio);
+      if (!a || iguales.has(a.id))
+        throw new BadRequestException('La comisión de la operación cambió mientras editabas: recargá la página.');
+      const d = n.datos;
+      if (
+        a.contactoId === d.contactoId &&
+        a.detalle === d.detalle &&
+        a.monedaId === d.monedaId &&
+        a.cuotas === d.cuotas &&
+        num(a.importe) === d.importe &&
+        num(a.porcentaje) === d.porcentaje &&
+        num(a.base) === d.base &&
+        a.primerVencimiento.getTime() === d.primerVencimiento.getTime()
+      )
+        iguales.add(a.id);
+    }
+    const salen = actuales.filter((a) => !iguales.has(a.id));
+    const cobrado = salen.find((a) => a.cobros.length);
+    if (cobrado)
+      throw new BadRequestException(
+        `La comisión a cargo de ${cobrado.contacto.nombreCompleto} ya tiene cuotas cobradas: no se puede cambiar ni sacar.`,
+      );
+    if (salen.length) {
+      const ids = salen.map((a) => a.id);
+      await tx.cobroProgramado.updateMany({
+        where: { honorarioId: { in: ids }, estado: 'PENDIENTE' },
+        data: { estado: 'ANULADO', updatedBy: actorId },
+      });
+      await tx.contratoHonorario.deleteMany({ where: { id: { in: ids } } });
+    }
+    await this.programarHonorarios(tx, contratoId, nuevos.filter((n) => !n.idPrevio || !iguales.has(n.idPrevio)), actorId);
+  }
+
+  /** Ids de catálogo que usa la agenda del depósito: se buscan antes de abrir la transacción. */
+  private async idsDepositos(depositos: DepositoPersonaDto[]) {
     const id = (tipo: string, codigo: string) => this.catalogos.obtenerId(tipo, codigo);
     const monedas = [...new Set(depositos.map((d) => d.monedaCodigo))];
     const metodos = [...new Set(depositos.flatMap((d) => (d.metodoPagoCodigo ? [d.metodoPagoCodigo] : [])))];
-    const [deposito, comision, monedaIds, metodoIds] = await Promise.all([
+    const [deposito, monedaIds, metodoIds] = await Promise.all([
       depositos.length ? id(CATALOGO_TIPOS.CONCEPTO_COBRANZA, 'deposito_garantia') : null,
-      conComisionUnica ? id(CATALOGO_TIPOS.CONCEPTO_COBRANZA, 'comision') : null,
       Promise.all(monedas.map(async (codigo) => [codigo, await id(CATALOGO_TIPOS.MONEDA, codigo)] as const)),
       Promise.all(metodos.map(async (codigo) => [codigo, await id(CATALOGO_TIPOS.METODO_PAGO, codigo)] as const)),
     ]);
-    return { deposito, comision, moneda: new Map(monedaIds), metodo: new Map(metodoIds) };
+    return { deposito, moneda: new Map(monedaIds), metodo: new Map(metodoIds) };
   }
 
   /** Quiénes se quedan con la comisión (2026-12-10): partes que suman 100 % y contactos que existen. */
@@ -287,13 +407,6 @@ export class ContratosService {
     if (depositos.some((d) => !ids.has(d.contactoId))) {
       throw new BadRequestException('El depósito tiene que ser de alguien que es parte del contrato.');
     }
-  }
-
-  /** Quién paga la comisión única: el primer inquilino/comprador, o el primer propietario/vendedor. */
-  private pagadorDeComision(pagador: string | null, partes: { contactoId: string; rolCodigo: string }[]) {
-    if (!pagador) return null;
-    const roles = pagador === 'INQUILINO' ? ['inquilino', 'comprador'] : ['propietario', 'vendedor'];
-    return partes.find((p) => roles.includes(p.rolCodigo))?.contactoId ?? null;
   }
 
   /**
@@ -415,8 +528,10 @@ export class ContratosService {
     const depositoMonedaId = depositoMonedaCodigo
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, depositoMonedaCodigo)
       : undefined;
-    const beneficiarios = comision.comisionTipo === 'NINGUNA' ? [] : await this.validarBeneficiarios(dto.comisionBeneficiarios);
-    const ids = await this.idsCobros(depositos, comision.comisionTipo === 'UNICA');
+    const honorarios = await this.prepararHonorarios(dto.honorarios ?? [], rolesIds);
+    const beneficiarios =
+      comision.comisionTipo === 'NINGUNA' && !honorarios.length ? [] : await this.validarBeneficiarios(dto.comisionBeneficiarios);
+    const ids = await this.idsDepositos(depositos);
     const rolPropietarioId =
       dto.tipoContrato === TipoContrato.VENTA
         ? await this.catalogos.obtenerId(CATALOGO_TIPOS.ROL_CONTACTO, ROL_CONTACTO.PROPIETARIO)
@@ -432,6 +547,8 @@ export class ContratosService {
           fechaFin: dto.fechaFin ? new Date(dto.fechaFin) : undefined,
           depositoImporte,
           depositoMonedaId,
+          depositoCustodia: dto.depositoCustodia,
+          depositoCustodiaNota: dto.depositoCustodiaNota?.trim() || null,
           ...comision,
           createdBy: actorId,
           updatedBy: actorId,
@@ -452,22 +569,8 @@ export class ContratosService {
       if (dto.tipoContrato === TipoContrato.VENTA) {
         await this.transferirTitularidad(tx, dto.propiedadId, rolesIds, fechaInicio ?? fechaFirma, rolPropietarioId!, actorId);
       }
-      await this.programarCobros(
-        tx,
-        creado.id,
-        {
-          depositos,
-          comision: {
-            tipo: comision.comisionTipo,
-            monto: comision.comisionMonto,
-            monedaId: comision.comisionMonedaId,
-            pagadorId: this.pagadorDeComision(comision.comisionPagador, rolesIds),
-            vencimiento: fechaFirma,
-          },
-        },
-        ids,
-        actorId,
-      );
+      await this.programarDepositos(tx, creado.id, depositos, ids, actorId);
+      await this.programarHonorarios(tx, creado.id, honorarios, actorId);
       return creado.id;
     }, TX_LARGA);
     const contrato = await this.prisma.contrato.findUniqueOrThrow({ where: { id: contratoId }, include: INCLUDE_CONTRATO });
@@ -483,6 +586,7 @@ export class ContratosService {
         tipoContrato: dto.tipoContrato,
         partes: dto.partes,
         comision: comision.comisionTipo,
+        honorarios: dto.honorarios ?? [],
       },
       occurredAt: new Date(),
     });
@@ -498,7 +602,12 @@ export class ContratosService {
   async editar(id: string, dto: EditarContratoDto, actorId: string) {
     const actual = await this.prisma.contrato.findUnique({
       where: { id },
-      include: { partes: { include: { rolEnContrato: true } }, comisionMoneda: true },
+      include: {
+        partes: { include: { rolEnContrato: true } },
+        comisionMoneda: true,
+        alquiler: { select: { id: true } },
+        honorarios: true,
+      },
     });
     if (!actual) throw new NotFoundException(`Contrato ${id} no existe.`);
     const esLocacion = actual.tipoContrato === TipoContrato.LOCACION;
@@ -516,11 +625,13 @@ export class ContratosService {
       throw new BadRequestException('La fecha de fin no puede ser anterior a la de inicio.');
 
     const tocaComision =
-      dto.comisionTipo !== undefined || dto.comisionPorcentaje !== undefined || dto.comisionMonto !== undefined || dto.comisionPagador !== undefined;
+      dto.comisionTipo !== undefined || dto.comisionPorcentaje !== undefined || dto.comisionMonto !== undefined;
     const comision = tocaComision ? await this.datosComision(dto, esLocacion) : {};
     // Sin comisión no queda nadie asignado; si no, la lista que llega reemplaza a la anterior.
+    const tipoFinal = (comision as { comisionTipo?: string }).comisionTipo ?? actual.comisionTipo;
+    const quedanHonorarios = (dto.honorarios ?? actual.honorarios).length > 0;
     const beneficiarios =
-      tocaComision && (comision as { comisionTipo?: string }).comisionTipo === 'NINGUNA'
+      (tocaComision || dto.honorarios) && tipoFinal === 'NINGUNA' && !quedanHonorarios
         ? []
         : dto.comisionBeneficiarios !== undefined
           ? await this.validarBeneficiarios(dto.comisionBeneficiarios)
@@ -529,10 +640,7 @@ export class ContratosService {
     const totalDepositoMonedaId = totalDeposito
       ? await this.catalogos.obtenerId(CATALOGO_TIPOS.MONEDA, totalDeposito.monedaCodigo)
       : null;
-    const ids = await this.idsCobros(
-      dto.depositos ?? [],
-      tocaComision && (comision as { comisionTipo?: string }).comisionTipo === 'UNICA',
-    );
+    const ids = await this.idsDepositos(dto.depositos ?? []);
 
     let deposito:
       { depositoImporte: number | null; depositoMonedaId: string | null } | Record<string, never> =
@@ -553,14 +661,6 @@ export class ContratosService {
       }
     }
 
-    const rolesIds = dto.partes
-      ? await this.validarPartes(
-          actual.propiedadId,
-          actual.tipoContrato,
-          dto.partes,
-          fechaInicio ?? fechaFirma,
-        )
-      : null;
     const clave = (p: { contactoId: string; rolCodigo: string }) =>
       `${p.contactoId}:${p.rolCodigo}`;
     const antes = actual.partes.map((p) => ({
@@ -568,6 +668,24 @@ export class ContratosService {
       contactoId: p.contactoId,
       rolCodigo: p.rolEnContrato.codigo,
     }));
+    const rolesIds = dto.partes
+      ? await this.validarPartes(
+          actual.propiedadId,
+          actual.tipoContrato,
+          dto.partes,
+          fechaInicio ?? fechaFirma,
+          { partes: antes, conAlquiler: !!actual.alquiler },
+        )
+      : null;
+    const partesFinales = rolesIds ?? antes;
+    const honorarios = dto.honorarios ? await this.prepararHonorarios(dto.honorarios, partesFinales, actual.honorarios) : null;
+    // Venta cargada incompleta: recién al tener vendedor y comprador cambia de dueño.
+    const ventaCompleta = (partes: { rolCodigo: string }[]) =>
+      [ROL_EN_CONTRATO.VENDEDOR, ROL_EN_CONTRATO.COMPRADOR].every((rol) => partes.some((p) => p.rolCodigo === rol));
+    const rolPropietarioId =
+      !esLocacion && rolesIds && !ventaCompleta(antes) && ventaCompleta(rolesIds)
+        ? await this.catalogos.obtenerId(CATALOGO_TIPOS.ROL_CONTACTO, ROL_CONTACTO.PROPIETARIO)
+        : null;
 
     const contrato = await this.prisma.$transaction(async (tx) => {
       if (rolesIds) {
@@ -589,41 +707,21 @@ export class ContratosService {
           await this.etiquetarPartes(tx, agregar, fechaInicio ?? fechaFirma, actorId);
         }
       }
-      // Depósitos o comisión cambiados: lo pendiente de ese concepto se anula y se vuelve a programar.
-      const anular = async (codigo: string) => {
-        await tx.cobroProgramado.updateMany({
-          where: { contratoId: id, estado: 'PENDIENTE', concepto: { codigo } },
-          data: { estado: 'ANULADO', updatedBy: actorId },
-        });
-      };
-      const partesFinales = rolesIds ?? antes.map((p) => ({ contactoId: p.contactoId, rolCodigo: p.rolCodigo }));
+      if (rolPropietarioId) {
+        await this.transferirTitularidad(tx, actual.propiedadId, partesFinales, fechaInicio ?? fechaFirma, rolPropietarioId, actorId);
+      }
+      // Depósito cambiado: lo pendiente se anula y se vuelve a programar.
       let depositoResumen = {};
       if (dto.depositos) {
         this.validarDepositos(dto.depositos, partesFinales);
-        await anular('deposito_garantia');
+        await tx.cobroProgramado.updateMany({
+          where: { contratoId: id, estado: 'PENDIENTE', concepto: { codigo: 'deposito_garantia' } },
+          data: { estado: 'ANULADO', updatedBy: actorId },
+        });
+        await this.programarDepositos(tx, id, dto.depositos, ids, actorId);
         depositoResumen = { depositoImporte: totalDeposito?.importe ?? null, depositoMonedaId: totalDepositoMonedaId };
       }
-      if (tocaComision) await anular('comision');
-      const c = comision as Partial<Awaited<ReturnType<ContratosService['datosComision']>>>;
-      await this.programarCobros(
-        tx,
-        id,
-        {
-          depositos: dto.depositos ?? [],
-          comision:
-            tocaComision && c.comisionTipo
-              ? {
-                  tipo: c.comisionTipo,
-                  monto: c.comisionMonto ?? null,
-                  monedaId: c.comisionMonedaId ?? null,
-                  pagadorId: this.pagadorDeComision(c.comisionPagador ?? null, partesFinales),
-                  vencimiento: fechaFirma,
-                }
-              : null,
-        },
-        ids,
-        actorId,
-      );
+      if (honorarios) await this.reemplazarHonorarios(tx, id, honorarios, actorId);
       if (beneficiarios !== undefined) {
         await tx.contratoComisionBeneficiario.deleteMany({ where: { contratoId: id } });
         if (beneficiarios.length) {
@@ -634,7 +732,18 @@ export class ContratosService {
       }
       return tx.contrato.update({
         where: { id },
-        data: { fechaFirma, fechaInicio, fechaFin, ...deposito, ...depositoResumen, ...comision, updatedBy: actorId },
+        data: {
+          fechaFirma,
+          fechaInicio,
+          fechaFin,
+          ...deposito,
+          ...depositoResumen,
+          ...comision,
+          depositoCustodia: dto.depositoCustodia,
+          depositoCustodiaNota:
+            dto.depositoCustodiaNota === undefined ? undefined : dto.depositoCustodiaNota?.trim() || null,
+          updatedBy: actorId,
+        },
         include: INCLUDE_CONTRATO,
       });
     }, TX_LARGA);
@@ -654,6 +763,7 @@ export class ContratosService {
         comisionMonto: actual.comisionMonto?.toString() ?? null,
         depositoImporte: actual.depositoImporte?.toString() ?? null,
         partes: antes.map(({ contactoId, rolCodigo }) => ({ contactoId, rolCodigo })),
+        honorarios: actual.honorarios.map((h) => ({ contactoId: h.contactoId, importe: h.importe.toString(), cuotas: h.cuotas })),
       },
       after: { ...dto },
       occurredAt: new Date(),

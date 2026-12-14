@@ -158,6 +158,7 @@ model CatalogoValor {
   asignacionesRolPorTipo           AsignacionRol[]              @relation("AsignacionRolTipo")
   contratosPorMonedaDeposito       Contrato[]                   @relation("ContratoDepositoMoneda")
   contratosPorMonedaComision       Contrato[]                   @relation("ContratoComisionMoneda")
+  honorariosPorMoneda              ContratoHonorario[]
   cobrosProgramadosPorConcepto     CobroProgramado[]            @relation("CobroProgramadoConcepto")
   cobrosProgramadosPorMoneda       CobroProgramado[]            @relation("CobroProgramadoMoneda")
   cobrosProgramadosPorMetodoPago   CobroProgramado[]            @relation("CobroProgramadoMetodoPago")
@@ -239,6 +240,7 @@ model Contacto {
   notasPersonales            NotaPersonal[]
   cobrosProgramados          CobroProgramado[]
   comisionesComoBeneficiario ContratoComisionBeneficiario[]
+  honorariosDeContrato       ContratoHonorario[]
 
   @@unique([tipoDocumentoId, numeroDocumento])
   @@index([nombreCompleto])
@@ -724,6 +726,15 @@ enum PagadorComision {
   @@map("pagador_comision")
 }
 
+/// Quién guarda el depósito en garantía (2026-12-14).
+enum CustodiaDeposito {
+  PROPIETARIO
+  INMOBILIARIA
+  OTRO
+
+  @@map("custodia_deposito")
+}
+
 /// Estado de un cobro programado (2026-12-02). "Vencido" no se guarda: es pendiente con vencimiento pasado.
 enum EstadoCobroProgramado {
   PENDIENTE
@@ -752,36 +763,39 @@ enum TipoContrato {
 /// `ContratoEvento`. Estado (vigente/finalizado/rescindido) no se persiste
 /// — se calcula en Aplicación a partir de fechas + `ContratoEvento`.
 model Contrato {
-  id                 String           @id @default(uuid()) @db.Uuid
-  tipoContrato       TipoContrato     @map("tipo_contrato")
-  propiedadId        String           @map("propiedad_id") @db.Uuid
-  propiedad          Propiedad        @relation(fields: [propiedadId], references: [id])
-  fechaFirma         DateTime         @map("fecha_firma") @db.Date
-  fechaInicio        DateTime?        @map("fecha_inicio") @db.Date
+  id                   String            @id @default(uuid()) @db.Uuid
+  tipoContrato         TipoContrato      @map("tipo_contrato")
+  propiedadId          String            @map("propiedad_id") @db.Uuid
+  propiedad            Propiedad         @relation(fields: [propiedadId], references: [id])
+  fechaFirma           DateTime          @map("fecha_firma") @db.Date
+  fechaInicio          DateTime?         @map("fecha_inicio") @db.Date
   /// Nulo posible en venta; en locación, condición para activar el Alquiler.
-  fechaFin           DateTime?        @map("fecha_fin") @db.Date
+  fechaFin             DateTime?         @map("fecha_fin") @db.Date
   /// Depósito en garantía — término jurídico fijo al firmar, distinto de la
   /// condición económica operativa del Alquiler (no se indexa). Nulo si el
   /// contrato no exige depósito.
-  depositoImporte    Decimal?         @map("deposito_importe") @db.Decimal(14, 2)
-  depositoMonedaId   String?          @map("deposito_moneda_id") @db.Uuid
-  depositoMoneda     CatalogoValor?   @relation("ContratoDepositoMoneda", fields: [depositoMonedaId], references: [id])
+  depositoImporte      Decimal?          @map("deposito_importe") @db.Decimal(14, 2)
+  depositoMonedaId     String?           @map("deposito_moneda_id") @db.Uuid
+  depositoMoneda       CatalogoValor?    @relation("ContratoDepositoMoneda", fields: [depositoMonedaId], references: [id])
+  /// Quién guarda el depósito (2026-12-14).
+  depositoCustodia     CustodiaDeposito? @map("deposito_custodia")
+  depositoCustodiaNota String?           @map("deposito_custodia_nota")
   /// Obligatorio si `tipoContrato = LOCACION` (validado en Aplicación); es
   /// la fuente de `liquidaciones.comision_porcentaje_aplicada` cuando ese
   /// dominio se implemente (fuera de alcance de este slice).
-  comisionPorcentaje Decimal?         @map("comision_porcentaje") @db.Decimal(7, 4)
+  comisionPorcentaje   Decimal?          @map("comision_porcentaje") @db.Decimal(7, 4)
   /// Cómo se cobra la comisión (2026-12-02): % del canon, suma fija por mes de alquiler cobrado, o sin comisión.
-  comisionTipo       TipoComision     @default(PORCENTAJE) @map("comision_tipo")
+  comisionTipo         TipoComision      @default(PORCENTAJE) @map("comision_tipo")
   /// Solo con `comisionTipo = FIJA`: monto por cada mes de canon cobrado.
-  comisionMonto      Decimal?         @map("comision_monto") @db.Decimal(14, 2)
-  comisionMonedaId   String?          @map("comision_moneda_id") @db.Uuid
-  comisionMoneda     CatalogoValor?   @relation("ContratoComisionMoneda", fields: [comisionMonedaId], references: [id])
-  /// Solo con `comisionTipo = UNICA`: quién la paga.
-  comisionPagador    PagadorComision? @map("comision_pagador")
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  createdBy          String?          @map("created_by") @db.Uuid
-  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
-  updatedBy          String?          @map("updated_by") @db.Uuid
+  comisionMonto        Decimal?          @map("comision_monto") @db.Decimal(14, 2)
+  comisionMonedaId     String?           @map("comision_moneda_id") @db.Uuid
+  comisionMoneda       CatalogoValor?    @relation("ContratoComisionMoneda", fields: [comisionMonedaId], references: [id])
+  /// En desuso desde 2026-12-14: la comisión única pasó a `ContratoHonorario`.
+  comisionPagador      PagadorComision?  @map("comision_pagador")
+  createdAt            DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy            String?           @map("created_by") @db.Uuid
+  updatedAt            DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy            String?           @map("updated_by") @db.Uuid
 
   partes                 ContratoParte[]
   eventos                ContratoEvento[]
@@ -794,6 +808,8 @@ model Contrato {
   cobrosProgramados      CobroProgramado[]
   /// Quiénes se quedan con la comisión y en qué parte (2026-12-10).
   comisionBeneficiarios  ContratoComisionBeneficiario[]
+  /// Comisión de la operación: a quién se le cobra y cómo (2026-12-14).
+  honorarios             ContratoHonorario[]
 
   @@index([propiedadId])
   @@index([tipoContrato, fechaInicio, fechaFin])
@@ -1835,6 +1851,9 @@ model CobroProgramado {
   estado       EstadoCobroProgramado @default(PENDIENTE)
   cobranzaId   String?               @unique @map("cobranza_id") @db.Uuid
   cobranza     Cobranza?             @relation(fields: [cobranzaId], references: [id])
+  /// Con concepto `comision`: de qué honorario es la cuota (2026-12-14).
+  honorarioId  String?               @map("honorario_id") @db.Uuid
+  honorario    ContratoHonorario?    @relation(fields: [honorarioId], references: [id])
   createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   createdBy    String?               @map("created_by") @db.Uuid
   updatedAt    DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1842,7 +1861,35 @@ model CobroProgramado {
 
   @@index([estado, vencimiento])
   @@index([contratoId])
+  @@index([honorarioId])
   @@map("cobros_programados")
+}
+
+/// Comisión de la operación (2026-12-14): se le cobra a una parte, por monto
+/// o % de una base, en un pago o en cuotas. Cada cuota es un CobroProgramado.
+model ContratoHonorario {
+  id                String        @id @default(uuid()) @db.Uuid
+  contratoId        String        @map("contrato_id") @db.Uuid
+  contrato          Contrato      @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  /// Quién la paga: alguien que es parte del contrato.
+  contactoId        String        @map("contacto_id") @db.Uuid
+  contacto          Contacto      @relation(fields: [contactoId], references: [id])
+  detalle           String?
+  /// Los dos juntos, o ninguno si es un monto fijo.
+  porcentaje        Decimal?      @db.Decimal(7, 4)
+  base              Decimal?      @db.Decimal(14, 2)
+  importe           Decimal       @db.Decimal(14, 2)
+  monedaId          String        @map("moneda_id") @db.Uuid
+  moneda            CatalogoValor @relation(fields: [monedaId], references: [id])
+  cuotas            Int
+  primerVencimiento DateTime      @map("primer_vencimiento") @db.Date
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdBy         String?       @map("created_by") @db.Uuid
+
+  cobros CobroProgramado[]
+
+  @@index([contratoId])
+  @@map("contrato_honorarios")
 }
 
 /// Valores de los índices de actualización de alquileres (2026-12-02):

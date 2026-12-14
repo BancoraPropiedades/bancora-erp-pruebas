@@ -3,20 +3,19 @@
  * no siempre son un porcentaje"). Tres modos:
  * - PORCENTAJE: % sobre lo cobrado (como hasta ahora).
  * - FIJA: un monto por cada mes de canon cobrado (poco común).
- * - UNICA: un monto que se cobra una sola vez (2026-12-02), al inquilino o
- *   al propietario: va a la agenda de cobros de Tesorería.
  * - NINGUNA: sin comisión.
+ * Son los honorarios de administración. Lo que se cobra una vez por la
+ * operación va aparte desde 2026-12-14 (contrato-honorarios.ts); `UNICA`
+ * queda solo porque sigue en el enum de la base.
  * Función pura: valida lo que llega y devuelve qué guardar.
  */
 export type TipoComisionCodigo = 'PORCENTAJE' | 'FIJA' | 'UNICA' | 'NINGUNA';
-export type PagadorComisionCodigo = 'INQUILINO' | 'PROPIETARIO';
 
 export interface ComisionPedida {
   comisionTipo?: TipoComisionCodigo;
   comisionPorcentaje?: number | null;
   comisionMonto?: number | null;
   comisionMonedaCodigo?: string | null;
-  comisionPagador?: PagadorComisionCodigo | null;
 }
 
 export interface ComisionResuelta {
@@ -24,7 +23,6 @@ export interface ComisionResuelta {
   comisionPorcentaje: number | null;
   comisionMonto: number | null;
   comisionMonedaCodigo: string | null;
-  comisionPagador: PagadorComisionCodigo | null;
 }
 
 export class ComisionInvalidaError extends Error {}
@@ -47,20 +45,18 @@ export function resolverComision(p: ComisionPedida, esLocacion: boolean): Comisi
       comisionPorcentaje: pct,
       comisionMonto: null,
       comisionMonedaCodigo: null,
-      comisionPagador: null,
     };
   }
-  if (tipo === 'FIJA' || tipo === 'UNICA') {
-    const queFalta = tipo === 'FIJA' ? 'el monto fijo de la comisión por mes' : 'el monto de la comisión';
-    if (p.comisionMonto == null || !(p.comisionMonto > 0)) throw new ComisionInvalidaError(`Indicá ${queFalta}.`);
+  if (tipo === 'UNICA')
+    throw new ComisionInvalidaError('La comisión de cobro único ahora se carga en "Comisión de la operación": recargá la página.');
+  if (tipo === 'FIJA') {
+    if (p.comisionMonto == null || !(p.comisionMonto > 0)) throw new ComisionInvalidaError('Indicá el monto fijo de la comisión por mes.');
     if (!p.comisionMonedaCodigo) throw new ComisionInvalidaError('Indicá la moneda de la comisión.');
-    if (tipo === 'UNICA' && !p.comisionPagador) throw new ComisionInvalidaError('Indicá quién paga la comisión: el inquilino o el propietario.');
     return {
       comisionTipo: tipo,
       comisionPorcentaje: null,
       comisionMonto: p.comisionMonto,
       comisionMonedaCodigo: p.comisionMonedaCodigo,
-      comisionPagador: tipo === 'UNICA' ? p.comisionPagador! : null,
     };
   }
   return {
@@ -68,7 +64,6 @@ export function resolverComision(p: ComisionPedida, esLocacion: boolean): Comisi
     comisionPorcentaje: null,
     comisionMonto: null,
     comisionMonedaCodigo: null,
-    comisionPagador: null,
   };
 }
 

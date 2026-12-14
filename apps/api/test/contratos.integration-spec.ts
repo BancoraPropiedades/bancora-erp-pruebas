@@ -178,14 +178,34 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
     expect(roles).toEqual(
       [`${c.duena}:propietario`, `${c.inquilino1}:inquilino`, `${c.garante2}:garante`].sort(),
     );
-    // Sin inquilino no queda un contrato válido.
-    const sinInquilino = await agente.patch(`/api/contratos/${contratoId}`).send({
+  });
+
+  it('se guarda incompleto y se completa después; con el alquiler activo no se puede volver atrás', async () => {
+    const soloGarante = await agente.post('/api/contratos').send({
+      tipoContrato: 'LOCACION',
+      propiedadId,
+      fechaFirma: '2025-03-01',
+      fechaInicio: '2025-03-01',
+      comisionTipo: 'NINGUNA',
+      partes: [{ contactoId: c.garante1, rolCodigo: 'garante' }],
+    });
+    expect(soloGarante.status).toBe(201);
+    const ruta = `/api/contratos/${soloGarante.body.id}`;
+    const condicion = { monto: 100000, monedaCodigo: 'ARS', diaVencimiento: 10 };
+    expect((await agente.post(`${ruta}/alquiler`).send(condicion)).status).toBe(400);
+
+    const completo = await agente.patch(ruta).send({
       partes: [
+        { contactoId: c.garante1, rolCodigo: 'garante' },
+        { contactoId: c.inquilino1, rolCodigo: 'inquilino' },
         { contactoId: c.duena, rolCodigo: 'propietario' },
-        { contactoId: c.garante2, rolCodigo: 'garante' },
       ],
     });
-    expect(sinInquilino.status).toBe(400);
+    expect(completo.status).toBe(200);
+    expect((await agente.post(`${ruta}/alquiler`).send(condicion)).status).toBe(201);
+    const sacar = await agente.patch(ruta).send({ partes: [{ contactoId: c.garante1, rolCodigo: 'garante' }] });
+    expect(sacar.status).toBe(400);
+    expect((await admin.delete(`${ruta}/alquiler`)).status).toBeLessThan(300);
   });
 
   it('propietarios: un agente ya no los cambia; un administrador los edita de una vez', async () => {
@@ -223,19 +243,23 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
     expect(pasaDe100.status).toBe(400);
   });
 
-  describe('Depósito en cuotas, comisión única y agenda de cobros en Tesorería', () => {
+  describe('Depósito en cuotas, comisión de la operación y agenda de cobros en Tesorería', () => {
     let conDeposito: string;
 
-    it('el contrato programa el depósito por persona en cuotas y la comisión única', async () => {
+    it('el contrato programa el depósito por persona y la comisión de cada parte, en cuotas', async () => {
       const res = await agente.post('/api/contratos').send({
         tipoContrato: 'LOCACION',
         propiedadId,
         fechaFirma: '2026-12-01',
         fechaInicio: '2026-12-01',
-        comisionTipo: 'UNICA',
-        comisionMonto: 300000,
-        comisionMonedaCodigo: 'ARS',
-        comisionPagador: 'INQUILINO',
+        comisionTipo: 'PORCENTAJE',
+        comisionPorcentaje: 8,
+        depositoCustodia: 'OTRO',
+        depositoCustodiaNota: ' Escribanía ',
+        honorarios: [
+          { contactoId: c.inquilino1, porcentaje: 5, base: 6000000, monedaCodigo: 'ARS', cuotas: 2, primerVencimiento: '2026-12-01' },
+          { contactoId: c.duena, importe: 150, monedaCodigo: 'USD', cuotas: 1, primerVencimiento: '2026-12-15', detalle: 'Firma' },
+        ],
         partes: [
           { contactoId: c.duena, rolCodigo: 'propietario' },
           { contactoId: c.inquilino1, rolCodigo: 'inquilino' },
@@ -248,13 +272,24 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
       });
       expect(res.status).toBe(201);
       conDeposito = res.body.id;
-      expect(res.body).toMatchObject({ comisionTipo: 'UNICA', comisionPagador: 'INQUILINO', depositoImporte: '700000' });
+      expect(res.body).toMatchObject({
+        comisionTipo: 'PORCENTAJE',
+        depositoImporte: '700000',
+        depositoCustodia: 'OTRO',
+        depositoCustodiaNota: 'Escribanía',
+      });
+      expect(res.body.honorarios).toHaveLength(2);
       const cobros = res.body.cobrosProgramados as { concepto: { codigo: string }; cuota: number; importe: string; contacto: { id: string } }[];
       expect(cobros.filter((x) => x.concepto.codigo === 'deposito_garantia')).toHaveLength(4);
-      expect(cobros.filter((x) => x.concepto.codigo === 'comision')).toEqual([expect.objectContaining({ importe: '300000', contacto: expect.objectContaining({ id: c.inquilino1 }) })]);
+      const comision = cobros.filter((x) => x.concepto.codigo === 'comision');
+      expect(comision.map((x) => [x.contacto.id, x.importe])).toEqual([
+        [c.inquilino1, '150000'],
+        [c.duena, '150'],
+        [c.inquilino1, '150000'],
+      ]);
     });
 
-    it('un depósito de alguien que no es parte del contrato se rechaza; la comisión única pide quién paga', async () => {
+    it('un depósito o una comisión de alguien que no es parte del contrato se rechaza', async () => {
       const base = { tipoContrato: 'LOCACION', propiedadId, fechaFirma: hoy, partes: [{ contactoId: c.duena, rolCodigo: 'propietario' }, { contactoId: c.inquilino2, rolCodigo: 'inquilino' }] };
       const ajeno = await agente.post('/api/contratos').send({
         ...base,
@@ -262,14 +297,18 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
         depositos: [{ contactoId: c.otroDueno, importe: 1, monedaCodigo: 'ARS', cuotas: 1, primerVencimiento: hoy }],
       });
       expect(ajeno.status).toBe(400);
-      expect((await agente.post('/api/contratos').send({ ...base, comisionTipo: 'UNICA', comisionMonto: 1000, comisionMonedaCodigo: 'ARS' })).status).toBe(400);
+      const honorario = { monedaCodigo: 'ARS', cuotas: 1, primerVencimiento: hoy };
+      const conHonorario = (h: object) =>
+        agente.post('/api/contratos').send({ ...base, comisionTipo: 'NINGUNA', honorarios: [{ ...honorario, ...h }] });
+      expect((await conHonorario({ contactoId: c.otroDueno, importe: 1000 })).status).toBe(400);
+      expect((await conHonorario({ contactoId: c.inquilino2, porcentaje: 5 })).status).toBe(400);
     });
 
     it('Tesorería: ve la agenda, registra el cobro de una cuota (una sola vez); un agente no entra', async () => {
       expect((await agente.get('/api/financiero/cobros-programados')).status).toBe(403);
       const agenda = await admin.get('/api/financiero/cobros-programados').query({ contratoId: conDeposito });
       expect(agenda.status).toBe(200);
-      expect(agenda.body).toHaveLength(5);
+      expect(agenda.body).toHaveLength(7);
       const primera = agenda.body.find((x: { concepto: { codigo: string }; cuota: number; contacto: { id: string } }) => x.concepto.codigo === 'deposito_garantia' && x.cuota === 1 && x.contacto.id === c.inquilino1);
       expect(primera.importe).toBe('200000');
 
@@ -282,6 +321,52 @@ describe('Contratos y propietarios (integración HTTP real)', () => {
       expect(cobrada.body.estado).toBe('COBRADO');
       expect(cobrada.body.cobranza).toBeTruthy();
       expect((await admin.post(`/api/financiero/cobros-programados/${primera.id}/cobrar`).send({ carteraDestinoId: carteraId, fechaCobro: '2026-12-10' })).status).toBe(409);
+    });
+
+    it('comisión: lo que no cambia conserva sus cuotas; lo que cambia se reprograma; lo cobrado no se toca', async () => {
+      type Hon = { id: string; contactoId: string; importe: string };
+      type Cobro = { id: string; honorarioId: string | null; estado: string; cuota: number; concepto: { codigo: string } };
+      const antes = (await agente.get(`/api/contratos/${conDeposito}`)).body;
+      const delInquilino = (antes.honorarios as Hon[]).find((h) => h.contactoId === c.inquilino1)!;
+      const deLaDuena = (antes.honorarios as Hon[]).find((h) => h.contactoId === c.duena)!;
+      const inquilino = { id: delInquilino.id, contactoId: c.inquilino1, porcentaje: 5, base: 6000000, monedaCodigo: 'ARS', cuotas: 2, primerVencimiento: '2026-12-01' };
+      const duena = { id: deLaDuena.id, contactoId: c.duena, importe: 200, monedaCodigo: 'USD', cuotas: 1, primerVencimiento: '2026-12-15' };
+
+      const editado = await agente.patch(`/api/contratos/${conDeposito}`).send({ honorarios: [inquilino, duena] });
+      expect(editado.status).toBe(200);
+      const vivos = (editado.body.cobrosProgramados as Cobro[]).filter((x) => x.concepto.codigo === 'comision' && x.estado === 'PENDIENTE');
+      expect(vivos).toHaveLength(3);
+      expect(vivos.filter((x) => x.honorarioId === delInquilino.id)).toHaveLength(2);
+      expect((editado.body.honorarios as Hon[]).map((h) => h.importe).sort()).toEqual(['200', '300000']);
+
+      const primera = vivos.find((x) => x.honorarioId === delInquilino.id && x.cuota === 1)!;
+      const cobrar = await admin
+        .post(`/api/financiero/cobros-programados/${primera.id}/cobrar`)
+        .send({ carteraDestinoId: carteraId, fechaCobro: '2026-12-10', metodoPagoCodigo: 'efectivo' });
+      expect(cobrar.status).toBe(201);
+      for (const honorarios of [[], [{ ...inquilino, cuotas: 3 }]]) {
+        const res = await agente.patch(`/api/contratos/${conDeposito}`).send({ honorarios });
+        expect(res.status).toBe(400);
+        expect(res.body.message).toContain('cobradas');
+      }
+      // Dejarla igual y sacar la otra sí se puede, aunque esa persona salga del contrato.
+      const igual = await agente.patch(`/api/contratos/${conDeposito}`).send({
+        honorarios: [inquilino],
+        partes: [
+          { contactoId: c.duena, rolCodigo: 'propietario' },
+          { contactoId: c.garante1, rolCodigo: 'garante' },
+        ],
+      });
+      expect(igual.status).toBe(200);
+      const volver = await agente.patch(`/api/contratos/${conDeposito}`).send({
+        partes: [
+          { contactoId: c.duena, rolCodigo: 'propietario' },
+          { contactoId: c.inquilino1, rolCodigo: 'inquilino' },
+          { contactoId: c.garante1, rolCodigo: 'garante' },
+        ],
+      });
+      expect(volver.status).toBe(200);
+      expect(igual.body.honorarios).toHaveLength(1);
     });
 
     it('editar el depósito anula lo pendiente y reprograma; lo cobrado queda', async () => {

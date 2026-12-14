@@ -49,5 +49,14 @@ export function inquilinosDe(contratos: Contrato[]): {
   };
 }
 
+/** Roles que le faltan al contrato para estar completo (2026-12-14: se puede guardar sin ellos). */
+export function partesFaltantes(c: Contrato): string[] {
+  const roles = c.tipoContrato === 'LOCACION' ? ['propietario', 'inquilino'] : ['vendedor', 'comprador'];
+  return roles.filter((rol) => !c.partes.some((p) => p.rolEnContrato.codigo === rol));
+}
+
+/** "propietario e inquilino", "vendedor y comprador". */
+export const unirRoles = (roles: string[]) => roles.join(roles.at(-1)?.startsWith('i') ? ' e ' : ' y ');
+
 export const propietariosVigentes = (titularidades: Titularidad[]) =>
   titularidades.filter((t) => !t.vigenteHasta);

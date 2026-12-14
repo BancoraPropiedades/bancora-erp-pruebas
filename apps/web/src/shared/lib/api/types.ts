@@ -467,6 +467,20 @@ export interface Alquiler {
   condicionesEconomicas: AlquilerCondicionEconomica[];
 }
 
+/** Comisión de la operación a cargo de una parte (2026-12-14). */
+export interface ContratoHonorario {
+  id: string;
+  contactoId: string;
+  contacto: { id: string; nombreCompleto: string };
+  detalle: string | null;
+  porcentaje: string | null;
+  base: string | null;
+  importe: string;
+  moneda: CatalogoValor;
+  cuotas: number;
+  primerVencimiento: string;
+}
+
 export interface Contrato {
   id: string;
   tipoContrato: 'VENTA' | 'LOCACION';
@@ -482,15 +496,16 @@ export interface Contrato {
   comisionTipo?: 'PORCENTAJE' | 'FIJA' | 'UNICA' | 'NINGUNA';
   comisionMonto?: string | null;
   comisionMoneda?: CatalogoValor | null;
-  /** Con comisión única: quién la paga. */
-  comisionPagador?: 'INQUILINO' | 'PROPIETARIO' | null;
+  honorarios?: ContratoHonorario[];
+  depositoCustodia?: 'PROPIETARIO' | 'INMOBILIARIA' | 'OTRO' | null;
+  depositoCustodiaNota?: string | null;
   /** Quiénes se quedan con la comisión y en qué parte (2026-12-10). */
   comisionBeneficiarios?: {
     id: string;
     porcentaje: string;
     contacto: { id: string; nombreCompleto: string };
   }[];
-  /** Agenda de cobros del contrato: depósito por persona en cuotas y comisión única (2026-12-02). */
+  /** Agenda de cobros del contrato: depósito por persona y comisión de la operación, en cuotas. */
   cobrosProgramados?: CobroProgramado[];
   partes: ContratoParte[];
   eventos: ContratoEvento[];
@@ -547,6 +562,7 @@ export interface CobroProgramado {
   vencimiento: string;
   estado: 'PENDIENTE' | 'COBRADO' | 'ANULADO';
   cobranza: { id: string; fechaCobro: string } | null;
+  honorarioId?: string | null;
 }
 
 export interface Cartera {
