@@ -9,15 +9,13 @@ import { formatMonto } from '@/shared/lib/format';
 import { Button } from '@/shared/ui';
 import styles from './propiedad-detail.module.css';
 
-export type TipoComision = 'PORCENTAJE' | 'FIJA' | 'UNICA' | 'NINGUNA';
-export type PagadorComision = 'INQUILINO' | 'PROPIETARIO';
+export type TipoComision = 'PORCENTAJE' | 'FIJA' | 'NINGUNA';
 
 export interface Comision {
   tipo: TipoComision;
   porcentaje: string;
   monto: string;
   moneda: string;
-  pagador: PagadorComision;
   /** Quiénes se quedan con la comisión y en qué parte (2026-12-10). */
   beneficiarios: Beneficiario[];
 }
@@ -32,7 +30,6 @@ export const comisionInicial: Comision = {
   porcentaje: '8',
   monto: '',
   moneda: 'ARS',
-  pagador: 'INQUILINO',
   beneficiarios: [],
 };
 
@@ -56,8 +53,8 @@ const beneficiariosCompletos = (lista: Beneficiario[]) =>
 const beneficiariosParaApi = (lista: Beneficiario[]) =>
   lista.map((b) => ({ contactoId: b.contactoId, porcentaje: Number(b.porcentaje) }));
 
-/** Para la API (alta o edición de contrato). */
-export function comisionParaApi(c: Comision) {
+/** Para la API (alta o edición de contrato). Sin ninguna comisión no se manda quién se la queda. */
+export function comisionParaApi(c: Comision, hayHonorarios: boolean) {
   const comisionBeneficiarios = beneficiariosParaApi(c.beneficiarios);
   if (c.tipo === 'PORCENTAJE')
     return { comisionTipo: c.tipo, comisionPorcentaje: Number(c.porcentaje), comisionBeneficiarios };
@@ -68,34 +65,26 @@ export function comisionParaApi(c: Comision) {
       comisionMonedaCodigo: c.moneda,
       comisionBeneficiarios,
     };
-  if (c.tipo === 'UNICA')
-    return {
-      comisionTipo: c.tipo,
-      comisionMonto: Number(c.monto),
-      comisionMonedaCodigo: c.moneda,
-      comisionPagador: c.pagador,
-      comisionBeneficiarios,
-    };
-  return { comisionTipo: c.tipo };
+  return { comisionTipo: c.tipo, comisionBeneficiarios: hayHonorarios ? comisionBeneficiarios : [] };
 }
 
-export const comisionCompleta = (c: Comision) =>
-  c.tipo === 'NINGUNA' ||
+export const comisionCompleta = (c: Comision, hayHonorarios: boolean) =>
+  (c.tipo === 'NINGUNA' && !hayHonorarios) ||
   (beneficiariosCompletos(c.beneficiarios) &&
-    ((c.tipo === 'PORCENTAJE' && Number(c.porcentaje) > 0 && Number(c.porcentaje) <= 100) ||
-      ((c.tipo === 'FIJA' || c.tipo === 'UNICA') && Number(c.monto) > 0)));
+    (c.tipo === 'NINGUNA' ||
+      (c.tipo === 'PORCENTAJE' && Number(c.porcentaje) > 0 && Number(c.porcentaje) <= 100) ||
+      (c.tipo === 'FIJA' && Number(c.monto) > 0)));
 
 const MODOS: { tipo: TipoComision; etiqueta: string }[] = [
   { tipo: 'PORCENTAJE', etiqueta: 'Porcentaje' },
-  { tipo: 'UNICA', etiqueta: 'Cobro único' },
   { tipo: 'FIJA', etiqueta: 'Suma fija por mes' },
-  { tipo: 'NINGUNA', etiqueta: 'Sin comisión' },
+  { tipo: 'NINGUNA', etiqueta: 'Sin honorarios' },
 ];
 
 /**
- * Comisión de Bancora (2026-12-02): porcentaje de lo cobrado, cobro único
- * (lo paga el inquilino o el propietario; va a "Por cobrar" en Tesorería),
- * suma fija por mes (poco común) o sin comisión.
+ * Honorarios de administración (2026-12-14, antes "Comisión de Bancora"): lo
+ * que se descuenta cada mes en la liquidación al propietario. Lo que se cobra
+ * una vez por cerrar el contrato va en HonorariosCampos.
  */
 export function ComisionCampos({
   value,
@@ -106,8 +95,9 @@ export function ComisionCampos({
 }) {
   return (
     <div className={styles.formSection}>
-      <span className={styles.formSectionTitle}>Comisión de Bancora</span>
-      <div className={styles.segmentos} role="radiogroup" aria-label="Tipo de comisión">
+      <span className={styles.formSectionTitle}>Honorarios de administración (todos los meses)</span>
+      <p className={styles.ayudaSuave}>Se descuentan en cada liquidación al propietario.</p>
+      <div className={styles.segmentos} role="radiogroup" aria-label="Honorarios de administración">
         {MODOS.map((m) => (
           <button
             key={m.tipo}
@@ -135,12 +125,10 @@ export function ComisionCampos({
           />
         </label>
       )}
-      {(value.tipo === 'FIJA' || value.tipo === 'UNICA') && (
+      {value.tipo === 'FIJA' && (
         <div className={styles.formGrid}>
           <label>
-            {value.tipo === 'UNICA'
-              ? 'Monto (se cobra una sola vez, al firmar)'
-              : 'Monto por cada mes de alquiler cobrado'}
+            Monto por cada mes de alquiler cobrado
             <input
               type="number"
               min="0.01"
@@ -162,24 +150,6 @@ export function ComisionCampos({
           </label>
         </div>
       )}
-      {value.tipo === 'UNICA' && (
-        <label>
-          La paga
-          <select
-            value={value.pagador}
-            onChange={(e) => onChange({ ...value, pagador: e.target.value as PagadorComision })}
-          >
-            <option value="INQUILINO">El inquilino</option>
-            <option value="PROPIETARIO">El propietario</option>
-          </select>
-        </label>
-      )}
-      {value.tipo !== 'NINGUNA' && (
-        <BeneficiariosCampos
-          value={value.beneficiarios}
-          onChange={(beneficiarios) => onChange({ ...value, beneficiarios })}
-        />
-      )}
     </div>
   );
 }
@@ -189,7 +159,7 @@ export function ComisionCampos({
  * varios contactos con su parte. Al sumar o sacar a alguien se reparte en
  * partes iguales; después cada parte se puede corregir a mano.
  */
-function BeneficiariosCampos({
+export function BeneficiariosCampos({
   value,
   onChange,
 }: {
@@ -200,8 +170,8 @@ function BeneficiariosCampos({
   const cambiar = (i: number, cambio: Partial<Beneficiario>) =>
     onChange(value.map((b, j) => (j === i ? { ...b, ...cambio } : b)));
   return (
-    <div className={styles.beneficiarios}>
-      <span className={styles.formSectionTitle}>Quién se queda con la comisión</span>
+    <div className={styles.formSection}>
+      <span className={styles.formSectionTitle}>Quién se queda con la comisión y los honorarios</span>
       {value.length === 0 && (
         <p className={styles.ayudaSuave}>
           Opcional: las personas (agentes, colegas) que se reparten la comisión, cada una con su parte.

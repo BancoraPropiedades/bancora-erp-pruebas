@@ -25,7 +25,8 @@ import { EditarContratoButton } from './EditarContratoButton';
 import { EditarPropietariosButton } from './EditarPropietariosButton';
 import { NuevoContratoButton } from './NuevoContratoButton';
 import { ContactoFila } from './ContactoFila';
-import { inquilinosDe } from './ocupantes';
+import { CUSTODIAS } from './HonorariosCampos';
+import { inquilinosDe, partesFaltantes, unirRoles } from './ocupantes';
 import styles from './propiedad-detail.module.css';
 
 const TABS = [
@@ -64,6 +65,7 @@ export function PropiedadDetail({
     (c) =>
       c.tipoContrato === 'LOCACION' &&
       !c.alquiler &&
+      !partesFaltantes(c).length &&
       c.fechaInicio &&
       new Date(c.fechaInicio) <= new Date(),
   );
@@ -258,7 +260,7 @@ export function PropiedadDetail({
                 </span>
                 <span className={styles.contratoAcciones}>
                   <Badge variant={varianteEstado(c.estado)}>{c.estado.replace('_', ' ')}</Badge>
-                  <EditarContratoButton contrato={c} />
+                  <EditarContratoButton contrato={c} titularesVigentes={titularesVigentes} />
                 </span>
               </div>
               <div className={styles.contratoPartes}>
@@ -279,17 +281,41 @@ export function PropiedadDetail({
                     <dd>{formatMonto(c.depositoImporte, c.depositoMoneda?.codigo)}</dd>
                   </>
                 )}
+                {(c.depositoCustodia || c.depositoCustodiaNota) && (
+                  <>
+                    <dt>Guarda el depósito</dt>
+                    <dd>
+                      {[c.depositoCustodia && CUSTODIAS[c.depositoCustodia], c.depositoCustodiaNota]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </dd>
+                  </>
+                )}
+                {!!c.honorarios?.length && (
+                  <>
+                    <dt>Comisión de la operación</dt>
+                    <dd>
+                      {c.honorarios.map((h) => (
+                        <div key={h.id}>
+                          {h.contacto.nombreCompleto}: {formatMonto(h.importe, h.moneda.codigo)}
+                          {h.porcentaje &&
+                            ` (${Number(h.porcentaje).toLocaleString('es-AR')} % de ${formatMonto(h.base, h.moneda.codigo)})`}
+                          {h.cuotas > 1 ? ` en ${h.cuotas} cuotas` : ' en un pago'}
+                          {h.detalle && ` · ${h.detalle}`}
+                        </div>
+                      ))}
+                    </dd>
+                  </>
+                )}
                 {c.tipoContrato === 'LOCACION' && (
                   <>
-                    <dt>Comisión Bancora</dt>
+                    <dt>Honorarios de administración</dt>
                     <dd>
                       {c.comisionTipo === 'FIJA'
                         ? `${formatMonto(c.comisionMonto, c.comisionMoneda?.codigo)} por mes`
-                        : c.comisionTipo === 'UNICA'
-                          ? `${formatMonto(c.comisionMonto, c.comisionMoneda?.codigo)} una vez · la paga el ${c.comisionPagador === 'PROPIETARIO' ? 'propietario' : 'inquilino'}`
-                          : c.comisionTipo === 'NINGUNA'
-                            ? 'Sin comisión'
-                            : `${Number(c.comisionPorcentaje)}%`}
+                        : c.comisionTipo === 'NINGUNA' || c.comisionTipo === 'UNICA'
+                          ? 'Sin honorarios mensuales'
+                          : `${Number(c.comisionPorcentaje)}% de lo cobrado`}
                     </dd>
                   </>
                 )}
@@ -305,7 +331,15 @@ export function PropiedadDetail({
                 )}
               </dl>
               <AgendaCobros cobros={c.cobrosProgramados ?? []} />
-              {c.tipoContrato === 'LOCACION' && !c.alquiler && (
+              {partesFaltantes(c).length > 0 && (
+                <p className={styles.aviso}>
+                  Contrato incompleto: falta {unirRoles(partesFaltantes(c))}. Sumalo con Editar
+                  {c.tipoContrato === 'LOCACION'
+                    ? ' para poder activar el alquiler.'
+                    : ': recién ahí la propiedad pasa a nombre del comprador.'}
+                </p>
+              )}
+              {c.tipoContrato === 'LOCACION' && !c.alquiler && !partesFaltantes(c).length && (
                 <p className={styles.aviso}>
                   {c.fechaInicio && new Date(c.fechaInicio) <= new Date()
                     ? 'Cumple las condiciones para activar el Alquiler — hacelo desde la pestaña Alquiler.'
@@ -423,7 +457,7 @@ export function PropiedadDetail({
   );
 }
 
-/** Depósito por persona y comisión única del contrato, con su estado (2026-12-02). */
+/** Depósito por persona y comisión de la operación del contrato, con su estado (2026-12-02). */
 function AgendaCobros({ cobros }: { cobros: CobroProgramado[] }) {
   const vigentes = cobros.filter((x) => x.estado !== 'ANULADO');
   if (!vigentes.length) return null;

@@ -63,8 +63,8 @@ export default function PorCobrarPage() {
         <div>
           <h1>Por cobrar</h1>
           <p className={styles.subtitle}>
-            Depósitos en garantía (por persona y en cuotas) y comisiones de cobro único que salen de
-            los contratos.
+            Depósitos en garantía y comisiones de la operación, en sus cuotas, que salen de los
+            contratos.
           </p>
         </div>
       </div>

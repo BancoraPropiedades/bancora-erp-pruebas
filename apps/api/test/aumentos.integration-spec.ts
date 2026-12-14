@@ -124,19 +124,26 @@ describe('Aumentos por índice y compraventa (integración HTTP real)', () => {
     expect(prop.body).toMatchObject({ fechaAjuste: '2031-12-01', propuesta: { ok: true, montoNuevo: 660000 } });
   });
 
-  it('una compraventa pasa la titularidad a los compradores en partes iguales', async () => {
-    const res = await agente.post('/api/contratos').send({
+  it('una compraventa pasa la titularidad a los compradores en partes iguales, recién cuando está completa', async () => {
+    const incompleta = await agente.post('/api/contratos').send({
       tipoContrato: 'VENTA',
       propiedadId,
       fechaFirma: hoy,
       comisionTipo: 'NINGUNA',
-      partes: [
-        { contactoId: c.duena, rolCodigo: 'vendedor' },
-        { contactoId: c.comprador1, rolCodigo: 'comprador' },
-        { contactoId: c.comprador2, rolCodigo: 'comprador' },
-      ],
+      partes: [{ contactoId: c.duena, rolCodigo: 'vendedor' }],
     });
-    expect(res.status).toBe(201);
+    expect(incompleta.status).toBe(201);
+    expect(await prisma.titularidad.count({ where: { propiedadId, contactoId: c.duena, vigenteHasta: null } })).toBe(1);
+
+    const partes = [
+      { contactoId: c.duena, rolCodigo: 'vendedor' },
+      { contactoId: c.comprador1, rolCodigo: 'comprador' },
+      { contactoId: c.comprador2, rolCodigo: 'comprador' },
+    ];
+    const ruta = `/api/contratos/${incompleta.body.id}`;
+    expect((await agente.patch(ruta).send({ partes })).status).toBe(200);
+    // Volver a editarla no la transfiere otra vez ni se queja del vendedor, que ya no es titular.
+    expect((await agente.patch(ruta).send({ partes })).status).toBe(200);
     const vigentes = await prisma.titularidad.findMany({ where: { propiedadId, vigenteHasta: null } });
     expect(vigentes.map((t) => [t.contactoId, t.porcentaje.toString()]).sort()).toEqual(
       [

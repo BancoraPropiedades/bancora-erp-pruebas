@@ -13,16 +13,28 @@ import {
   DialogTrigger,
 } from '@/shared/ui';
 import {
+  BeneficiariosCampos,
   ComisionCampos,
   comisionCompleta,
   comisionInicial,
   comisionParaApi,
+  type Comision,
   type DepositoFila,
   DepositosCampos,
   depositosParaApi,
   PartesLista,
 } from './ContratoCampos';
+import {
+  type Custodia,
+  CustodiaCampos,
+  honorarioCompleto,
+  type HonorarioFila,
+  HonorariosCampos,
+  honorariosParaApi,
+  type ParteElegida,
+} from './HonorariosCampos';
 import { EditarPropietariosButton } from './EditarPropietariosButton';
+import { unirRoles } from './ocupantes';
 import styles from './propiedad-detail.module.css';
 
 const hoy = () => new Date().toISOString().slice(0, 10);
@@ -33,7 +45,8 @@ const hoy = () => new Date().toISOString().slice(0, 10);
  *   si hay que corregirlos, "Editar propietarios" abre la ventana ahí mismo
  *   (con la fecha de inicio del contrato como "desde" sugerido).
  * - Varios inquilinos (o compradores) y varios garantes.
- * - Comisión: porcentaje, cobro único, suma fija por mes o sin comisión.
+ * - Comisión de la operación por parte y en cuotas, y honorarios mensuales aparte (2026-12-14).
+ * - Se puede crear con las partes que haya y completarlo después.
  * - Depósito en garantía por persona, con forma de pago y cuotas (va a "Por cobrar").
  */
 export function NuevoContratoButton({
@@ -54,6 +67,9 @@ export function NuevoContratoButton({
   const [depositos, setDepositos] = useState<DepositoFila[]>([]);
   const [nombres, setNombres] = useState<Record<string, string>>({});
   const [comision, setComision] = useState(comisionInicial);
+  const [honorarios, setHonorarios] = useState<HonorarioFila[]>([]);
+  const [custodia, setCustodia] = useState<Custodia | ''>('');
+  const [custodiaNota, setCustodiaNota] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,7 +78,11 @@ export function NuevoContratoButton({
   const rolContraparte = esLocacion ? 'inquilino' : 'comprador';
   const duenosIds = titularesVigentes.map((t) => t.contacto.id);
   const contrapartesElegidas = contrapartes.filter(Boolean);
-  const garantesElegidos = garantes.filter(Boolean);
+  const garantesElegidos = esLocacion ? garantes.filter(Boolean) : [];
+  const duenosElegidos = titularesVigentes.map((t) => ({
+    id: t.contacto.id,
+    nombre: t.contacto.nombreCompleto,
+  }));
   const recordarNombre = (id: string, nombre: string) =>
     setNombres((n) => ({ ...n, [id]: nombre }));
   const personasDeposito = [...contrapartesElegidas, ...garantesElegidos].map((id) => ({
@@ -76,13 +96,31 @@ export function NuevoContratoButton({
   const depositosIncompletos = depositosValidos.some(
     (d) => !d.contactoId || !(Number(d.importe) > 0) || !d.primerVencimiento,
   );
-  const listo =
-    duenosIds.length > 0 &&
-    contrapartesElegidas.length > 0 &&
-    !!fechaFirma &&
-    (!esLocacion || comisionCompleta(comision)) &&
-    !depositosIncompletos &&
-    !enviando;
+  const hayDeposito = depositosValidos.length > 0;
+  const personas: ParteElegida[] = [
+    ...duenosElegidos.map((d) => ({ ...d, rol: rolDuenos })),
+    ...contrapartesElegidas.map((id) => ({ id, nombre: nombres[id] ?? 'Contacto elegido', rol: rolContraparte })),
+    ...garantesElegidos.map((id) => ({ id, nombre: nombres[id] ?? 'Contacto elegido', rol: 'garante' })),
+  ];
+  // Igual que el depósito: si se saca a la persona, su comisión sale con ella (salvo lo ya cobrado).
+  const honorariosValidos = honorarios.filter(
+    (h) => h.bloqueado || personas.some((p) => p.id === h.contactoId),
+  );
+  const comisionFinal: Comision = esLocacion ? comision : { ...comision, tipo: 'NINGUNA' };
+  const hayHonorarios = honorariosValidos.length > 0;
+  const falta = !personas.length
+    ? 'Elegí al menos una persona.'
+    : !fechaFirma
+      ? 'Falta la fecha de firma.'
+      : esLocacion && depositosIncompletos
+        ? 'Completá el depósito: quién lo pone, el monto y el vencimiento.'
+        : !honorariosValidos.every(honorarioCompleto)
+          ? 'Completá la comisión de la operación: monto, cuotas (1 a 36) y vencimiento.'
+          : !comisionCompleta(comisionFinal, hayHonorarios)
+            ? 'Revisá los honorarios de administración y las partes de quienes se los quedan.'
+            : null;
+  const incompleto = !duenosIds.length || !contrapartesElegidas.length;
+  const listo = !falta && !enviando;
 
   async function crear() {
     if (!listo) return;
@@ -101,7 +139,10 @@ export function NuevoContratoButton({
         fechaInicio: fechaInicio || undefined,
         fechaFin: fechaFin || undefined,
         depositos: esLocacion ? depositosParaApi(depositosValidos) : undefined,
-        ...(esLocacion ? comisionParaApi(comision) : { comisionTipo: 'NINGUNA' }),
+        depositoCustodia: esLocacion && hayDeposito && custodia ? custodia : undefined,
+        depositoCustodiaNota: esLocacion && hayDeposito && custodiaNota ? custodiaNota : undefined,
+        honorarios: honorariosParaApi(honorariosValidos),
+        ...comisionParaApi(comisionFinal, hayHonorarios),
         partes,
       });
       setAbierto(false);
@@ -149,8 +190,9 @@ export function NuevoContratoButton({
                 />
               </div>
               {titularesVigentes.length === 0 ? (
-                <p className={styles.error}>
-                  La propiedad todavía no tiene propietarios: cargalos con el botón de arriba.
+                <p className={styles.ayudaSuave}>
+                  La propiedad todavía no tiene propietarios. Cargalos con el botón de arriba, o
+                  creá el contrato igual y sumalos después.
                 </p>
               ) : (
                 <ul className={styles.propietariosFijos}>
@@ -169,7 +211,6 @@ export function NuevoContratoButton({
               onChange={setContrapartes}
               excluirIds={[...duenosIds, ...garantesElegidos]}
               textoAgregar={esLocacion ? 'Agregar otro inquilino' : 'Agregar otro comprador'}
-              minimo={1}
               onNombre={recordarNombre}
             />
             {esLocacion && (
@@ -214,9 +255,48 @@ export function NuevoContratoButton({
                 vencimientoSugerido={fechaInicio || fechaFirma}
               />
             )}
+            {esLocacion && hayDeposito && (
+              <CustodiaCampos
+                custodia={custodia}
+                nota={custodiaNota}
+                onChange={(quien, nota) => {
+                  setCustodia(quien);
+                  setCustodiaNota(nota);
+                }}
+              />
+            )}
+
+            <HonorariosCampos
+              value={honorariosValidos}
+              onChange={setHonorarios}
+              personas={personas}
+              vencimientoSugerido={fechaFirma}
+              monedaSugerida={esLocacion ? 'ARS' : 'USD'}
+            />
 
             {esLocacion && <ComisionCampos value={comision} onChange={setComision} />}
 
+            {((esLocacion && comision.tipo !== 'NINGUNA') || honorariosValidos.length > 0) && (
+              <BeneficiariosCampos
+                value={comision.beneficiarios}
+                onChange={(beneficiarios) => setComision({ ...comision, beneficiarios })}
+              />
+            )}
+
+            {falta ? (
+              <p className={styles.ayudaSuave}>{falta}</p>
+            ) : (
+              incompleto && (
+                <p className={styles.aviso}>
+                  Se va a guardar incompleto: falta{' '}
+                  {unirRoles([
+                    ...(duenosIds.length ? [] : [rolDuenos]),
+                    ...(contrapartesElegidas.length ? [] : [rolContraparte]),
+                  ])}
+                  . Lo podés sumar después con Editar.
+                </p>
+              )
+            )}
             {error && <p className={styles.error}>{error}</p>}
           </div>
         </DialogBody>

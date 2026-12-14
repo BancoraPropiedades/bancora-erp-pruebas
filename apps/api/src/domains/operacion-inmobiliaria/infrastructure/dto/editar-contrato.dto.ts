@@ -9,12 +9,13 @@ import {
   IsOptional,
   IsString,
   Max,
+  MaxLength,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { PagadorComision, TipoComision } from '@prisma/client';
-import { ComisionBeneficiarioDto, ContratoParteDto, DepositoPersonaDto } from './crear-contrato.dto';
+import { CustodiaDeposito, TipoComision } from '@prisma/client';
+import { ComisionBeneficiarioDto, ContratoParteDto, DepositoPersonaDto, HonorarioDto } from './crear-contrato.dto';
 
 /**
  * Edición de un contrato (2026-12-02). Todo opcional: lo que no se manda no
@@ -65,10 +66,6 @@ export class EditarContratoDto {
   @IsString()
   comisionMonedaCodigo?: string;
 
-  @IsOptional()
-  @IsEnum(PagadorComision)
-  comisionPagador?: PagadorComision;
-
   /** Si viene, reemplaza la lista de quiénes se quedan con la comisión (vacía = nadie). */
   @IsOptional()
   @IsArray()
@@ -87,9 +84,27 @@ export class EditarContratoDto {
   @Type(() => DepositoPersonaDto)
   depositos?: DepositoPersonaDto[];
 
+  /** Comisión de la operación, por quien la paga (2026-12-14). Si viene al editar, es la lista completa. */
   @IsOptional()
   @IsArray()
-  @ArrayMinSize(2, { message: 'Un contrato necesita al menos dos partes.' })
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => HonorarioDto)
+  honorarios?: HonorarioDto[];
+
+  /** Quién guarda el depósito. */
+  @IsOptional()
+  @IsEnum(CustodiaDeposito)
+  depositoCustodia?: CustodiaDeposito | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  depositoCustodiaNota?: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Elegí al menos una persona para el contrato.' })
   @ValidateNested({ each: true })
   @Type(() => ContratoParteDto)
   partes?: ContratoParteDto[];
