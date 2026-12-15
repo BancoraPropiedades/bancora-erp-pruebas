@@ -16,6 +16,8 @@ CI prueba este mecanismo en cada push (paso "Proxy web → API").
 **Cuentas (2026-12-14):** los servicios son de `administracion@bancorapropiedades.com.ar`.
 El repositorio es `BancoraPropiedades/bancora-erp`. En Vercel Hobby el autor de cada
 commit tiene que ser esa cuenta: `git config user.email administracion@bancorapropiedades.com.ar`.
+API en Render (cuenta de la empresa): `https://bancora-api-nu1m.onrender.com`; la web la
+usa por `API_INTERNAL_URL` en Vercel. El servicio viejo (`bancora-api.onrender.com`) quedó suspendido.
 
 ## 1. Supabase (solo como PostgreSQL)
 
