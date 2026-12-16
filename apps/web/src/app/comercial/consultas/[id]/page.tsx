@@ -1,22 +1,35 @@
-import { AnotarReciente } from '@/features/recientes/AnotarReciente';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InteraccionesContacto } from '@/features/interacciones/InteraccionesContacto';
+import { AnotarReciente } from '@/features/recientes/AnotarReciente';
 import { ApiError } from '@/shared/lib/api/client';
 import { apiGetServidor } from '@/shared/lib/api/server';
 import type { Consulta } from '@/shared/lib/api/types';
-import { varianteEstado } from '@/shared/lib/estado-variant';
-import { formatDia, formatFecha } from '@/shared/lib/format';
-import { Badge, Card } from '@/shared/ui';
+import { resumenBusqueda } from '@/shared/lib/consultas';
+import { numeroWhatsApp } from '@/shared/lib/cumpleanos';
+import { formatDiaCorto, formatFecha } from '@/shared/lib/format';
+import { Card } from '@/shared/ui';
 import { ConsultaCard } from '../../contactos/ConsultaCard';
-import { AgenteAsignadoLabel } from './AgenteAsignadoLabel';
-import { ConsultaActions } from './ConsultaActions';
+import { EtapaConsulta } from './EtapaConsulta';
+import { NuevoSeguimiento } from './NuevoSeguimiento';
 import { ObservacionesConsulta } from './ObservacionesConsulta';
-import styles from './consulta-detail.module.css';
+import { ProximoPaso } from './ProximoPaso';
+import detalle from './consulta-detail.module.css';
+import styles from './ficha.module.css';
+
+const iniciales = (nombre: string) =>
+  nombre
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
 
 /**
- * Ficha de una Consulta (2026-11-18: reemplaza a la del Lead): qué busca,
- * lo que contó, en qué etapa está, quién la sigue y las interacciones.
+ * Ficha de una Consulta (2026-11-18: reemplaza a la del Lead). Rediseño
+ * 2026-12 (maqueta, pantalla 9): arriba quién es y cómo hablarle; la etapa
+ * se cambia con un toque; el seguimiento se dicta o escribe y lo que sigue
+ * queda agendado; al costado, el próximo paso y qué busca.
  */
 export default async function ConsultaDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -29,6 +42,16 @@ export default async function ConsultaDetailPage({ params }: { params: Promise<{
     throw error;
   }
   const nombre = consulta.contacto?.nombreCompleto ?? 'Consulta';
+  const telefono = consulta.contacto?.telefono ?? null;
+  const whatsapp = numeroWhatsApp(telefono);
+  const resumen = [
+    resumenBusqueda(consulta),
+    consulta.origen
+      ? `llegó por ${consulta.origen.etiqueta} el ${formatDiaCorto(consulta.fecha)}`
+      : `consulta del ${formatDiaCorto(consulta.fecha)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div>
@@ -37,46 +60,63 @@ export default async function ConsultaDetailPage({ params }: { params: Promise<{
         titulo={`Consulta · ${nombre}`}
         tipo="consulta"
       />
-      <p className={styles.breadcrumb}>
-        <Link href="/comercial/consultas">← Consultas</Link>
+      <p className={detalle.breadcrumb}>
+        <Link href="/comercial/consultas">← Volver a Consultas</Link>
       </p>
-      <div className={styles.header}>
-        <div>
+
+      <div className={styles.cabecera}>
+        <span className={styles.avatarGrande} aria-hidden>
+          {iniciales(nombre)}
+        </span>
+        <div className={styles.cabeceraTexto}>
           <h1>{nombre}</h1>
-          <p className={styles.subtitle}>
-            <Link href={`/comercial/contactos/${consulta.contactoId}`}>Ver ficha del contacto</Link>
-            {consulta.contacto?.telefono && ` · ${consulta.contacto.telefono}`} · Consulta del{' '}
-            {formatDia(consulta.fecha)}
-            {consulta.origen && ` · vino por ${consulta.origen.etiqueta}`}
-          </p>
+          <p>{resumen}</p>
+          <Link href={`/comercial/contactos/${consulta.contactoId}`} className={styles.enlace}>
+            Ver ficha del contacto
+          </Link>
         </div>
-        <Badge variant={varianteEstado(consulta.estado.codigo)}>{consulta.estado.etiqueta}</Badge>
+        <div className={styles.contactar}>
+          {whatsapp && (
+            <a
+              href={`https://wa.me/${whatsapp}`}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.botonWhatsapp}
+            >
+              WhatsApp
+            </a>
+          )}
+          {telefono && (
+            <a href={`tel:${telefono.replace(/[^\d+]/g, '')}`} className={styles.botonLlamar}>
+              Llamar
+            </a>
+          )}
+        </div>
       </div>
 
-      <div className={styles.grid}>
-        <div className={styles.columna}>
-          <ConsultaCard consulta={consulta} titulo="Qué busca" sinObservaciones />
-          <ObservacionesConsulta consulta={consulta} />
+      <EtapaConsulta consulta={consulta} />
+
+      <div className={styles.cuerpo}>
+        <div className={styles.principal}>
+          <NuevoSeguimiento consulta={consulta} />
+          <InteraccionesContacto
+            contactoId={consulta.contactoId}
+            consultaFija={consulta.id}
+            titulo="Historial"
+            sinAlta
+          />
         </div>
-        <div className={styles.columna}>
-          <ConsultaActions consulta={consulta} />
-          <Card title="Seguimiento">
-            <dl className={styles.dl}>
-              <dt>La sigue</dt>
-              <dd>
-                <AgenteAsignadoLabel usuarioId={consulta.agenteAsignadoId} />
-              </dd>
+        <aside className={styles.lateral}>
+          <ProximoPaso contactoId={consulta.contactoId} />
+          <ConsultaCard consulta={consulta} titulo="Qué busca" sinObservaciones />
+          <Link href="/productividad/presentaciones?nuevo=presentacion" className={styles.enlace}>
+            Armarle una presentación →
+          </Link>
+          <ObservacionesConsulta consulta={consulta} />
+          <Card title="Datos">
+            <dl className={detalle.dl}>
               <dt>Prioridad</dt>
               <dd>{consulta.prioridad?.etiqueta ?? '—'}</dd>
-              {consulta.proximaAccion && (
-                <>
-                  <dt>Próxima acción</dt>
-                  <dd>
-                    {consulta.proximaAccion}
-                    {consulta.proximaAccionFecha && ` (${formatDia(consulta.proximaAccionFecha)})`}
-                  </dd>
-                </>
-              )}
               <dt>Cargada</dt>
               <dd>{formatFecha(consulta.createdAt)}</dd>
               {consulta.motivoPerdida && (
@@ -93,11 +133,7 @@ export default async function ConsultaDetailPage({ params }: { params: Promise<{
               )}
             </dl>
           </Card>
-        </div>
-      </div>
-
-      <div className={styles.interacciones}>
-        <InteraccionesContacto contactoId={consulta.contactoId} consultaFija={consulta.id} />
+        </aside>
       </div>
     </div>
   );

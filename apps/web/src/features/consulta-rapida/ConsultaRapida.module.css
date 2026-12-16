@@ -198,3 +198,10 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* Confirmación después de guardar (rediseño 2026-12). */
+.hecha {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}

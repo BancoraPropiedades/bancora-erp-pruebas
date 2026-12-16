@@ -35,7 +35,8 @@ export const consultaVacia = (agenteId = ''): BorradorConsulta => ({
   origenCodigo: '',
   agenteId,
   detalle: '',
-  crearTarea: false,
+  // Rediseño 2026-12: por defecto queda la tarea "Responder" para hoy.
+  crearTarea: true,
 });
 
 /** Todavía no se cargó nada de la consulta (el agente y la moneda no cuentan). */

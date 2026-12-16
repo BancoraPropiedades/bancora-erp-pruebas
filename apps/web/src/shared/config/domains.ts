@@ -51,18 +51,19 @@ export const NAV_AREAS: NavArea[] = [
   {
     slug: 'comercial',
     label: 'Comercial',
-    route: '/comercial',
+    route: '/comercial/consultas',
     icon: UserCheckIcon,
     prefijos: ['/comercial'],
+    // Rediseño 2026-12 (maqueta, pantalla 4): las consultas por etapa son la
+    // portada de Comercial; el panel de antes queda reemplazado por el tablero.
     tabs: [
-      { slug: 'panel', label: 'Panel', route: '/comercial' },
+      { slug: 'consultas', label: 'Consultas', route: '/comercial/consultas', tambienEn: ['/comercial'] },
       {
         slug: 'contactos',
         label: 'Contactos',
         route: '/comercial/contactos',
         tambienEn: ['/comercial/conversaciones'],
       },
-      { slug: 'consultas', label: 'Consultas', route: '/comercial/consultas' },
     ],
   },
   {

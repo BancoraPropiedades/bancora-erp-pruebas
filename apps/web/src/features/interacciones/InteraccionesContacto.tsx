@@ -30,6 +30,9 @@ export const ETIQUETA_INTERACCION: Record<TipoInteraccion, string> = {
   OTRO: 'Otro',
 };
 
+/** Lo dispara quien guarda una interacción por fuera de este componente (el seguimiento de la consulta). */
+export const EVENTO_INTERACCION_GUARDADA = 'bancora:interaccion-guardada';
+
 /** `YYYY-MM-DDTHH:mm` local para un `<input type="datetime-local">`. */
 function aLocal(fecha: Date): string {
   const d = new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60_000);
@@ -47,12 +50,17 @@ export function InteraccionesContacto({
   contactoId,
   consultas = [],
   consultaFija,
+  titulo = 'Interacciones',
+  sinAlta = false,
 }: {
   contactoId: string;
   /** Consultas del Contacto, para atar la interacción a una. */
   consultas?: Consulta[];
   /** Desde la ficha de una Consulta: solo las de esa consulta, y las nuevas quedan atadas a ella. */
   consultaFija?: string;
+  titulo?: string;
+  /** Sin el botón "Registrar interacción" (la ficha de la consulta tiene su propio formulario). */
+  sinAlta?: boolean;
 }) {
   const { usuario } = useSession();
   const [interacciones, setInteracciones] = useState<Interaccion[] | null>(null);
@@ -69,18 +77,24 @@ export function InteraccionesContacto({
 
   useEffect(() => {
     recargar();
+    window.addEventListener(EVENTO_INTERACCION_GUARDADA, recargar);
+    return () => window.removeEventListener(EVENTO_INTERACCION_GUARDADA, recargar);
   }, [recargar]);
 
   return (
     <div>
       <div className={styles.encabezado}>
-        <h2>Interacciones ({interacciones?.length ?? 0})</h2>
-        <InteraccionDialog
-          contactoId={contactoId}
-          consultas={consultas}
-          consultaFija={consultaFija}
-          onGuardada={recargar}
-        />
+        <h2>
+          {titulo} ({interacciones?.length ?? 0})
+        </h2>
+        {!sinAlta && (
+          <InteraccionDialog
+            contactoId={contactoId}
+            consultas={consultas}
+            consultaFija={consultaFija}
+            onGuardada={recargar}
+          />
+        )}
       </div>
       {interacciones === null ? null : interacciones.length === 0 ? (
         <p className={styles.vacio}>Todavía no se registró ninguna llamada, mensaje o visita.</p>

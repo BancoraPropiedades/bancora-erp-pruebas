@@ -26,6 +26,9 @@ import {
 import { useCoincidencias } from './useCoincidencias';
 import styles from './ConsultaRapida.module.css';
 
+/** Lo escuchan las pantallas que cargan las consultas desde el navegador (el tablero). */
+export const EVENTO_CONSULTA_CREADA = 'bancora:consulta-creada';
+
 const soloDigitos = (t: string) => t.replace(/\D/g, '');
 
 interface Persona {
@@ -69,6 +72,9 @@ export function ConsultaRapidaDialog({
   const [consulta, setConsulta] = useState<BorradorConsulta>(consultaVacia());
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hecha, setHecha] = useState<{ id: string; nombre: string; tarea: boolean } | null>(
+    null,
+  );
 
   // Al abrir: formulario limpio (si había borrador, `useBorrador` lo pone encima).
   useEffect(() => {
@@ -77,6 +83,7 @@ export function ConsultaRapidaDialog({
     setElegido(null);
     setConsulta(consultaVacia(usuario?.id ?? ''));
     setError(null);
+    setHecha(null);
   }, [abierto, usuario?.id]);
 
   const borrador = useMemo<Borrador>(
@@ -91,7 +98,7 @@ export function ConsultaRapidaDialog({
       setElegido(b.elegido ?? null);
       setConsulta({ ...consultaVacia(usuario?.id ?? ''), ...b.consulta });
     },
-    abierto,
+    abierto && !hecha,
     !persona.telefono.trim() && !persona.nombre.trim() && !elegido && esConsultaVacia(consulta),
   );
 
@@ -131,8 +138,10 @@ export function ConsultaRapidaDialog({
       );
       await crearTareaResponder(consulta, r.contactoId, nombre.trim(), usuario?.id);
       descartar();
-      setAbierto(false);
-      router.push(`/comercial/contactos/${r.contactoId}`);
+      // Rediseño 2026-12 (maqueta, pantalla 5): se confirma en el mismo
+      // cuadro, con "Cargar otra" o "Ver la consulta".
+      setHecha({ id: r.consulta.id, nombre: nombre.trim(), tarea: consulta.crearTarea });
+      window.dispatchEvent(new Event(EVENTO_CONSULTA_CREADA));
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar la consulta.');
@@ -140,6 +149,50 @@ export function ConsultaRapidaDialog({
       setEnviando(false);
     }
   }
+
+  function cargarOtra() {
+    setPersona(personaVacia);
+    setElegido(null);
+    setConsulta(consultaVacia(usuario?.id ?? ''));
+    setError(null);
+    setHecha(null);
+  }
+
+  if (hecha)
+    return (
+      <Dialog open={abierto} onOpenChange={setAbierto}>
+        {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+        <DialogContent title="Consulta guardada">
+          <DialogBody>
+            <p className={styles.hecha}>
+              La consulta de <b>{hecha.nombre}</b> quedó en la columna <b>Nuevas</b>
+              {hecha.tarea
+                ? ` y se creó la tarea “Responder a ${hecha.nombre}” para hoy.`
+                : '.'}
+            </p>
+          </DialogBody>
+          <DialogFooter>
+            {!contactoFijo && (
+              <Button variant="ghost" onClick={cargarOtra}>
+                Cargar otra
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setAbierto(false);
+                router.push(`/comercial/consultas/${hecha.id}`);
+              }}
+            >
+              Ver la consulta
+            </Button>
+            <Button variant="primary" onClick={() => setAbierto(false)}>
+              Listo
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
 
   return (
     <Dialog open={abierto} onOpenChange={setAbierto}>
