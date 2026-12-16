@@ -96,3 +96,68 @@
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+/* Cómo paga (rediseño 2026-12): un botón por forma de pago. */
+.metodos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.metodo,
+.metodoActivo {
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.metodo:hover {
+  background: var(--bg-hover);
+}
+.metodoActivo {
+  border: 2px solid var(--accent);
+  background: var(--warning-soft);
+}
+
+/* Recién cobrado (rediseño 2026-12, maqueta pantalla 3). */
+.cobrado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 1rem 1.2rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--success);
+  background: var(--success-soft);
+  color: var(--text);
+}
+.cobrado b {
+  font-size: 1.05rem;
+}
+.cobrado a {
+  font-weight: 600;
+}
+.botonWhatsapp {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 0.9rem;
+  border-radius: var(--radius-sm);
+  background: #1f7a4d;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+.botonWhatsapp:hover {
+  background: #186340;
+  color: #fff;
+}
+@media print {
+  .cobrado {
+    display: none;
+  }
+}

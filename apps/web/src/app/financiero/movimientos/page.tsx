@@ -8,6 +8,8 @@ import type { MovimientoFinanciero } from '@/shared/lib/api/types';
 import { formatDia, formatMonto } from '@/shared/lib/format';
 import { Badge, DataTable, dataTable, EmptyState } from '@/shared/ui';
 import styles from '../financiero.module.css';
+import { ResumenTesoreria, useDatosTesoreria } from '../ResumenTesoreria';
+import tesoreria from '../tesoreria.module.css';
 
 const VARIANTE_TIPO: Record<MovimientoFinanciero['tipo'], 'success' | 'danger' | 'info' | 'warning'> = {
   INGRESO: 'success',
@@ -30,6 +32,7 @@ const ETIQUETA_TIPO: Record<MovimientoFinanciero['tipo'], string> = {
  */
 export default function MovimientosPage() {
   const [movimientos, setMovimientos] = useState<MovimientoFinanciero[] | null>(null);
+  const { datos } = useDatosTesoreria();
 
   useEffect(() => {
     apiGet<MovimientoFinanciero[]>('/financiero/movimientos')
@@ -37,15 +40,15 @@ export default function MovimientosPage() {
       .catch(() => setMovimientos([]));
   }, []);
 
-  if (movimientos === null) return null;
+  if (movimientos === null) return <ResumenTesoreria activa="movimientos" datos={datos} />;
 
   return (
     <div>
-      <div className={styles.header}>
-        <div>
-          <h1>Movimientos</h1>
-          <p className={styles.subtitle}>Ingresos, egresos, transferencias y ajustes de todas las Carteras.</p>
-        </div>
+      {/* Rediseño 2026-12: mismo encabezado que el resto de Tesorería. */}
+      <ResumenTesoreria activa="movimientos" datos={datos} />
+      <div className={tesoreria.barra}>
+        <h2>Todos los movimientos</h2>
+        <span className={styles.subtitle}>Ingresos, egresos, transferencias y ajustes de todas las cuentas.</span>
       </div>
 
       {movimientos.length === 0 ? (

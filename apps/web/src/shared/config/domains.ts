@@ -31,6 +31,8 @@ export interface NavTab {
   tambienEn?: string[];
   /** Solo para estos roles (sin definir = todos). La API controla el acceso igual. */
   roles?: string[];
+  /** Rutas con forma variable que también marcan esta pestaña (ej. la ficha `/financiero/<id>`). */
+  coincide?: (ruta: string) => boolean;
 }
 
 export interface NavArea {
@@ -82,14 +84,29 @@ export const NAV_AREAS: NavArea[] = [
     route: '/financiero',
     icon: DollarSignIcon,
     prefijos: ['/financiero'],
+    // Rediseño 2026-12 (maqueta, pantalla 2): de 7 pestañas a 4. Las
+    // pantallas de antes siguen existiendo y marcan la pestaña que las agrupa.
     tabs: [
-      { slug: 'carteras', label: 'Carteras', route: '/financiero' },
+      {
+        slug: 'cobros',
+        label: 'Cobros',
+        route: '/financiero',
+        tambienEn: ['/financiero/por-cobrar', '/financiero/recibos', '/financiero/cobranzas'],
+      },
+      {
+        slug: 'pagos',
+        label: 'Pagos',
+        route: '/financiero/pagos',
+        tambienEn: ['/financiero/liquidaciones', '/financiero/gastos', '/financiero/salida'],
+      },
+      {
+        slug: 'cuentas',
+        label: 'Cuentas',
+        route: '/financiero/cuentas',
+        // La ficha de una cuenta vive en /financiero/<id>.
+        coincide: (ruta) => /^\/financiero\/[0-9a-f-]{36}(\/|$)/.test(ruta),
+      },
       { slug: 'movimientos', label: 'Movimientos', route: '/financiero/movimientos' },
-      { slug: 'cobranzas', label: 'Cobranzas', route: '/financiero/cobranzas' },
-      { slug: 'gastos', label: 'Gastos', route: '/financiero/gastos' },
-      { slug: 'recibos', label: 'Recibos', route: '/financiero/recibos' },
-      { slug: 'por-cobrar', label: 'Por cobrar', route: '/financiero/por-cobrar' },
-      { slug: 'liquidaciones', label: 'Liquidaciones', route: '/financiero/liquidaciones' },
     ],
   },
   {
@@ -204,6 +221,8 @@ export function areaDeRuta(ruta: string): NavArea | undefined {
 
 /** La pestaña activa: la de ruta más larga que contiene a la actual (así `/financiero/123` es Carteras y `/financiero/gastos` es Gastos). */
 export function pestanaDeRuta(area: NavArea, ruta: string): NavTab | undefined {
+  const porForma = area.tabs.find((t) => t.coincide?.(ruta));
+  if (porForma) return porForma;
   let mejor: { tab: NavTab; largo: number } | undefined;
   for (const tab of area.tabs) {
     for (const r of [tab.route, ...(tab.tambienEn ?? [])]) {

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ContactoSelector } from '@/features/contacto-selector/ContactoSelector';
 import { PropiedadSelector } from '@/features/propiedad-selector/PropiedadSelector';
 import { apiGet, apiPost, apiPut } from '@/shared/lib/api/client';
-import type { CatalogoValor, Recibo, SugerenciaRecibo, SugerenciasRecibo } from '@/shared/lib/api/types';
+import type { Cartera, CatalogoValor, Recibo, SugerenciaRecibo, SugerenciasRecibo } from '@/shared/lib/api/types';
 import { formatDia, formatMontoExacto, hoyISOArgentina } from '@/shared/lib/format';
 import { seRindeAlPropietario } from '@/shared/lib/recibos';
 import { Button, Card } from '@/shared/ui';
@@ -70,8 +70,35 @@ export function ReciboForm({
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorSugerencias, setErrorSugerencias] = useState<string | null>(null);
+  // Cobrar en el mismo paso (rediseño 2026-12, maqueta pantalla 3): a qué cuenta entra y cómo pagó.
+  const [carteras, setCarteras] = useState<Cartera[]>([]);
+  const [metodos, setMetodos] = useState<CatalogoValor[]>([]);
+  const [carteraId, setCarteraId] = useState('');
+  const [metodo, setMetodo] = useState(recibo?.metodoPago?.codigo ?? '');
   /** Lo que todavía hay que precargar cuando lleguen las primeras sugerencias. */
   const porPrecargar = useRef({ cobro: cobroInicial, contrato: !recibo });
+
+  useEffect(() => {
+    apiGet<Cartera[]>('/financiero/carteras')
+      .then((todas) => setCarteras(todas.filter((c) => c.estado === 'ACTIVA' && c.ambito === 'EMPRESARIAL')))
+      .catch(() => setCarteras([]));
+    apiGet<CatalogoValor[]>('/catalogos/metodo_pago')
+      .then(setMetodos)
+      .catch(() => setMetodos([]));
+  }, []);
+
+  const carterasDeLaMoneda = carteras.filter((c) => c.moneda.codigo === moneda);
+  // Con una sola cuenta en la moneda, queda elegida; si se cambia la moneda, se vuelve a elegir.
+  useEffect(() => {
+    setCarteraId((actual) =>
+      carterasDeLaMoneda.some((c) => c.id === actual)
+        ? actual
+        : carterasDeLaMoneda.length === 1
+          ? carterasDeLaMoneda[0]!.id
+          : '',
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- depende de la lista filtrada, que se rearma en cada render
+  }, [carteras, moneda]);
 
   useEffect(() => {
     apiGet<CatalogoValor[]>('/catalogos/concepto_cobranza')
@@ -168,7 +195,9 @@ export function ReciboForm({
           ? 'Falta la fecha.'
           : null;
 
-  async function guardar(emitir: boolean) {
+  const faltaParaCobrar = falta ?? (!carteraId ? 'Elegí a qué cuenta entra la plata.' : !metodo ? 'Elegí cómo pagó.' : null);
+
+  async function guardar(emitir: boolean, cobrar = false) {
     setEnviando(true);
     setError(null);
     try {
@@ -192,6 +221,22 @@ export function ReciboForm({
       const guardado = recibo
         ? await apiPut<Recibo>(`/financiero/recibos/${recibo.id}`, cuerpo)
         : await apiPost<Recibo>('/financiero/recibos', cuerpo);
+      if (cobrar) {
+        // Si algo falla a mitad de camino, el recibo ya quedó guardado y se sigue desde su página.
+        try {
+          if (guardado.estado === 'BORRADOR') await apiPost(`/financiero/recibos/${guardado.id}/emitir`, {});
+          await apiPost(`/financiero/recibos/${guardado.id}/cobrar`, {
+            fechaCobro: fecha,
+            carteraId,
+            metodoPagoCodigo: metodo,
+          });
+        } catch (err) {
+          router.push(`/financiero/recibos/${guardado.id}`);
+          throw err;
+        }
+        router.push(`/financiero/recibos/${guardado.id}?cobrado=1`);
+        return;
+      }
       // Si emitir fallara, el borrador ya está guardado y se emite desde su página.
       if (emitir) await apiPost(`/financiero/recibos/${guardado.id}/emitir`, {}).catch(() => undefined);
       router.push(`/financiero/recibos/${guardado.id}`);
@@ -205,9 +250,9 @@ export function ReciboForm({
     <div className={styles.formulario}>
       <div className={financiero.header}>
         <div>
-          <h1>{recibo ? 'Editar borrador' : 'Nuevo recibo'}</h1>
+          <h1>{recibo ? 'Editar borrador' : 'Registrar cobro'}</h1>
           <p className={financiero.subtitle}>
-            <Link href="/financiero/recibos">← Recibos</Link>
+            <Link href="/financiero">← Tesorería</Link>
           </p>
         </div>
       </div>
@@ -431,18 +476,60 @@ export function ReciboForm({
         </div>
       </Card>
 
+      <Card title="Cómo paga">
+        <div className={financiero.form}>
+          <div className={styles.grupo}>
+            <label>
+              Entra a
+              <select value={carteraId} onChange={(e) => setCarteraId(e.target.value)}>
+                <option value="">Elegir cuenta…</option>
+                {carterasDeLaMoneda.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {carteras.length > 0 && carterasDeLaMoneda.length === 0 && (
+            <p className={financiero.error}>No hay cuentas en {moneda}: creala en Tesorería → Cuentas.</p>
+          )}
+          <div className={styles.metodos} role="radiogroup" aria-label="Cómo paga">
+            {metodos.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={metodo === m.codigo}
+                className={metodo === m.codigo ? styles.metodoActivo : styles.metodo}
+                onClick={() => setMetodo(m.codigo)}
+              >
+                {m.etiqueta}
+              </button>
+            ))}
+          </div>
+          <div className={styles.total}>
+            <span>Total a cobrar</span>
+            <strong>{formatMontoExacto(centavos(filas) / 100, moneda)}</strong>
+          </div>
+        </div>
+      </Card>
+
       {error && (
         <p className={financiero.error} role="alert">
           {error}
         </p>
       )}
       <div className={styles.acciones}>
-        {falta && <span className={financiero.ayuda}>{falta}</span>}
-        <Button disabled={!!falta || enviando} onClick={() => void guardar(false)}>
-          Guardar y ver borrador
+        {faltaParaCobrar && <span className={financiero.ayuda}>{faltaParaCobrar}</span>}
+        <Button variant="ghost" disabled={!!falta || enviando} onClick={() => void guardar(false)}>
+          Guardar borrador
         </Button>
-        <Button variant="primary" disabled={!!falta || enviando} onClick={() => void guardar(true)}>
-          {enviando ? 'Guardando…' : 'Emitir recibo'}
+        <Button disabled={!!falta || enviando} onClick={() => void guardar(true)}>
+          Emitir sin cobrar
+        </Button>
+        <Button variant="primary" disabled={!!faltaParaCobrar || enviando} onClick={() => void guardar(true, true)}>
+          {enviando ? 'Guardando…' : 'Cobrar y emitir recibo'}
         </Button>
       </div>
     </div>

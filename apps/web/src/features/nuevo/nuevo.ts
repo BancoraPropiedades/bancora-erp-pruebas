@@ -61,7 +61,8 @@ export const ACCIONES_NUEVO: {
   {
     tipo: 'gasto',
     label: 'Gasto o pago a propietario',
-    ruta: '/financiero/gastos',
+    ruta: '/financiero/salida',
+    directa: true,
     icon: CreditCardIcon,
     roles: ROLES_TESORERIA,
   },

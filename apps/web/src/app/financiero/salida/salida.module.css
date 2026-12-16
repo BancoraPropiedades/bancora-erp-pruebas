@@ -1,0 +1,180 @@
+/* Registrar salida de dinero (rediseño 2026-12, maqueta pantalla 7). */
+.pantalla {
+  max-width: 760px;
+}
+.pantalla h1 {
+  margin: 0.2rem 0 1rem;
+}
+
+.segmento {
+  display: flex;
+  padding: 4px;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+.segmento button {
+  flex: 1;
+  min-height: 42px;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.segmento .segmentoActivo {
+  background: var(--bg-surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.grupo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.grupo legend {
+  margin-bottom: 0.45rem;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.pastillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.pastilla {
+  min-height: 40px;
+  padding: 0 0.95rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.pastilla:hover {
+  background: var(--bg-hover);
+}
+.pastillaActiva,
+.pastillaActiva:hover {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg-surface);
+  font-weight: 700;
+}
+
+.fila {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.75rem;
+}
+
+.opciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.6rem;
+}
+.opcion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.opcion span {
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+.opcion:hover {
+  border-color: var(--border-strong);
+}
+.opcionActiva,
+.opcionActiva:hover {
+  border-color: var(--accent);
+  background: var(--warning-soft);
+}
+
+.detalle {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+.detalle div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+.detalle dt {
+  color: var(--text-dim);
+}
+.detalle dd {
+  margin: 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.detalleTotal {
+  margin-top: 0.3rem;
+  padding-top: 0.5rem !important;
+  border-top: 1px solid var(--border-strong);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.detalleTotal dt {
+  color: var(--text);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+.enlace {
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.enlacePrimario {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+}
+
+.hecho {
+  padding: 2rem 1.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--success);
+  background: var(--success-soft);
+}
+.hecho h1 {
+  margin-top: 0;
+}
+.hecho .acciones {
+  justify-content: flex-start;
+}
+
+.vacio {
+  margin: 0;
+  color: var(--text-dim);
+}

@@ -70,8 +70,8 @@ export default function CarteraDetailPage() {
 
   return (
     <div>
-      <Link href="/financiero" className={`${styles.subtitle} ${styles.volver}`}>
-        <ChevronLeftIcon /> Volver a Tesorería
+      <Link href="/financiero/cuentas" className={`${styles.subtitle} ${styles.volver}`}>
+        <ChevronLeftIcon /> Volver a Cuentas
       </Link>
 
       <div className={styles.header} style={{ marginTop: '0.75rem' }}>

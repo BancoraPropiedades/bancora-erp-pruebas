@@ -28,6 +28,22 @@ export function formatDia(iso: string | null | undefined): string {
   });
 }
 
+/** "1 dic", o "1 dic 2025" si no es de este año: para listas angostas (rediseño 2026-12). */
+export function formatDiaCorto(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const fecha = new Date(iso);
+  const esteAnio = fecha.getUTCFullYear() === Number(hoyISOArgentina().slice(0, 4));
+  return fecha
+    .toLocaleDateString('es-AR', {
+      timeZone: 'UTC',
+      day: 'numeric',
+      month: 'short',
+      ...(esteAnio ? {} : { year: 'numeric' }),
+    })
+    .replace(/ de /g, ' ')
+    .replace('.', '');
+}
+
 export function formatFechaHora(iso: string | null | undefined): string {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('es-AR', {
