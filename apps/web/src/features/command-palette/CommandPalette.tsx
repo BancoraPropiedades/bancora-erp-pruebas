@@ -150,7 +150,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   const altas: Command[] = useMemo(
     () =>
-      ACCIONES_NUEVO.map((a) => ({
+      ACCIONES_NUEVO.filter((a) => puedeVer(a.roles, roles)).map((a) => ({
         id: `nuevo-${a.tipo}`,
         label: `Nuevo: ${a.label}`,
         detalle: 'Crear',
@@ -158,7 +158,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         icon: a.icon,
         run: () => crearNuevo(a.tipo),
       })),
-    [crearNuevo],
+    [crearNuevo, roles],
   );
 
   const q = query.trim();

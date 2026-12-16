@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
+import { useAperturaRemota } from '@/features/nuevo/nuevo';
 import { PropiedadSelector } from '@/features/propiedad-selector/PropiedadSelector';
 import type { Cartera, CatalogoValor, Contrato, Gasto, PagadorGasto } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -25,6 +26,8 @@ export function NuevoGastoButton({
   propiedadFija?: { id: string; etiqueta: string };
 }) {
   const [abierto, setAbierto] = useState(false);
+  // "+ Nuevo → Gasto o pago" (rediseño 2026-12): solo el botón de la pantalla de Gastos.
+  useAperturaRemota(propiedadFija ? undefined : 'gasto', () => setAbierto(true));
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [categorias, setCategorias] = useState<CatalogoValor[]>([]);
   const [carteras, setCarteras] = useState<Cartera[]>([]);

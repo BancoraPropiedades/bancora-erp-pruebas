@@ -2,12 +2,15 @@
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/shared/ui';
 import { PlusIcon } from '@/shared/lib/icons';
+import { useSession } from '@/shared/lib/api/session';
+import { puedeVer } from '@/shared/config/domains';
 import { ACCIONES_NUEVO, useCrearNuevo } from './nuevo';
 import styles from './NuevoMenu.module.css';
 
 /** Botón "+ Nuevo" del encabezado: crear cualquier cosa desde cualquier pantalla. */
 export function NuevoMenu() {
   const crear = useCrearNuevo();
+  const { roles } = useSession();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -18,7 +21,7 @@ export function NuevoMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuLabel>Crear</DropdownMenuLabel>
-        {ACCIONES_NUEVO.map(({ tipo, label, icon: Icon }) => (
+        {ACCIONES_NUEVO.filter((a) => puedeVer(a.roles, roles)).map(({ tipo, label, icon: Icon }) => (
           <DropdownMenuItem key={tipo} onSelect={() => crear(tipo)}>
             <Icon />
             {label}

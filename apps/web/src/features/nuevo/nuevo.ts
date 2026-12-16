@@ -7,6 +7,9 @@ import {
   BuildingIcon,
   CalendarIcon,
   CheckCircleIcon,
+  CreditCardIcon,
+  DollarSignIcon,
+  MegaphoneIcon,
   PencilIcon,
   UserCheckIcon,
   UsersIcon,
@@ -21,15 +24,47 @@ import {
  * (la consulta en caliente) se abren encima de cualquier pantalla.
  */
 export type TipoNuevo =
-  'consulta' | 'tarea' | 'recordatorio' | 'evento' | 'nota' | 'contacto' | 'propiedad';
+  | 'consulta'
+  | 'cobro'
+  | 'gasto'
+  | 'tarea'
+  | 'recordatorio'
+  | 'evento'
+  | 'nota'
+  | 'contacto'
+  | 'propiedad'
+  | 'presentacion';
+
+/** Roles que ven Tesorería (la API controla el acceso igual). */
+export const ROLES_TESORERIA = ['administrador', 'administracion_contable'];
 
 export const ACCIONES_NUEVO: {
   tipo: TipoNuevo;
   label: string;
   ruta?: string;
+  /** La ruta ya es el alta (una pantalla propia), sin `?nuevo=`. */
+  directa?: boolean;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
+  /** Solo para estos roles (sin definir = todos). */
+  roles?: string[];
 }[] = [
   { tipo: 'consulta', label: 'Consulta (alguien pregunta por una propiedad)', icon: UserCheckIcon },
+  // Rediseño 2026-12: cobrar y registrar gastos desde cualquier pantalla.
+  {
+    tipo: 'cobro',
+    label: 'Cobro (con su recibo)',
+    ruta: '/financiero/recibos/nuevo',
+    directa: true,
+    icon: DollarSignIcon,
+    roles: ROLES_TESORERIA,
+  },
+  {
+    tipo: 'gasto',
+    label: 'Gasto o pago a propietario',
+    ruta: '/financiero/gastos',
+    icon: CreditCardIcon,
+    roles: ROLES_TESORERIA,
+  },
   { tipo: 'tarea', label: 'Tarea', ruta: '/productividad/tareas', icon: CheckCircleIcon },
   { tipo: 'recordatorio', label: 'Recordatorio', ruta: '/productividad/tareas', icon: BellIcon },
   {
@@ -41,6 +76,12 @@ export const ACCIONES_NUEVO: {
   { tipo: 'nota', label: 'Nota', ruta: '/productividad/notas', icon: PencilIcon },
   { tipo: 'contacto', label: 'Contacto', ruta: '/comercial/contactos', icon: UsersIcon },
   { tipo: 'propiedad', label: 'Propiedad', ruta: '/propiedades', icon: BuildingIcon },
+  {
+    tipo: 'presentacion',
+    label: 'Presentación para un cliente',
+    ruta: '/productividad/presentaciones',
+    icon: MegaphoneIcon,
+  },
 ];
 
 const EVENTO = 'bancora:nuevo';
@@ -79,7 +120,8 @@ export function useCrearNuevo(): (tipo: TipoNuevo) => void {
     (tipo: TipoNuevo) => {
       const accion = ACCIONES_NUEVO.find((a) => a.tipo === tipo);
       if (!accion) return;
-      if (!accion.ruta || pathname === accion.ruta)
+      if (accion.directa && accion.ruta) router.push(accion.ruta);
+      else if (!accion.ruta || pathname === accion.ruta)
         window.dispatchEvent(new CustomEvent(EVENTO, { detail: tipo }));
       else router.push(`${accion.ruta}?${PARAMETRO}=${tipo}`);
     },

@@ -4,6 +4,7 @@ import {
   CheckCircleIcon,
   DollarSignIcon,
   HomeIcon,
+  MegaphoneIcon,
   SettingsIcon,
   UserCheckIcon,
   UsersIcon,
@@ -96,12 +97,29 @@ export const NAV_AREAS: NavArea[] = [
     label: 'Agenda y tareas',
     route: '/productividad/tareas',
     icon: CalendarIcon,
-    prefijos: ['/productividad'],
+    prefijos: ['/productividad/tareas', '/productividad/agenda', '/productividad/notas'],
     tabs: [
       { slug: 'tareas', label: 'Tareas', route: '/productividad/tareas' },
       { slug: 'agenda', label: 'Agenda', route: '/productividad/agenda' },
       { slug: 'notas', label: 'Mis notas', route: '/productividad/notas' },
+    ],
+  },
+  {
+    // Rediseño 2026-12 (maqueta "Rediseño Bancora ERP", pantalla 8): las
+    // presentaciones salen de Agenda y tareas y pasan a un área propia. Las
+    // rutas siguen siendo las mismas, para no romper enlaces ya enviados.
+    slug: 'marketing',
+    label: 'Marketing',
+    route: '/productividad/presentaciones',
+    icon: MegaphoneIcon,
+    prefijos: ['/productividad/presentaciones'],
+    tabs: [
       { slug: 'presentaciones', label: 'Presentaciones', route: '/productividad/presentaciones' },
+      {
+        slug: 'plantillas',
+        label: 'Plantillas',
+        route: '/productividad/presentaciones/plantillas',
+      },
     ],
   },
   {
@@ -136,13 +154,6 @@ export const PANTALLAS_EXTRA: {
     detalle: 'Agenda y tareas',
     route: '/productividad/tareas/resumen',
     icon: CheckCircleIcon,
-  },
-  {
-    slug: 'plantillas-presentacion',
-    label: 'Plantillas de presentación',
-    detalle: 'Agenda y tareas',
-    route: '/productividad/presentaciones/plantillas',
-    icon: CalendarIcon,
   },
 ];
 

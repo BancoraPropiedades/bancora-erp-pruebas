@@ -58,6 +58,10 @@ export const PresentationIcon = createIcon(
   '<rect x="3" y="3" width="18" height="13" rx="1.5"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="16" x2="12" y2="21"/><path d="M7 12l3-3 2.5 2 3.5-4"/>',
   'PresentationIcon',
 );
+export const MegaphoneIcon = createIcon(
+  '<path d="M3 11v2a1 1 0 0 0 1 1h3l6 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M17 9a4 4 0 0 1 0 6"/><path d="M19.5 6.5a8 8 0 0 1 0 11"/>',
+  'MegaphoneIcon',
+);
 export const BarChartIcon = createIcon(
   '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
   'BarChartIcon',

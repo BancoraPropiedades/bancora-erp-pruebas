@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useAperturaRemota } from '@/features/nuevo/nuevo';
 import { apiGet, apiPost } from '@/shared/lib/api/client';
 import type { Presentacion, PlantillaPresentacion } from '@/shared/lib/api/types';
 import { Button, Dialog, DialogBody, DialogContent, DialogFooter, DialogTrigger } from '@/shared/ui';
@@ -9,6 +10,7 @@ import styles from '../productividad.module.css';
 /** Generación de una Presentacion: la IA redacta el contenido contra la plantilla elegida y el .pptx se arma en el mismo request — puede tardar varios segundos, no es instantáneo. */
 export function NuevaPresentacionButton({ onGenerada }: { onGenerada?: () => void }) {
   const [abierto, setAbierto] = useState(false);
+  useAperturaRemota('presentacion', () => setAbierto(true));
   const [plantillas, setPlantillas] = useState<PlantillaPresentacion[]>([]);
   const [plantillaId, setPlantillaId] = useState('');
   const [titulo, setTitulo] = useState('');
